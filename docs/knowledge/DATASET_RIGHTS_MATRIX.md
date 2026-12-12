@@ -1,5 +1,13 @@
 # E1 dataset rights matrix
 
+## Approved acquisition findings — 2026-12-12
+
+SA Health's accessible copyright notice states CC BY 4.0, excludes third-party rights and marks, and gives specific item terms priority. Each of the three acquired medical pages declares BY-NC-ND in `dcterms.rights`. All three remain rights-held; no preprocessing, embedding, retrieval, excerpt, RAG, redistribution, commercial-use or training grant follows from the site notice. Raw inspection retention is limited to the authorized batch. The discrepancy needs publisher clarification or an independently reviewed, exact operation decision; the active eligibility policy was not changed.
+
+Health New Zealand's policy describes first-party CC BY 4.0 with media/third-party exclusions, but robots.txt disallows EzCare. The policy still names `info.health.nz`; migrated-item coverage remains unverified because no medical content was requested. Wayne's asthma metadata declares CC0, but its separately owner-approved official PDF redirect returned 403. No PDF was obtained and visual fidelity remains unassessed. These findings do not activate any source. [Exact URLs, hashes and outcomes](../../data/registry/patient-acquisition-receipt.json)
+
+All existing 4,258 NLM, 22 NIH, NHS, restricted WHO and Indian-government holds remain. [Nine owner-use clarification drafts](PUBLISHER_CLARIFICATION_DRAFTS.md) were rendered from the accepted proposal and remain unsent. Expanded operation decisions remain separate from historical acquisition permissions.
+
 The metadata audit covers every one of the 4,280 retained patient-education records. Operation permissions are recorded individually for local storage, preprocessing, embeddings, internal retrieval, source excerpts, generative RAG, public dataset redistribution, commercial use and model training. The current first-party retained scopes authorize only their historical acquisition and normalization. E1 proposes further usage review and leaves every expanded operation blocked pending a documented decision.
 
 | Source | Records | Observed rights basis and open decisions |

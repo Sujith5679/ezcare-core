@@ -1,5 +1,13 @@
 # Core status
 
+## Current E1 acquisition outcome — 2026-12-12
+
+**Initial authorized batch executed; eligible patient-education objective blocked.** Three SA publications were retained once as raw HTML (194,286 bytes). All conflict with the site's CC BY 4.0 notice because their own metadata declares BY-NC-ND; no permissive resolution was applied. NZ robots disallows this crawler, and Wayne's separately approved exact PDF redirect returned 403. New normalized documents and eligible offline-index candidates: zero. [Full results](docs/knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md)
+
+Government: 16 requests / 3,015,417 response-body bytes. Wayne: 3 requests / 2,079 bytes. Both stay within separate owner budgets. Existing 4,258 NLM and 22 NIH holds remain. Source-linked topics stay 93/100; eligible topics, reviewed warning/precaution aspects, Hindi, Tamil and India-applicable evidence stay zero. No embeddings, new index rows, chatbot integration or E2.
+
+Verification passed 519 backend tests (44 new), 26 frontend tests, Ruff lint/format, ESLint, TypeScript and build. The existing 200-document B2 pilot, its active authority, all 6,678 vector values and other recorded fingerprints are unchanged. New source entries remain disabled; metadata and E review records do not authorize runtime retrieval. F06, authentication/security hardening, clinical review and release acceptance remain open. No commits or pushes.
+
 - **Complete** — Harness approved and Constitution v1.1.0 ratified. The PRD and SDD set V1.0 clinical execution to sandbox-only and live healthcare discovery to read-only.
 - **Stage 1 accepted** — The owner accepted the local FastAPI and React scaffolds based on the implementation report. [Implementation report](docs/IMPLEMENTATION.md) · [Local setup](README.md#local-setup-on-windows-powershell)
 - **Stage 2A approved** — The owner approved five Core tables, append-only consent, caller JWTs through Supabase RPCs, owner-operated provisioning, TOTP recovery, PostgreSQL 17/pgvector and local CLI-managed Docker. Exact infrastructure versions were approved subject to verification. [Database design](docs/DATABASE_DESIGN.md) · [Threat model](docs/THREAT_MODEL.md)

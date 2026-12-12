@@ -1,5 +1,11 @@
 # Medical sources and reuse
 
+## E1 bounded government and Wayne intake — 2026-12-12
+
+The owner-approved initial acquisition executed through exact URL manifests and E's existing journal/review workflow. Three SA medical bodies were retained with conflicting item BY-NC-ND declarations; the global CC BY 4.0 notice did not clear them. Health New Zealand's robots policy disallows EzCare; its medical pages remained unrequested. Wayne's individually approved PDF destination returned 403. All three new source registry entries are disabled, and no existing source permission changed. [Rights, actual URLs, checksums and source outcomes](PATIENT_CENTRIC_ACQUISITION_RESULTS.md)
+
+Official catalogue discovery produced 274 unique condition-path URLs across SA and NZ, including category pages; this is not a verified eligible publication count. No PMC acquisition resumed. Hindi/Tamil translation provenance and India applicability remain gaps. The nine publisher clarification drafts are prepared and unsent.
+
 The registry records the publisher, official access and policy URLs, formats, publication and revision dates when known, frequency, jurisdiction, intended audience and review gates. Its retained policy review date is 2026-12-10. A public page is insufficient evidence of reuse rights. Enable only a bounded collection with a verified acquisition method, attributable fields and applicable item-level rights. Clinical evidence approval remains separate. [Tracked source registry](../../data/registry/sources.json)
 
 E uses the retained exact reviewed catalogue and its current A4 findings. The historical registry activation state supplies context for offline selection. Additional publisher requests require separate approval. Previously recorded rights, integrity and access holds remain in effect. [E source selection](SOURCE_SELECTION_POLICY.md) · [Patient education audit](PATIENT_EDUCATION_COVERAGE.md)

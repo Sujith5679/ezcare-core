@@ -432,6 +432,66 @@
       "trust": "government publisher",
       "review": "item scope and rights checked; clinical review pending",
       "audience": "patients and public"
+    },
+    {
+      "id": "sa_health",
+      "name": "Government of South Australia - SA Health patient education",
+      "publisher": "Government of South Australia - SA Health",
+      "official_url": "https://www.sahealth.sa.gov.au/",
+      "policy_url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/about+us/website+information/copyright",
+      "method": "controlled_exact_patient_batch",
+      "formats": [
+        "html"
+      ],
+      "jurisdiction": "AU",
+      "license_id": "item_specific_review",
+      "reuse": "Site policy CC BY 4.0; observed item BY-NC-ND conflict, no reuse grant.",
+      "frequency": "owner-bounded batches only",
+      "trust": "official first-party publisher",
+      "review": "E1 batch restricted; clinical review pending",
+      "audience": "patients and public",
+      "enabled": false,
+      "directory": "sa_health/patient_education"
+    },
+    {
+      "id": "health_new_zealand",
+      "name": "Health New Zealand | Te Whatu Ora patient education",
+      "publisher": "Health New Zealand | Te Whatu Ora",
+      "official_url": "https://www.healthnz.govt.nz/",
+      "policy_url": "https://www.healthnz.govt.nz/copyright",
+      "method": "controlled_exact_patient_batch",
+      "formats": [
+        "html"
+      ],
+      "jurisdiction": "NZ",
+      "license_id": "item_specific_review",
+      "reuse": "Site policy CC BY 4.0 first-party text; robots disallows EzCare crawler; no content request allowed.",
+      "frequency": "owner-bounded batches only",
+      "trust": "official first-party publisher",
+      "review": "E1 batch restricted; clinical review pending",
+      "audience": "patients and public",
+      "enabled": false,
+      "directory": "health_new_zealand/patient_education"
+    },
+    {
+      "id": "wayne_state",
+      "name": "Wayne State University patient education",
+      "publisher": "Wayne State University",
+      "official_url": "https://digitalcommons.wayne.edu/",
+      "policy_url": "https://digitalcommons.wayne.edu/pat_edu_proj/34/",
+      "method": "controlled_exact_patient_batch",
+      "formats": [
+        "pdf"
+      ],
+      "jurisdiction": "US",
+      "license_id": "item_specific_review",
+      "reuse": "Exact asthma metadata CC0; owner-approved download destination returned 403; visual review required.",
+      "frequency": "owner-bounded batches only",
+      "trust": "official first-party publisher",
+      "review": "E1 batch restricted; clinical review pending",
+      "audience": "patients and public",
+      "enabled": false,
+      "directory": "wayne_state/patient_education"
     }
   ]
 }

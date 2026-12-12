@@ -97,6 +97,14 @@ def add_command(commands):
     actions.add_parser("patient-education-audit")
     actions.add_parser("patient-centric-audit")
     actions.add_parser("patient-centric-plan")
+    batch = actions.add_parser(
+        "patient-centric-batch", help="Resume the approved E1 government batch; offline by default."
+    )
+    batch.add_argument(
+        "--fetch",
+        action="store_true",
+        help="Use only the remaining owner-approved exact-request budget.",
+    )
     exercise = actions.add_parser("exercise")
     exercise.add_argument("--mode", choices=("fixture", "retained"), required=True)
     actions.add_parser("gateway-fixture")
@@ -239,6 +247,10 @@ def run(args):
     root = args.data_root.resolve()
     action = args.action
     try:
+        if action == "patient-centric-batch":
+            from .patient_batch import run as run_batch
+
+            return run_batch(root, fetch_live=args.fetch)
         if action in {"patient-centric-audit", "patient-centric-plan"}:
             from . import patient_centric
 

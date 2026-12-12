@@ -1,5 +1,9 @@
 # EzCare Core
 
+The E1 approved acquisition batch has run locally. Three SA patient-education pages were retained under item-rights hold; no new document is eligible. NZ automated access and Wayne's PDF are blocked by publisher restrictions. Existing rights and release gates remain open. [Actual counts, source evidence and continuation commands](docs/knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md)
+
+To inspect the batch offline from this directory, run `.\.venv\Scripts\ezcare-knowledge.exe acquisition patient-centric-batch`. It reuses the canonical journal and E ledger, makes no uncached publisher requests, and does not index content. Exact authorized URLs and metadata receipts are in `data/registry/patient-{government-batch,wayne-batch,acquisition-receipt}.json`; downloaded medical files stay outside Git. Final checks: 519 backend and 26 frontend tests passed, plus lint, format, TypeScript and build. The active B2 pilot is unchanged.
+
 EzCare is an India-first, self-hostable healthcare research platform. The patient chatbot uses a local supervisor and EzCare Gateway for demo workspace help. V0.2.2-A2 expands the separate public-reference corpus through bounded publisher acquisition. Use synthetic patient data exclusively. The V1.0 reference release keeps clinical execution sandbox-only and real healthcare discovery read-only.
 
 The knowledge CLI runs from the Core repository using its Python 3.13 uv environment. Start with `py -3.13 -m uv run --locked ezcare-knowledge corpus-stats` for the local corpus or `py -3.13 -m uv run --locked ezcare-knowledge fixture` for an offline synthetic exercise. [Ingestion and resume commands](docs/knowledge/INGESTION.md) · [Corpus verification](docs/knowledge/CORPUS_RESULTS.md)

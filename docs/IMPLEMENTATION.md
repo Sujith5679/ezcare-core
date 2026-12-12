@@ -1,5 +1,13 @@
 # Core V0.1 implementation
 
+## E1 approved acquisition continuation — 2026-12-12
+
+Extended the existing controlled acquisition package with exact-destination `network.py`, SA/NZ `government.py` adapters and `patient_batch.py` journal/E-ledger orchestration. `acquisition patient-centric-batch` defaults to offline continuation. Transport validates DNS and the actual TCP/TLS peer, verifies publisher TLS, holds redirects, bounds resources, persists cumulative receipts and refuses automatic retry after failed attempts. New sources are disabled in the general registry.
+
+The approved live batch retained three new SA medical bodies under item-specific rights conflict. None was normalized or A4-approved; NZ robots and Wayne 403 blocked further content. Synthetic tests exercise first-party HTML extraction, exact section offsets, foreign wording/units, A4 privacy and the real isolated E worker before canonical acceptance. They do not establish real-content medical quality. New E findings do not rewrite the active global A4 snapshot or B2 authority. Nine publisher drafts are prepared and unsent.
+
+Verification: 519 backend pytest cases (44 new), 26 frontend Vitest cases, Ruff lint/format, ESLint, TypeScript and build passed. Offline and bounded `--fetch` resumes issued zero additional requests. Read-only B2 fingerprints and authority matched their accepted values. [Source outcomes, budgets, actual URLs, limitations and PowerShell runbook](knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md). No clinical approval, embeddings, new indexing, E2, commits or pushes. F06 and all existing acceptance gates remain open.
+
 V0.1 delivers the local application, database, authentication and Gateway functional foundations accepted for synthetic development. V0.2.1 adds the unified patient chatbot and supervisor. V0.1 security and release acceptance remain separate gates.
 
 V0.2.2-B2 introduces the private evidence schema, independent vector and lexical queries, terminology storage and a resumable 200-document index. The isolated pilot uses the same pinned PostgreSQL/pgvector image and a socket-only boundary. [Design](knowledge/KNOWLEDGE_DATABASE.md) · [Pilot verification](knowledge/KNOWLEDGE_PILOT_RESULTS.md)

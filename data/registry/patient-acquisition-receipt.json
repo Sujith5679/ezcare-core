@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "milestone": "V0.2.2-E1 approved initial acquisition",
+  "observed_on": "2026-12-12",
+  "outcome": "initial_batch_stopped_on_source_rights_and_access_holds",
+  "government_limits": {
+    "publications": 20,
+    "requests": 80,
+    "transfer_bytes": 52428800,
+    "storage_bytes": 104857600,
+    "response_bytes": 2097152,
+    "concurrency": 1,
+    "interval_seconds": 1
+  },
+  "government_requests": 16,
+  "government_response_body_bytes": 3015417,
+  "wayne_requests": 3,
+  "wayne_response_body_bytes": 2079,
+  "actual_medical_raw_publications_retained": 3,
+  "source_counts": {
+    "sa_health": 3,
+    "health_new_zealand": 0,
+    "wayne_state": 0
+  },
+  "normalized_new_documents": 0,
+  "eligible_offline_indexing_candidates": 0,
+  "rights_held_new_documents": 3,
+  "duplicate_documents": 0,
+  "quality_and_privacy": "not_run_on_live_bodies_due_to_prior_rights_hold",
+  "topic_candidate_links_before": 93,
+  "topic_candidate_links_after": 93,
+  "new_source_candidates_for_topics": [
+    "topic-001",
+    "topic-002",
+    "topic-021"
+  ],
+  "verified_medical_aspects": 0,
+  "verified_warning_aspects": 0,
+  "verified_precaution_aspects": 0,
+  "verified_hindi_aspects": 0,
+  "verified_tamil_aspects": 0,
+  "verified_india_aspects": 0,
+  "canonical_new_raw_bytes": 194286,
+  "embeddings": 0,
+  "new_index_rows": 0,
+  "existing_rights_holds_preserved": {
+    "nlm": 4258,
+    "nih": 22
+  },
+  "sources_not_activated": [
+    "sa_health",
+    "health_new_zealand",
+    "wayne_state"
+  ],
+  "catalogue_condition_links_observed": 274,
+  "catalogue_links_are_not_eligible_publication_counts": true,
+  "active_pilot": {
+    "manifest": "dbfdf6ad0b6dbd9f6e2b5841b13886c3be1ec5ecfda172a7325747eb5ace7e52",
+    "authority": "446cc482a5e3ce0298dda34af2f6717adb5ddfd0ae0216a860e144168d4859c4",
+    "documents": [
+      200,
+      "daa8ec9e04b48367fca5d4057ae1278c"
+    ],
+    "sections": [
+      3104,
+      "0625cb1e547298b2d2b3454a608e1d20"
+    ],
+    "parents": [
+      3858,
+      "89542b377f4a14908b861f6ec35fad0e"
+    ],
+    "children": [
+      6678,
+      "9d60cf35b296802bc0cb7a531688cc63"
+    ],
+    "embeddings": [
+      6678,
+      "3484659bb6e0ea057b6b621460969c0a"
+    ]
+  },
+  "requests": [
+    {
+      "content_type": "text/html; charset=UTF-8",
+      "location": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/home/404+error+page",
+      "observed_bytes": 0,
+      "peer": "118.214.44.186",
+      "state": "redirect_held",
+      "status": 302,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public%2Bcontent/sa%2Bhealth%2Binternet/about%2Bus/website%2Binformation/copyright"
+    },
+    {
+      "content_type": "text/html; charset=UTF-8",
+      "location": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/home/404+error+page",
+      "observed_bytes": 0,
+      "peer": "118.214.44.186",
+      "state": "redirect_held",
+      "status": 302,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public%2BContent/SA%2BHealth%2BInternet/Conditions"
+    },
+    {
+      "bytes": 517256,
+      "content_type": "text/html; charset=utf-8",
+      "file": "d13d8fca3a4ee374da62bcef33680bba219b6d563ed81158e97c080849c7372e.html",
+      "observed_bytes": 517256,
+      "peer": "52.84.7.105",
+      "sha256": "d13d8fca3a4ee374da62bcef33680bba219b6d563ed81158e97c080849c7372e",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.healthnz.govt.nz/copyright"
+    },
+    {
+      "bytes": 1630058,
+      "content_type": "text/html; charset=utf-8",
+      "file": "beacd66aecd7e76bb7f0793eae50a6cba883b509b70c881c7c89abc917c453d7.html",
+      "observed_bytes": 1630058,
+      "peer": "52.84.7.105",
+      "sha256": "beacd66aecd7e76bb7f0793eae50a6cba883b509b70c881c7c89abc917c453d7",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.healthnz.govt.nz/health-topics"
+    },
+    {
+      "bytes": 706,
+      "content_type": "text/plain",
+      "file": "b67c0f72aea8c78711642a9397a0aa6acc92838b2de46d9f33857a4f3d9bf750.txt",
+      "observed_bytes": 706,
+      "peer": "52.84.7.105",
+      "sha256": "b67c0f72aea8c78711642a9397a0aa6acc92838b2de46d9f33857a4f3d9bf750",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.healthnz.govt.nz/robots.txt"
+    },
+    {
+      "bytes": 568,
+      "content_type": "text/plain",
+      "file": "4e3fae9dbaab09a25267a6a9e6ab53081bce0003a9fc6f6fef4a0f673cd56279.txt",
+      "observed_bytes": 568,
+      "peer": "118.214.44.186",
+      "sha256": "4e3fae9dbaab09a25267a6a9e6ab53081bce0003a9fc6f6fef4a0f673cd56279",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/robots.txt"
+    },
+    {
+      "content_type": "",
+      "location": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/",
+      "observed_bytes": 0,
+      "peer": "118.214.44.186",
+      "state": "redirect_held",
+      "status": 301,
+      "url": "https://www.sahealth.sa.gov.au/"
+    },
+    {
+      "bytes": 68111,
+      "content_type": "text/html; charset=UTF-8",
+      "file": "88155a410a0d32cb81ba0f6f9e10ded8f870de4f4476c2c633b866c36cd59929.html",
+      "observed_bytes": 68111,
+      "peer": "118.214.44.186",
+      "sha256": "88155a410a0d32cb81ba0f6f9e10ded8f870de4f4476c2c633b866c36cd59929",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/"
+    },
+    {
+      "bytes": 54627,
+      "content_type": "text/html; charset=UTF-8",
+      "file": "df9f736296eb582f178573358055bdf2321146b2a5d62d4ba258dccfdfac240e.html",
+      "observed_bytes": 54627,
+      "peer": "118.214.44.186",
+      "sha256": "df9f736296eb582f178573358055bdf2321146b2a5d62d4ba258dccfdfac240e",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/about+us/website+information/copyright"
+    },
+    {
+      "bytes": 74338,
+      "content_type": "text/html; charset=UTF-8",
+      "file": "097d645f383090e49ccb4d9b123e67e2bcca47f55aa1f7647627562103d29a1d.html",
+      "observed_bytes": 74338,
+      "peer": "118.214.44.186",
+      "sha256": "097d645f383090e49ccb4d9b123e67e2bcca47f55aa1f7647627562103d29a1d",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/"
+    },
+    {
+      "bytes": 61685,
+      "content_type": "text/html; charset=UTF-8",
+      "file": "7186c337c129ded069904437383dccb085a72584e44f9081d92fd4dfbadc36c8.html",
+      "observed_bytes": 61685,
+      "peer": "118.214.44.186",
+      "sha256": "7186c337c129ded069904437383dccb085a72584e44f9081d92fd4dfbadc36c8",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/Infectious+diseases/Infectious+disease"
+    },
+    {
+      "bytes": 59643,
+      "content_type": "text/html; charset=UTF-8",
+      "file": "71816e69c3564bc5d15acc4b5174a2390336802a1ef7308d7b89229daa177f11.html",
+      "observed_bytes": 59643,
+      "peer": "118.214.44.186",
+      "sha256": "71816e69c3564bc5d15acc4b5174a2390336802a1ef7308d7b89229daa177f11",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/healthy+living/protecting+your+health/preventing+disease+and+infection/youve+got+what/youve+got+what"
+    },
+    {
+      "bytes": 354139,
+      "content_type": "text/html; charset=UTF-8",
+      "file": "e4c01d8c29618102dfb2cc67eeb42ef11ce656dc73739c367b76fe370ab76d28.html",
+      "observed_bytes": 354139,
+      "peer": "118.214.44.186",
+      "sha256": "e4c01d8c29618102dfb2cc67eeb42ef11ce656dc73739c367b76fe370ab76d28",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/sitemap/sitemap"
+    },
+    {
+      "bytes": 60079,
+      "canonical_path": "datasets/sa_health/patient_education/raw/20/209bb8f92d4a24027ab0cdaa6a498365880342a9d57ed78fa09d0e928beae248.html",
+      "content_type": "text/html; charset=UTF-8",
+      "file": "209bb8f92d4a24027ab0cdaa6a498365880342a9d57ed78fa09d0e928beae248.html",
+      "observed_bytes": 60079,
+      "peer": "118.214.44.186",
+      "sha256": "209bb8f92d4a24027ab0cdaa6a498365880342a9d57ed78fa09d0e928beae248",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/Infectious+diseases/Common+cold/"
+    },
+    {
+      "bytes": 71105,
+      "canonical_path": "datasets/sa_health/patient_education/raw/a7/a7d4200b476d4b8a19def2bdb9fc7704ade8e64c1b413e4c9973c14778b75434.html",
+      "content_type": "text/html; charset=UTF-8",
+      "file": "a7d4200b476d4b8a19def2bdb9fc7704ade8e64c1b413e4c9973c14778b75434.html",
+      "observed_bytes": 71105,
+      "peer": "118.214.44.186",
+      "sha256": "a7d4200b476d4b8a19def2bdb9fc7704ade8e64c1b413e4c9973c14778b75434",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/Infectious+diseases/Flu/"
+    },
+    {
+      "bytes": 63102,
+      "canonical_path": "datasets/sa_health/patient_education/raw/77/777399bbc7f447350ded3cad3c9d01dce497e7353ed02e9d9404b8d8bc49ebcb.html",
+      "content_type": "text/html; charset=UTF-8",
+      "file": "777399bbc7f447350ded3cad3c9d01dce497e7353ed02e9d9404b8d8bc49ebcb.html",
+      "observed_bytes": 63102,
+      "peer": "118.214.44.186",
+      "sha256": "777399bbc7f447350ded3cad3c9d01dce497e7353ed02e9d9404b8d8bc49ebcb",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/Infectious+diseases/Viral+gastroenteritis/"
+    },
+    {
+      "bytes": 2079,
+      "content_type": "text/plain",
+      "file": "84289029c409b8ccc7b08c83fc05fad0ab287f7d0af94d76d95fd60eeb9cf8e4.txt",
+      "observed_bytes": 2079,
+      "peer": "203.22.241.42",
+      "sha256": "84289029c409b8ccc7b08c83fc05fad0ab287f7d0af94d76d95fd60eeb9cf8e4",
+      "state": "downloaded_untrusted",
+      "status": 200,
+      "url": "https://digitalcommons.wayne.edu/robots.txt"
+    },
+    {
+      "content_type": "text/html",
+      "location": "https://digitalcommons.wayne.edu/cgi/viewcontent.cgi?params=/context/pat_edu_proj/article/1033/type/native/&path_info=",
+      "observed_bytes": 0,
+      "peer": "203.22.241.42",
+      "state": "redirect_held",
+      "status": 302,
+      "url": "https://digitalcommons.wayne.edu/context/pat_edu_proj/article/1033/type/native/viewcontent"
+    },
+    {
+      "content_type": "text/html; charset=UTF-8",
+      "location": null,
+      "observed_bytes": 0,
+      "peer": "203.22.241.42",
+      "state": "publisher_access_held",
+      "status": 403,
+      "url": "https://digitalcommons.wayne.edu/cgi/viewcontent.cgi?params=/context/pat_edu_proj/article/1033/type/native/&path_info="
+    }
+  ],
+  "releases": "F06, authentication and release security acceptance remain open",
+  "verification": {
+    "backend_cases": 519,
+    "new_acquisition_cases": 44,
+    "frontend_cases": 26,
+    "ruff_lint": "passed",
+    "ruff_format": "passed",
+    "eslint": "passed",
+    "typescript": "passed",
+    "vite_build": "passed",
+    "offline_and_fetch_resume_additional_requests": 0
+  },
+  "storage": {
+    "government_batch_files_bytes": 2985154,
+    "wayne_batch_files_bytes": 3114,
+    "canonical_new_raw_bytes": 194286,
+    "shared_journal_current_allocated_bytes": 160886784,
+    "shared_e_review_current_allocated_bytes": 53248,
+    "shared_database_incremental_allocation": "not_separately_measured; current totals include historical corpus",
+    "governments_cap_bytes": 104857600,
+    "wayne_cap_bytes": 12582912,
+    "tracked_manifest_and_receipt_bytes": 22033
+  }
+}

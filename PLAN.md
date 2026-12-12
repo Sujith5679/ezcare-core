@@ -1,5 +1,14 @@
 # Core development plan
 
+## E1 approved acquisition continuation — 2026-12-12
+
+The owner accepted investigation and authorized bounded government acquisition plus separately confirmed exact Wayne PDF routes. The initial batch executed: three SA medical raw objects were retained with conflicting item rights; zero new documents passed normalization or offline-index eligibility. NZ automated access and Wayne PDF access are blocked. The usable patient-education objective remains open. [Results and tested commands](docs/knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md)
+
+- Completed: exact destination manifests; connected-peer HTTPS transport; reusable SA/NZ HTML adapters; canonical journal/E ledger integration; isolated A4 worker path; 100-topic restricted-candidate reporting; nine unsent clarification drafts.
+- Verified: 519 backend cases, 26 frontend cases, lint/format/type/build and unchanged B2 authority and data/vector fingerprints. Synthetic fixtures verify rights-cleared parsing and A4; actual bodies stopped at item rights.
+- Held: SA BY-NC-ND versus site CC BY 4.0 clarification; NZ robots permission and migrated-item terms; Wayne HTTP 403 and subsequent visual review. No general source activation or operation grant.
+- Deferred: successful eligible-patient pilot, multilingual/India evidence, 100/300/500–1,000 expansion, clinical review, embeddings, additional indexing and E2. F06, authentication and release gates are unchanged. No commits or pushes.
+
 The roadmap, Core boundaries and Gateway contract define the V0.1 exit gates. On 2026-12-09 the owner accepted V0.1 functional implementation and Gateway integration for local synthetic development and authorized V0.2.1. Infrastructure and authentication security acceptance remain deferred to Core hardening. F06 database-owner isolation remains open with its acceptance criteria intact. [Roadmap](docs/ROADMAP.md#delivery-objective) · [Core boundaries](docs/V0.1-BOUNDARIES.md) · [Gateway contract](../ezcare%20gateway/docs/CONTRACT.md) · [Status](STATUS.md)
 
 | Order | Work | Acceptance criteria |

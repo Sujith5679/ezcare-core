@@ -116,6 +116,10 @@ def retained(root, item):
 
 
 def inspect(root, item, mode="check"):
+    if mode == "government-parse":
+        from .government import inspect_staged
+
+        return inspect_staged(root, item)
     if not eligible_license(item.license) or item.status in {
         "withdrawn",
         "withdrawn_or_superseded",

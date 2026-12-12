@@ -88,7 +88,11 @@ def prepare(pipeline, source):
 
 def test_registry_only_approves_expected_sources_and_has_all_categories():
     registry = load_registry()
-    assert len(registry.sources) == 21
+    assert len(registry.sources) == 24
+    assert all(
+        not registry.source(name).enabled
+        for name in ("sa_health", "health_new_zealand", "wayne_state")
+    )
     assert {source.id for source in registry.sources if source.enabled} == {
         APPROVED_ID,
         "medlineplus_genetics",

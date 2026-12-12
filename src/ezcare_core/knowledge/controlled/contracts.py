@@ -37,7 +37,8 @@ COLLECTIONS = (
     "medication_knowledge",
 )
 LANGUAGES = ("en", "hi", "ta", "es")
-JURISDICTIONS = ("international", "IN", "US")
+JURISDICTIONS = ("international", "IN", "US", "AU", "NZ")
+PATIENT_TOPICS = frozenset(f"topic-{index:03d}" for index in range(1, 101))
 D_CODES = {
     "unavailable_collection": "collection",
     "missing_required_collection_coverage": "collection",
@@ -72,7 +73,7 @@ class Gap:
 
     def __post_init__(self):
         if (
-            self.topic not in TOPICS
+            self.topic not in (*TOPICS, *PATIENT_TOPICS)
             or self.category not in CATEGORIES
             or self.collection not in COLLECTIONS
             or self.language not in LANGUAGES

@@ -1,5 +1,9 @@
 # EzCare Core V0.1 threat model
 
+## E1 acquisition transport verification — 2026-12-12
+
+The approved exact-source transport now validates all DNS answers, connects to a checked literal address, verifies the connected TCP/TLS peer and publisher TLS hostname, and holds redirects. Only manifest-pinned publisher destinations are available; there is no model-controlled URL interface. Cumulative receipts, response/body/media limits, request timeouts, serialized rate limiting, cancellation and offline-only resume bound access. Robots restrictions, item-specific licence conflicts, unknown terms, third-party scope, HTTP 403 and HTTP 429 fail closed. The actual batch retained three SA raw bodies under rights hold, skipped NZ medical requests and obtained no Wayne PDF. These checks do not close F06, authentication or release acceptance. No active A4 authority or index was changed.
+
 **Stage 2A architecture approved · Stage 2B.1 controls and later gates · 2026-12-07**
 
 ## Scope and trust boundaries

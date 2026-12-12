@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "e1-wayne-asthma-owner-approved",
+  "receipt_directory": "e1-wayne-batch",
+  "approval": "owner_exact_download_reply",
+  "limits": {
+    "publications": 1,
+    "requests": 8,
+    "transfer_bytes": 8388608,
+    "storage_bytes": 12582912,
+    "response_bytes": 8388608,
+    "concurrency": 1,
+    "interval_seconds": 1
+  },
+  "pages": [
+    {
+      "source": "wayne_state",
+      "role": "robots",
+      "url": "https://digitalcommons.wayne.edu/robots.txt"
+    },
+    {
+      "source": "wayne_state",
+      "role": "pdf",
+      "url": "https://digitalcommons.wayne.edu/context/pat_edu_proj/article/1033/type/native/viewcontent",
+      "metadata_url": "https://digitalcommons.wayne.edu/pat_edu_proj/34/",
+      "license": "cc0",
+      "topic_ids": [
+        "topic-009"
+      ]
+    },
+    {
+      "source": "wayne_state",
+      "role": "pdf",
+      "url": "https://digitalcommons.wayne.edu/cgi/viewcontent.cgi?params=/context/pat_edu_proj/article/1033/type/native/&path_info=",
+      "discovery": "verified_publisher_redirect",
+      "exact_redirect_approved": true
+    }
+  ]
+}

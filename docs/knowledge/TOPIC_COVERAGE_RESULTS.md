@@ -1,5 +1,11 @@
 # E1 topic coverage results
 
+## Approved batch delta — 2026-12-12
+
+Three new restricted SA candidates link to existing topics `topic-001` (common cold), `topic-002` (influenza) and `topic-021` (gastroenteritis). These topics already had source-linked candidates, so total topics with a verified source association remain **93/100**. Normalized patient-education records remain **4,280**, eligible patient topics **0/100**, and independently reviewed evidence aspects **zero**. No automatic medical aspect extraction was run past the three item-rights holds. Warning, precaution, population and India-applicability evidence therefore remains unassessed, rather than absent or verified. Hindi and Tamil verified aspects remain zero.
+
+The new `data/corpus/e1-government-batch/coverage.json` records all 100 topics × three language requirements with separate new-candidate and unassessed-aspect fields. Synthetic adapter tests verify that future potential heading/phrase mappings carry exact section IDs, section character bounds and original source HTML character ranges when alignment is unambiguous. Such matches have `independently_reviewed: false`; missing alignment stays explicit. No clinical coverage is inferred. No actual aspect is marked not applicable without review. [Batch results](PATIENT_CENTRIC_ACQUISITION_RESULTS.md)
+
 The metadata audit matched **93 of 100 topics** to exact retained English patient-education source URLs. This establishes a candidate source identity for review. All linked records remain restricted under the current automatic reuse policy, so no topic currently has eligible patient-education evidence in this matrix.
 
 | Measure | Before E1 | After E1 |

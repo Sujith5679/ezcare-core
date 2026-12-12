@@ -1,5 +1,11 @@
 # Medical dataset ingestion
 
+## E1 authorized exact-source acquisition — 2026-12-12
+
+Run `acquisition patient-centric-batch` from Core for offline resume. The optional `--fetch` uses the cumulative remaining initial manifest budget, respects source rights/access holds and does not follow redirects automatically. Offline mode refuses uncached publisher requests. Exact government and separately approved Wayne routes are in `data/registry/patient-government-batch.json` and `patient-wayne-batch.json`. Do not remove local receipts to reset budgets. [Actual results and tested PowerShell commands](PATIENT_CENTRIC_ACQUISITION_RESULTS.md)
+
+The adapter checks publisher/canonical identity and item terms before normalization, retains one canonical raw object, and stages candidates in the existing journal and E ledger. Permitted HTML parsing/A4 runs in E's existing read-only worker with networking denied. A4 privacy failures prevent derived-record persistence. Candidate findings do not update the global A4 authority snapshot or active B2 index. Original language, dates, hierarchy, warning wording, negations, units and foreign emergency information remain attributed; uncertain visuals stay held. There is no PDF parser extension because Wayne returned no PDF. Actual intake retained three SA raw publications and stopped at rights conflicts; normalized/eligible counts are zero. Expansion, new indexing and E2 remain deferred.
+
 The B2 pilot reads the existing verified 200-document cohort and terminology releases. B2 operations are separate from acquisition. [Pilot commands](KNOWLEDGE_PILOT_RESULTS.md#powershell-reproduction)
 
 Use Python 3.13 and Core's locked uv environment. Run these commands from the `ezcare core` directory. uv's `--offline` affects package resolution. Publisher requests are made by the explicit ingestion commands listed below.

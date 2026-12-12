@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "id": "e1-approved-government-initial",
+  "approval": "owner_attachment_0eca01c9",
+  "limits": {
+    "publications": 20,
+    "requests": 80,
+    "transfer_bytes": 52428800,
+    "storage_bytes": 104857600,
+    "response_bytes": 2097152,
+    "concurrency": 1,
+    "interval_seconds": 1
+  },
+  "pages": [
+    {
+      "source": "sa_health",
+      "role": "policy",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public%2Bcontent/sa%2Bhealth%2Binternet/about%2Bus/website%2Binformation/copyright"
+    },
+    {
+      "source": "sa_health",
+      "role": "catalogue",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public%2BContent/SA%2BHealth%2BInternet/Conditions"
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "policy",
+      "url": "https://www.healthnz.govt.nz/copyright"
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "catalogue",
+      "url": "https://www.healthnz.govt.nz/health-topics"
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "robots",
+      "url": "https://www.healthnz.govt.nz/robots.txt"
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/immune-system/fever",
+      "topic_ids": [
+        "topic-003"
+      ]
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/lungs/cough-adults",
+      "topic_ids": [
+        "topic-016"
+      ]
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/lungs/asthma",
+      "topic_ids": [
+        "topic-009"
+      ]
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/brain-and-nerves/headache",
+      "topic_ids": [
+        "topic-004"
+      ]
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/brain-and-nerves/migraine",
+      "topic_ids": [
+        "topic-005"
+      ]
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/stomach-and-bowel/diarrhoea-and-vomiting-gastroenteritis",
+      "topic_ids": [
+        "topic-021",
+        "topic-017"
+      ]
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/stomach-and-bowel/nausea-and-vomiting-in-adults",
+      "topic_ids": []
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/immune-system/allergies/hay-fever",
+      "topic_ids": [
+        "topic-015"
+      ]
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/ear-nose-throat/colds-in-adults",
+      "topic_ids": [
+        "topic-001"
+      ],
+      "discovery": "official_health_topics_catalogue",
+      "catalogue_sha256": "beacd66aecd7e76bb7f0793eae50a6cba883b509b70c881c7c89abc917c453d7"
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/infectious-diseases/flu-influenza",
+      "topic_ids": [
+        "topic-002"
+      ],
+      "discovery": "official_health_topics_catalogue",
+      "catalogue_sha256": "beacd66aecd7e76bb7f0793eae50a6cba883b509b70c881c7c89abc917c453d7"
+    },
+    {
+      "source": "health_new_zealand",
+      "role": "content",
+      "url": "https://www.healthnz.govt.nz/health-topics/conditions-treatments/food-and-water-borne-diseases/diarrhoea-and-vomiting-in-adults-gastroenteritis",
+      "topic_ids": [
+        "topic-021",
+        "topic-017"
+      ],
+      "discovery": "official_health_topics_catalogue",
+      "catalogue_sha256": "beacd66aecd7e76bb7f0793eae50a6cba883b509b70c881c7c89abc917c453d7"
+    },
+    {
+      "source": "sa_health",
+      "role": "robots",
+      "url": "https://www.sahealth.sa.gov.au/robots.txt"
+    },
+    {
+      "source": "sa_health",
+      "role": "catalogue",
+      "url": "https://www.sahealth.sa.gov.au/"
+    },
+    {
+      "source": "sa_health",
+      "role": "catalogue",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/",
+      "discovery": "verified_publisher_redirect",
+      "exact_redirect_approved": true
+    },
+    {
+      "source": "sa_health",
+      "role": "policy",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/about+us/website+information/copyright",
+      "discovery": "verified_official_homepage_link"
+    },
+    {
+      "source": "sa_health",
+      "role": "catalogue",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/",
+      "discovery": "verified_official_homepage_link"
+    },
+    {
+      "source": "sa_health",
+      "role": "catalogue",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/Infectious+diseases/Infectious+disease",
+      "discovery": "official_conditions_catalogue"
+    },
+    {
+      "source": "sa_health",
+      "role": "catalogue",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/healthy+living/protecting+your+health/preventing+disease+and+infection/youve+got+what/youve+got+what",
+      "discovery": "official_infectious_diseases_link"
+    },
+    {
+      "source": "sa_health",
+      "role": "catalogue",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/sitemap/sitemap",
+      "discovery": "official_homepage_sitemap_link"
+    },
+    {
+      "source": "sa_health",
+      "role": "content",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/Infectious+diseases/Common+cold/",
+      "topic_ids": [
+        "topic-001"
+      ],
+      "discovery": "official_html_sitemap",
+      "catalogue_sha256": "e4c01d8c29618102dfb2cc67eeb42ef11ce656dc73739c367b76fe370ab76d28",
+      "canonical_url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/conditions/infectious+diseases/common+cold/common+cold+-+including+symptoms+treatment+and+prevention",
+      "canonical_alias_evidence_sha256": "209bb8f92d4a24027ab0cdaa6a498365880342a9d57ed78fa09d0e928beae248"
+    },
+    {
+      "source": "sa_health",
+      "role": "content",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/Infectious+diseases/Flu/",
+      "topic_ids": [
+        "topic-002"
+      ],
+      "discovery": "official_html_sitemap",
+      "catalogue_sha256": "e4c01d8c29618102dfb2cc67eeb42ef11ce656dc73739c367b76fe370ab76d28",
+      "canonical_url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/conditions/infectious+diseases/flu/influenza+seasonal+-+including+symptoms+treatment+and+prevention",
+      "canonical_alias_evidence_sha256": "a7d4200b476d4b8a19def2bdb9fc7704ade8e64c1b413e4c9973c14778b75434"
+    },
+    {
+      "source": "sa_health",
+      "role": "content",
+      "url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/Public+Content/SA+Health+Internet/Conditions/Infectious+diseases/Viral+gastroenteritis/",
+      "topic_ids": [
+        "topic-021"
+      ],
+      "discovery": "official_html_sitemap",
+      "catalogue_sha256": "e4c01d8c29618102dfb2cc67eeb42ef11ce656dc73739c367b76fe370ab76d28",
+      "canonical_url": "https://www.sahealth.sa.gov.au/wps/wcm/connect/public+content/sa+health+internet/conditions/infectious+diseases/viral+gastroenteritis/viral+gastroenteritis+-+including+symptoms+treatment+and+prevention",
+      "canonical_alias_evidence_sha256": "777399bbc7f447350ded3cad3c9d01dce497e7353ed02e9d9404b8d8bc49ebcb"
+    }
+  ]
+}

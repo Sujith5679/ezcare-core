@@ -57,6 +57,9 @@ test-results/
 !/data/registry/patient-rights.json
 !/data/registry/medical-topics.json
 !/data/registry/patient-source-proposals.json
+!/data/registry/patient-government-batch.json
+!/data/registry/patient-wayne-batch.json
+!/data/registry/patient-acquisition-receipt.json
 /data/models/
 /data/reports/*
 !/data/reports/README.md

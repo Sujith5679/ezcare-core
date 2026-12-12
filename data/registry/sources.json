@@ -1,0 +1,437 @@
+{
+  "schema_version": 1,
+  "policy_checked_on": "2026-12-10",
+  "sources": [
+    {
+      "id": "medlineplus_health_topics",
+      "name": "MedlinePlus Health Topics",
+      "publisher": "U.S. National Library of Medicine",
+      "official_url": "https://medlineplus.gov/xml.html",
+      "policy_url": "https://medlineplus.gov/about/using/usingcontent/",
+      "method": "medlineplus_health_topics_zip",
+      "formats": [
+        "zip",
+        "xml"
+      ],
+      "jurisdiction": "US",
+      "license_id": "nlm_us_public_domain_summaries",
+      "reuse": "Attribute NLM. Exclude third-party materials, site records, encyclopedia, drug and supplement monographs, and branding. Review rights in destination jurisdictions.",
+      "frequency": "Tuesday through Saturday",
+      "trust": "government publisher",
+      "review": "acquisition approved; clinical review pending",
+      "audience": "patients and public",
+      "enabled": true,
+      "directory": "medlineplus/health_topics"
+    },
+    {
+      "id": "medlineplus_genetics",
+      "name": "MedlinePlus Genetics",
+      "publisher": "U.S. National Library of Medicine",
+      "official_url": "https://medlineplus.gov/about/developers/geneticsdatafilesapi/",
+      "policy_url": "https://medlineplus.gov/about/using/usingcontent/",
+      "method": "nlm_genetics_bulk_and_index",
+      "formats": [
+        "xml",
+        "html"
+      ],
+      "jurisdiction": "US",
+      "license_id": "nlm_us_public_domain_summaries",
+      "reuse": "NLM-written summaries have a US public-domain designation. Verify item scope, credits and allowed fields before acquisition.",
+      "frequency": "publisher updates",
+      "trust": "government publisher",
+      "review": "acquisition restricted to NLM text; clinical review pending",
+      "audience": "patients and public",
+      "enabled": true,
+      "directory": "medlineplus/genetics"
+    },
+    {
+      "id": "medlineplus_medical_tests",
+      "name": "MedlinePlus Medical Tests",
+      "publisher": "U.S. National Library of Medicine",
+      "official_url": "https://medlineplus.gov/lab-tests/",
+      "policy_url": "https://medlineplus.gov/about/using/usingcontent/",
+      "method": "nlm_medical_tests_index",
+      "formats": [
+        "html"
+      ],
+      "jurisdiction": "US",
+      "license_id": "nlm_us_public_domain_test_information",
+      "reuse": "NLM identifies its medical test information as public domain in the US. Verify the article boundary and exclude other credited material.",
+      "frequency": "publisher updates",
+      "trust": "government publisher",
+      "review": "acquisition restricted to NLM test text; clinical review pending",
+      "audience": "patients and public",
+      "enabled": true,
+      "directory": "medlineplus/medical_tests"
+    },
+    {
+      "id": "icmr_treatment_workflows",
+      "name": "ICMR Standard Treatment Workflows",
+      "publisher": "Indian Council of Medical Research",
+      "official_url": "https://www.icmr.gov.in/standard-treatment-workflows-stws",
+      "policy_url": "https://www.icmr.gov.in/copyright-policy",
+      "method": "curated official document list",
+      "formats": [
+        "pdf"
+      ],
+      "jurisdiction": "IN",
+      "license_id": "icmr_item_review",
+      "reuse": "Accurate reproduction and prominent attribution, subject to document-specific rights and third-party exclusions.",
+      "frequency": "publication-led",
+      "trust": "government research council",
+      "review": "document rights and clinical review pending",
+      "audience": "healthcare professionals",
+      "enabled": false,
+      "directory": "icmr/treatment_workflows"
+    },
+    {
+      "id": "icmr_clinical_guidelines",
+      "name": "ICMR Clinical Guidelines",
+      "publisher": "Indian Council of Medical Research",
+      "official_url": "https://www.icmr.gov.in/",
+      "policy_url": "https://www.icmr.gov.in/copyright-policy",
+      "method": "curated official document list",
+      "formats": [
+        "pdf",
+        "html"
+      ],
+      "jurisdiction": "IN",
+      "license_id": "icmr_item_review",
+      "reuse": "Verify the current edition, explicit rights and third-party notices. Attribute ICMR and preserve publication context.",
+      "frequency": "publication-led",
+      "trust": "government research council",
+      "review": "document rights and clinical review pending",
+      "audience": "healthcare professionals",
+      "enabled": false,
+      "directory": "icmr/clinical_guidelines"
+    },
+    {
+      "id": "mohfw",
+      "name": "MoHFW publications",
+      "publisher": "Ministry of Health and Family Welfare",
+      "official_url": "https://www.mohfw.gov.in/",
+      "policy_url": "https://esanjeevani.mohfw.gov.in/assets/guidelines/esanjeevani2.0_Private_Policy.pdf",
+      "method": "curated official document list",
+      "formats": [
+        "pdf",
+        "html"
+      ],
+      "jurisdiction": "IN",
+      "license_id": "undetermined",
+      "reuse": "The linked eSanjeevani policy is site-specific. Check the governing terms and individual rights for the selected Ministry collection.",
+      "frequency": "publication-led",
+      "trust": "government ministry",
+      "review": "document rights and clinical review pending",
+      "audience": "public and healthcare professionals",
+      "enabled": false,
+      "directory": "mohfw"
+    },
+    {
+      "id": "who",
+      "name": "WHO publications",
+      "publisher": "World Health Organization",
+      "official_url": "https://www.who.int/publications",
+      "policy_url": "https://www.who.int/about/policies/publishing/copyright",
+      "method": "reviewed_item_manifest",
+      "formats": [
+        "pdf",
+        "html"
+      ],
+      "jurisdiction": "global",
+      "license_id": "who_item_license_required",
+      "reuse": "Many publications use CC BY-NC-SA 3.0 IGO. Confirm each item's rights, third-party material, commercial restrictions and share-alike terms.",
+      "frequency": "publication-led",
+      "trust": "intergovernmental health agency",
+      "review": "only manifest-listed items; clinical review pending",
+      "audience": "public health and healthcare professionals",
+      "enabled": true,
+      "directory": "who"
+    },
+    {
+      "id": "cdc",
+      "name": "CDC public health material",
+      "publisher": "Centers for Disease Control and Prevention",
+      "official_url": "https://stacks.cdc.gov/",
+      "policy_url": "https://stacks.cdc.gov/Content%20and%20Copyright",
+      "method": "reviewed_item_manifest",
+      "formats": [
+        "html",
+        "pdf"
+      ],
+      "jurisdiction": "US",
+      "license_id": "cdc_item_license_required",
+      "reuse": "Check item rights and attribution. CDC syndication has separate redistribution restrictions.",
+      "frequency": "publication-led",
+      "trust": "government public health agency",
+      "review": "only manifest-listed items; clinical review pending",
+      "audience": "public and public health professionals",
+      "enabled": true,
+      "directory": "cdc"
+    },
+    {
+      "id": "pubmed_central",
+      "name": "PubMed Central Open Access Subset",
+      "publisher": "U.S. National Library of Medicine",
+      "official_url": "https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/",
+      "policy_url": "https://pmc.ncbi.nlm.nih.gov/tools/openftlist/",
+      "method": "pmc_cloud_versioned_jats",
+      "formats": [
+        "xml",
+        "json"
+      ],
+      "jurisdiction": "international literature",
+      "license_id": "pmc_article_license_required",
+      "reuse": "Rights vary by article and embedded material. Check article licenses, corrections, withdrawals and approved access methods.",
+      "frequency": "service and article dependent",
+      "trust": "government repository; item-level evidence review",
+      "review": "bounded scholarly cohort and item rights checks; clinical review pending",
+      "audience": "researchers and healthcare professionals",
+      "enabled": true,
+      "directory": "pubmed_central"
+    },
+    {
+      "id": "ncvbdc",
+      "name": "NCVBDC publications",
+      "publisher": "National Center for Vector Borne Diseases Control",
+      "official_url": "https://ncvbdc.mohfw.gov.in/",
+      "policy_url": "https://ncvbdc.mohfw.gov.in/index4.php?lang=1&level=0&lid=3827&linkid=537",
+      "method": "reviewed_item_manifest",
+      "formats": [
+        "pdf",
+        "html"
+      ],
+      "jurisdiction": "IN",
+      "license_id": "ncvbdc_item_review",
+      "reuse": "Prominent attribution and faithful context. Obtain clearance for third-party material and check each document.",
+      "frequency": "publication-led",
+      "trust": "government programme publisher",
+      "review": "only manifest-listed text scope; visual and clinical review pending",
+      "audience": "public health and healthcare professionals",
+      "enabled": true,
+      "directory": "ncvbdc"
+    },
+    {
+      "id": "nhm",
+      "name": "National Health Mission publications",
+      "publisher": "National Health Mission",
+      "official_url": "https://www.nhm.gov.in/",
+      "policy_url": "https://www.nhm.gov.in/nhm/nrhm/index4.php?lang=1&level=0&lid=13&linkid=8",
+      "method": "reviewed_item_manifest",
+      "formats": [
+        "pdf",
+        "html"
+      ],
+      "jurisdiction": "IN",
+      "license_id": "nhm_item_review",
+      "reuse": "Prominent attribution and faithful context. Obtain rights holder permission for third-party content.",
+      "frequency": "publication-led",
+      "trust": "government programme publisher",
+      "review": "only manifest-listed items; clinical review pending",
+      "audience": "programme and healthcare professionals",
+      "enabled": true,
+      "directory": "nhm"
+    },
+    {
+      "id": "europe_pmc",
+      "name": "Europe PMC open full text",
+      "publisher": "EMBL-EBI Europe PMC",
+      "official_url": "https://europepmc.org/RestfulWebService",
+      "policy_url": "https://europepmc.org/downloads",
+      "method": "europe_pmc_open_jats",
+      "formats": [
+        "xml",
+        "json"
+      ],
+      "jurisdiction": "international literature",
+      "license_id": "europe_pmc_article_license_required",
+      "reuse": "Use documented open full-text XML and eligible item licences only. Deduplicate against PMC before requesting articles.",
+      "frequency": "service and article dependent",
+      "trust": "public research repository; item-level evidence review",
+      "review": "bounded scholarly cohort and item rights checks; clinical review pending",
+      "audience": "researchers and healthcare professionals",
+      "enabled": true,
+      "directory": "europe_pmc"
+    },
+    {
+      "id": "niddk",
+      "name": "National Institute of Diabetes and Digestive and Kidney Diseases education",
+      "publisher": "National Institute of Diabetes and Digestive and Kidney Diseases",
+      "official_url": "https://www.niddk.nih.gov/health-information/",
+      "policy_url": "https://www.niddk.nih.gov/copyright",
+      "method": "reviewed_item_manifest",
+      "formats": [
+        "html"
+      ],
+      "jurisdiction": "US",
+      "license_id": "niddk_agency_text",
+      "reuse": "Reviewed agency-authored text only; credit original publisher and exclude third-party graphics and similarly restricted content.",
+      "frequency": "publisher revision",
+      "trust": "government publisher",
+      "review": "exact reviewed article scope; clinical review pending",
+      "audience": "patients and public",
+      "enabled": true,
+      "directory": "niddk"
+    },
+    {
+      "id": "nci",
+      "name": "National Cancer Institute education",
+      "publisher": "National Cancer Institute",
+      "official_url": "https://www.cancer.gov/",
+      "policy_url": "https://www.cancer.gov/policies/copyright-reuse",
+      "method": "reviewed_item_manifest",
+      "formats": [
+        "html"
+      ],
+      "jurisdiction": "US",
+      "license_id": "nci_agency_text",
+      "reuse": "Reviewed agency-authored text only; credit original publisher and exclude third-party graphics and similarly restricted content.",
+      "frequency": "publisher revision",
+      "trust": "government publisher",
+      "review": "exact reviewed article scope; clinical review pending",
+      "audience": "patients and public",
+      "enabled": true,
+      "directory": "nih/nci"
+    },
+    {
+      "id": "nimh",
+      "name": "National Institute of Mental Health education",
+      "publisher": "National Institute of Mental Health",
+      "official_url": "https://www.nimh.nih.gov/health",
+      "policy_url": "https://www.nimh.nih.gov/index.php/site-info/policies",
+      "method": "reviewed_item_manifest",
+      "formats": [
+        "html"
+      ],
+      "jurisdiction": "US",
+      "license_id": "nimh_agency_text",
+      "reuse": "Reviewed agency-authored text only; credit original publisher and exclude third-party graphics and similarly restricted content.",
+      "frequency": "publisher revision",
+      "trust": "government publisher",
+      "review": "exact reviewed article scope; clinical review pending",
+      "audience": "patients and public",
+      "enabled": true,
+      "directory": "nih/nimh"
+    },
+    {
+      "id": "nhlbi",
+      "name": "National Heart, Lung, and Blood Institute education",
+      "publisher": "National Heart, Lung, and Blood Institute",
+      "official_url": "https://www.nhlbi.nih.gov/health",
+      "policy_url": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo",
+      "method": "reviewed_item_manifest",
+      "formats": [
+        "html"
+      ],
+      "jurisdiction": "US",
+      "license_id": "nhlbi_agency_text",
+      "reuse": "Reviewed agency-authored text only; credit original publisher and exclude third-party graphics and similarly restricted content.",
+      "frequency": "publisher revision",
+      "trust": "government publisher",
+      "review": "exact reviewed article scope; clinical review pending",
+      "audience": "patients and public",
+      "enabled": true,
+      "directory": "nih/nhlbi"
+    },
+    {
+      "id": "ncbi_bookshelf",
+      "name": "NLM LitArch Bookshelf Open Access",
+      "publisher": "US National Library of Medicine",
+      "official_url": "https://ftp.ncbi.nlm.nih.gov/pub/litarch/file_list.csv",
+      "policy_url": "https://www.ncbi.nlm.nih.gov/sites/books/NBK554846/",
+      "method": "reviewed_litarch_bits",
+      "formats": [
+        "xml"
+      ],
+      "jurisdiction": "international",
+      "license_id": "bookshelf_item_license",
+      "reuse": "Verify exact edition and item-level CC BY or CC0; preserve chapter identity and credit.",
+      "frequency": "publisher revision",
+      "trust": "official repository",
+      "review": "exact reviewed item selection; clinical review pending",
+      "audience": "learners and clinicians",
+      "enabled": true,
+      "directory": "ncbi_bookshelf"
+    },
+    {
+      "id": "ahrq",
+      "name": "AHRQ Evidence Reports and Guidelines",
+      "publisher": "Agency for Healthcare Research and Quality",
+      "official_url": "https://www.ahrq.gov/",
+      "policy_url": "https://www.ahrq.gov/faqs/index.html?page=3",
+      "method": "reviewed_litarch_bits",
+      "formats": [
+        "xml"
+      ],
+      "jurisdiction": "US",
+      "license_id": "ahrq_item_license",
+      "reuse": "Exact report rights required; US public domain does not grant global redistribution.",
+      "frequency": "publisher revision",
+      "trust": "government publisher",
+      "review": "item and destination rights pending",
+      "audience": "clinicians and policy professionals",
+      "enabled": false,
+      "directory": "ahrq"
+    },
+    {
+      "id": "orphadata",
+      "name": "Orphadata Science",
+      "publisher": "Orphanet / INSERM",
+      "official_url": "https://sciences.orphadata.com/alignments/",
+      "policy_url": "https://www.orphadata.com/legal-notice/",
+      "method": "orphadata_exact_science_release",
+      "formats": [
+        "xml",
+        "json"
+      ],
+      "jurisdiction": "international",
+      "license_id": "orphadata_cc_by_4_0",
+      "reuse": "Orphanet attribution and applicable third-party-facing AI use disclosure; local structured terminology only.",
+      "frequency": "twice-yearly release",
+      "trust": "controlled terminology publisher",
+      "review": "license and release pinned; clinical review pending",
+      "audience": "research and clinical terminology users",
+      "enabled": true,
+      "directory": "orphadata"
+    },
+    {
+      "id": "niams",
+      "name": "National Institute of Arthritis and Musculoskeletal and Skin Diseases Patient Education",
+      "publisher": "National Institute of Arthritis and Musculoskeletal and Skin Diseases",
+      "official_url": "https://www.niams.nih.gov/health-topics",
+      "policy_url": "https://www.niams.nih.gov/disclaimer",
+      "method": "reviewed_item_manifest",
+      "license_id": "niams_agency_text",
+      "reuse": "Exact first-party text only; attribute the institute and exclude third-party and visual material.",
+      "directory": "nih/other_institutes/niams",
+      "formats": [
+        "html"
+      ],
+      "enabled": false,
+      "jurisdiction": "US",
+      "frequency": "exact reviewed snapshot",
+      "trust": "government publisher",
+      "review": "held because official response bytes varied between reviewed requests",
+      "audience": "patients and public"
+    },
+    {
+      "id": "nei",
+      "name": "National Eye Institute Patient Education",
+      "publisher": "National Eye Institute",
+      "official_url": "https://www.nei.nih.gov/eye-health-information",
+      "policy_url": "https://www.nei.nih.gov/web-policies/copyright-policy",
+      "method": "reviewed_item_manifest",
+      "license_id": "nei_agency_text",
+      "reuse": "Exact first-party text only; attribute the institute and exclude third-party and visual material.",
+      "directory": "nih/other_institutes/nei",
+      "formats": [
+        "html"
+      ],
+      "enabled": true,
+      "jurisdiction": "US",
+      "frequency": "exact reviewed snapshot",
+      "trust": "government publisher",
+      "review": "item scope and rights checked; clinical review pending",
+      "audience": "patients and public"
+    }
+  ]
+}

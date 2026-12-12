@@ -1,0 +1,2806 @@
+{
+  "schema_version": 1,
+  "selection": "editorial_priority_catalogue_not_medical_evidence",
+  "topics": [
+    {
+      "id": "topic-001",
+      "name": "Common cold",
+      "domain": "common_ailments",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/commoncold.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-002",
+      "name": "Influenza",
+      "domain": "common_ailments",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/flu.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-003",
+      "name": "Fever",
+      "domain": "common_ailments",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/fever.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-004",
+      "name": "Headache",
+      "domain": "common_ailments",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/headache.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-005",
+      "name": "Migraine",
+      "domain": "common_ailments",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/migraine.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-006",
+      "name": "Back pain",
+      "domain": "common_ailments",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/backpain.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-007",
+      "name": "Fatigue",
+      "domain": "common_ailments",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/fatigue.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-008",
+      "name": "Dizziness",
+      "domain": "common_ailments",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/dizziness.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-009",
+      "name": "Asthma",
+      "domain": "respiratory",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/asthma.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-010",
+      "name": "COPD",
+      "domain": "respiratory",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/copd.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-011",
+      "name": "Pneumonia",
+      "domain": "respiratory",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/pneumonia.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-012",
+      "name": "Tuberculosis",
+      "domain": "respiratory",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/tuberculosis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-013",
+      "name": "COVID-19",
+      "domain": "respiratory",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/covid19.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-014",
+      "name": "Sinusitis",
+      "domain": "respiratory",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/sinusitis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-015",
+      "name": "Allergic rhinitis",
+      "domain": "respiratory",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/hayfever.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-016",
+      "name": "Cough",
+      "domain": "respiratory",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/cough.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-017",
+      "name": "Diarrhea",
+      "domain": "digestive",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/diarrhea.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-018",
+      "name": "Constipation",
+      "domain": "digestive",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/constipation.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-019",
+      "name": "Gastroesophageal reflux",
+      "domain": "digestive",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/gerd.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-020",
+      "name": "Peptic ulcer",
+      "domain": "digestive",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/pepticulcer.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-021",
+      "name": "Gastroenteritis",
+      "domain": "digestive",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/gastroenteritis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-022",
+      "name": "Irritable bowel syndrome",
+      "domain": "digestive",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/irritablebowelsyndrome.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-023",
+      "name": "Gallstones",
+      "domain": "digestive",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/gallstones.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-024",
+      "name": "Hepatitis",
+      "domain": "digestive",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/hepatitis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-025",
+      "name": "Dengue",
+      "domain": "infectious",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/dengue.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-026",
+      "name": "Malaria",
+      "domain": "infectious",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/malaria.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-027",
+      "name": "HIV",
+      "domain": "infectious",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/hiv.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-028",
+      "name": "Rabies",
+      "domain": "infectious",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/rabies.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-029",
+      "name": "Chikungunya",
+      "domain": "infectious",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/chikungunya.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-030",
+      "name": "Typhoid fever",
+      "domain": "infectious",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/typhoidfever.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-031",
+      "name": "Cholera",
+      "domain": "infectious",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/cholera.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-032",
+      "name": "Urinary tract infection",
+      "domain": "infectious",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/urinarytractinfections.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-033",
+      "name": "High blood pressure",
+      "domain": "cardiovascular",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/highbloodpressure.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-034",
+      "name": "Coronary artery disease",
+      "domain": "cardiovascular",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/coronaryarterydisease.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-035",
+      "name": "Heart failure",
+      "domain": "cardiovascular",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/heartfailure.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-036",
+      "name": "Stroke",
+      "domain": "cardiovascular",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/stroke.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-037",
+      "name": "High cholesterol",
+      "domain": "cardiovascular",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/cholesterol.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-038",
+      "name": "Atrial fibrillation",
+      "domain": "cardiovascular",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/atrialfibrillation.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-039",
+      "name": "Deep vein thrombosis",
+      "domain": "cardiovascular",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/deepveinthrombosis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-040",
+      "name": "Diabetes",
+      "domain": "endocrine",
+      "priority": "first_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/diabetes.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-041",
+      "name": "Type 1 diabetes",
+      "domain": "endocrine",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/diabetestype1.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-042",
+      "name": "Type 2 diabetes",
+      "domain": "endocrine",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/diabetestype2.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-043",
+      "name": "Gestational diabetes",
+      "domain": "endocrine",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/diabetesandpregnancy.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-044",
+      "name": "Hypothyroidism",
+      "domain": "endocrine",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/hypothyroidism.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-045",
+      "name": "Hyperthyroidism",
+      "domain": "endocrine",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/hyperthyroidism.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-046",
+      "name": "Obesity",
+      "domain": "endocrine",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/obesity.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-047",
+      "name": "Eczema",
+      "domain": "skin",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/eczema.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-048",
+      "name": "Acne",
+      "domain": "skin",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/acne.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-049",
+      "name": "Psoriasis",
+      "domain": "skin",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/psoriasis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-050",
+      "name": "Fungal skin infections",
+      "domain": "skin",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/tineainfections.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-051",
+      "name": "Scabies",
+      "domain": "skin",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/scabies.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-052",
+      "name": "Urticaria",
+      "domain": "skin",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/hives.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-053",
+      "name": "Sunburn",
+      "domain": "skin",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/sunburn.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-054",
+      "name": "Epilepsy",
+      "domain": "neurology",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/epilepsy.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-055",
+      "name": "Dementia",
+      "domain": "neurology",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/dementia.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-056",
+      "name": "Parkinson disease",
+      "domain": "neurology",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/parkinsonsdisease.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-057",
+      "name": "Peripheral neuropathy",
+      "domain": "neurology",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/peripheralnervedisorders.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-058",
+      "name": "Bell palsy",
+      "domain": "neurology",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/bellspalsy.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-059",
+      "name": "Meningitis",
+      "domain": "neurology",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/meningitis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-060",
+      "name": "Depression",
+      "domain": "mental_health",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/depression.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-061",
+      "name": "Anxiety",
+      "domain": "mental_health",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/anxiety.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-062",
+      "name": "Insomnia",
+      "domain": "mental_health",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/insomnia.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-063",
+      "name": "Stress",
+      "domain": "mental_health",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/stress.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-064",
+      "name": "Alcohol use disorder",
+      "domain": "mental_health",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/alcoholusedisorderaud.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-065",
+      "name": "Tobacco cessation",
+      "domain": "mental_health",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/quittingsmoking.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-066",
+      "name": "Prenatal care",
+      "domain": "maternal_child",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/prenatalcare.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-067",
+      "name": "Breastfeeding",
+      "domain": "maternal_child",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/breastfeeding.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-068",
+      "name": "Postpartum care",
+      "domain": "maternal_child",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/postpartumcare.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-069",
+      "name": "Childhood vaccination",
+      "domain": "maternal_child",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/childhoodvaccines.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-070",
+      "name": "Childhood diarrhea",
+      "domain": "maternal_child",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/diarrhea.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-071",
+      "name": "Newborn care",
+      "domain": "maternal_child",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/infantandnewborncare.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-072",
+      "name": "Menstrual health",
+      "domain": "maternal_child",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/menstruation.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-073",
+      "name": "Menopause",
+      "domain": "maternal_child",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/menopause.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-074",
+      "name": "Healthy diet",
+      "domain": "nutrition",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/nutrition.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-075",
+      "name": "Iron deficiency anemia",
+      "domain": "nutrition",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/anemia.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-076",
+      "name": "Vitamin D",
+      "domain": "nutrition",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/vitamind.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-077",
+      "name": "Malnutrition",
+      "domain": "nutrition",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/malnutrition.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-078",
+      "name": "Food safety",
+      "domain": "nutrition",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/foodsafety.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-079",
+      "name": "Hydration",
+      "domain": "nutrition",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/dehydration.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-080",
+      "name": "Hand hygiene",
+      "domain": "prevention",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/handwashing.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-081",
+      "name": "Physical activity",
+      "domain": "prevention",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/exerciseandphysicalfitness.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-082",
+      "name": "Adult vaccination",
+      "domain": "prevention",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/vaccines.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-083",
+      "name": "Cancer screening",
+      "domain": "prevention",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/cancerscreening.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-084",
+      "name": "Injury prevention",
+      "domain": "prevention",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/safety.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-085",
+      "name": "Oral health",
+      "domain": "prevention",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/dentalhealth.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-086",
+      "name": "Heat illness",
+      "domain": "prevention",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/heatillness.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-087",
+      "name": "Blood pressure measurement",
+      "domain": "diagnostics",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/highbloodpressure.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-088",
+      "name": "Blood glucose testing",
+      "domain": "diagnostics",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/bloodglucose.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-089",
+      "name": "Complete blood count",
+      "domain": "diagnostics",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/bloodcounttests.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-090",
+      "name": "Kidney function tests",
+      "domain": "diagnostics",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/kidneytests.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-091",
+      "name": "Thyroid tests",
+      "domain": "diagnostics",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/thyroidtests.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-092",
+      "name": "Liver function tests",
+      "domain": "diagnostics",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/liverfunctiontests.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-093",
+      "name": "Urinalysis",
+      "domain": "diagnostics",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/urinalysis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-094",
+      "name": "Glaucoma",
+      "domain": "other_common_conditions",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/glaucoma.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-095",
+      "name": "Cataract",
+      "domain": "other_common_conditions",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/cataract.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-096",
+      "name": "Osteoarthritis",
+      "domain": "other_common_conditions",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/osteoarthritis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-097",
+      "name": "Osteoporosis",
+      "domain": "other_common_conditions",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/osteoporosis.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-098",
+      "name": "Kidney stones",
+      "domain": "other_common_conditions",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/kidneystones.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-099",
+      "name": "Chronic kidney disease",
+      "domain": "other_common_conditions",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/chronickidneydisease.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    },
+    {
+      "id": "topic-100",
+      "name": "Ear infection",
+      "domain": "other_common_conditions",
+      "priority": "planned_review",
+      "tier": 1,
+      "aspects": [
+        "definition",
+        "causes",
+        "symptoms",
+        "diagnostic_information",
+        "management_prevention",
+        "warning_signs",
+        "precautions",
+        "population",
+        "jurisdiction"
+      ],
+      "language_requirements": [
+        "en",
+        "hi",
+        "ta"
+      ],
+      "candidate_urls": [
+        "https://medlineplus.gov/earinfections.html"
+      ],
+      "candidate_url_status": "editorial_target_requires_exact_catalogue_match",
+      "clinical_review": "pending"
+    }
+  ]
+}

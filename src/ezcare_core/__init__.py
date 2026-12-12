@@ -1,0 +1,1 @@
+"""EzCare Core application."""

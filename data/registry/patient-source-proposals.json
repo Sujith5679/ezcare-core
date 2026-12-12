@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "approval": "pending_separate_owner_authorization",
+  "sources": [
+    {
+      "id": "wayne-metadata-and-one-visual-review",
+      "source": "Wayne State School of Medicine",
+      "endpoints": [
+        "https://digitalcommons.wayne.edu/patienteducation/",
+        "https://digitalcommons.wayne.edu/pat_edu_chron_ed_asthma/",
+        "https://digitalcommons.wayne.edu/pat_edu_chron_ed_cardio/",
+        "https://digitalcommons.wayne.edu/pat_edu_chron_ed_diabetes/",
+        "https://digitalcommons.wayne.edu/pat_edu_proj/34/",
+        "https://digitalcommons.wayne.edu/pat_edu_proj/45/",
+        "https://digitalcommons.wayne.edu/pat_edu_proj/36/"
+      ],
+      "intended_content": "One owner-selected infographic from the three exact CC0 metadata records, then A4 and visual review",
+      "rights_basis": "Collection declares CC0; verify item notice, attribution and third-party exceptions before PDF intake",
+      "publications": 1,
+      "requests": 8,
+      "transfer_mib": 8,
+      "storage_mib": 12,
+      "processing_seconds": 60,
+      "acquisition_gate": "owner_selects_exact_item_and_authorizes_bounded_PDF_download_then_visual_review",
+      "E_integration": "Extend exact reviewed manifest and worker only after approval",
+      "exact_items": [
+        {
+          "url": "https://digitalcommons.wayne.edu/pat_edu_proj/34/",
+          "title": "Managing Your Asthma: A Daily Adventure for Healthy Living",
+          "license": "CC0",
+          "metadata_verified": true,
+          "visual_fidelity": "unassessed"
+        },
+        {
+          "url": "https://digitalcommons.wayne.edu/pat_edu_proj/45/",
+          "title": "Chronic Illness: Heart Healthy Recipes",
+          "license": "CC0",
+          "metadata_verified": true,
+          "visual_fidelity": "unassessed"
+        },
+        {
+          "url": "https://digitalcommons.wayne.edu/pat_edu_proj/36/",
+          "title": "Health Maintenance Strategies for Diabetes in Young Adults",
+          "license": "CC0",
+          "metadata_verified": true,
+          "visual_fidelity": "unassessed"
+        }
+      ],
+      "candidate_download_routes": "Resolve only the selected official metadata page's pinned download link before approval; no guessed or mirror URL"
+    },
+    {
+      "id": "open-rn-metadata-review",
+      "source": "Open RN / NCBI Bookshelf",
+      "endpoints": [
+        "https://www.ncbi.nlm.nih.gov/books/NBK590025/",
+        "https://www.ncbi.nlm.nih.gov/books/NBK615319/",
+        "https://wtcs.pressbooks.pub/healthpromo/"
+      ],
+      "intended_content": "Edition metadata and rights only, then propose a named chapter instead of an oversized archive",
+      "rights_basis": "Exact edition and embedded third-party terms require verification; access challenge and 403 remain open",
+      "publications": 0,
+      "requests": 5,
+      "transfer_mib": 3,
+      "storage_mib": 4,
+      "processing_seconds": 30,
+      "acquisition_gate": "access_and_item_rights_clearance_required"
+    },
+    {
+      "id": "nhs-clarification",
+      "source": "NHS",
+      "endpoints": [
+        "https://www.nhs.uk/our-policies/terms-and-conditions/",
+        "https://digital.nhs.uk/developer/api-catalogue/nhs-website-content/v2"
+      ],
+      "intended_content": "Obtain confirmation for contextual RAG excerpts, adapted output, refresh and India-facing use",
+      "rights_basis": "OGL with NHS-specific terms; transformations and stale-content attribution require distinct handling",
+      "publications": 0,
+      "requests": 4,
+      "transfer_mib": 2,
+      "storage_mib": 3,
+      "processing_seconds": 20,
+      "acquisition_gate": "written_intended_use_clarification_and_API_access"
+    },
+    {
+      "id": "retained-first-party-review",
+      "source": "NLM and NIH institutes",
+      "endpoints": [
+        "https://medlineplus.gov/about/using/usingcontent/",
+        "https://www.niddk.nih.gov/copyright",
+        "https://www.cancer.gov/policies/copyright-reuse",
+        "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo",
+        "https://www.nimh.nih.gov/site-info/policies",
+        "https://www.nei.nih.gov/web-policies/copyright-policy"
+      ],
+      "intended_content": "Review existing artifacts and clarify each of nine operations in India and international redistribution",
+      "rights_basis": "Publisher text reuse statements and retained exact artifact receipts; international AI derivative scope unresolved",
+      "publications": 0,
+      "requests": 0,
+      "transfer_mib": 0,
+      "storage_mib": 4,
+      "processing_seconds": 60,
+      "acquisition_gate": "owner_review_of_operation_matrix"
+    },
+    {
+      "id": "india-retained-rights",
+      "source": "NHM and NCVBDC",
+      "endpoints": [
+        "https://www.nhm.gov.in/images/pdf/programmes/maternal-health/guidelines/Guidelines_for_Obstetric_HDU_and_ICU.pdf",
+        "https://www.nhm.gov.in/New_Update-2022-23/MH/GUIDELINES-%20MH/CHO_Booklet_%20Maternal_Health-English.pdf"
+      ],
+      "intended_content": "Reassess existing exact retained imprints and derivative-use permission",
+      "rights_basis": "Retained item free-distribution terms with attribution and visual holds",
+      "publications": 0,
+      "requests": 0,
+      "transfer_mib": 0,
+      "storage_mib": 2,
+      "processing_seconds": 30,
+      "acquisition_gate": "rights_and_visual_scope_review"
+    },
+    {
+      "id": "who-retained-rights",
+      "source": "WHO",
+      "endpoints": [
+        "https://www.who.int/about/policies/publishing/copyright"
+      ],
+      "intended_content": "Review retained IGO noncommercial items for separately scoped use",
+      "rights_basis": "CC BY-NC-SA 3.0 IGO and item-specific exceptions",
+      "publications": 0,
+      "requests": 0,
+      "transfer_mib": 0,
+      "storage_mib": 2,
+      "processing_seconds": 30,
+      "acquisition_gate": "noncommercial_adaptation_attribution_and_embedding_review"
+    }
+  ],
+  "queues": [
+    "rights_decision",
+    "source_activation",
+    "live_acquisition",
+    "candidate_quality_review",
+    "future_indexing"
+  ],
+  "letters": [
+    {
+      "source": "medlineplus_health_topics",
+      "status": "draft_not_sent",
+      "subject": "Permission clarification for attributed first-party medical education in EzCare",
+      "body": "We are developing EzCare, an India-first open-source educational research platform. We hold a limited first-party text snapshot under your published reuse terms. NLM explicitly lists first-party health summaries as US public-domain content; third-party encyclopedia, drug and media exclusions apply. Please confirm permission and conditions separately for local storage, preprocessing, embeddings, internal evaluation, source excerpts, generative retrieval-augmented educational responses, public dataset or embedding redistribution, commercial use and model training. Intended audiences may be in India and other jurisdictions. We exclude third-party media, branding and patient information. Please identify required credit, update frequency, permissible adaptations, territorial limits and any separate AI terms. No source activation or expanded use is implied by this inquiry."
+    },
+    {
+      "source": "medlineplus_genetics",
+      "status": "draft_not_sent",
+      "subject": "Permission clarification for attributed first-party medical education in EzCare",
+      "body": "We are developing EzCare, an India-first open-source educational research platform. We hold a limited first-party text snapshot under your published reuse terms. NLM includes its genetics summaries, distinct from credited media and other publishers. Please confirm permission and conditions separately for local storage, preprocessing, embeddings, internal evaluation, source excerpts, generative retrieval-augmented educational responses, public dataset or embedding redistribution, commercial use and model training. Intended audiences may be in India and other jurisdictions. We exclude third-party media, branding and patient information. Please identify required credit, update frequency, permissible adaptations, territorial limits and any separate AI terms. No source activation or expanded use is implied by this inquiry."
+    },
+    {
+      "source": "medlineplus_medical_tests",
+      "status": "draft_not_sent",
+      "subject": "Permission clarification for attributed first-party medical education in EzCare",
+      "body": "We are developing EzCare, an India-first open-source educational research platform. We hold a limited first-party text snapshot under your published reuse terms. NLM includes its medical-test information; one retained record carries a privacy hold. Please confirm permission and conditions separately for local storage, preprocessing, embeddings, internal evaluation, source excerpts, generative retrieval-augmented educational responses, public dataset or embedding redistribution, commercial use and model training. Intended audiences may be in India and other jurisdictions. We exclude third-party media, branding and patient information. Please identify required credit, update frequency, permissible adaptations, territorial limits and any separate AI terms. No source activation or expanded use is implied by this inquiry."
+    },
+    {
+      "source": "niddk",
+      "status": "draft_not_sent",
+      "subject": "Permission clarification for attributed first-party medical education in EzCare",
+      "body": "We are developing EzCare, an India-first open-source educational research platform. We hold a limited first-party text snapshot under your published reuse terms. Retained first-party text reuse needs item attribution and third-party exclusions; clarify international derivative and AI uses. Please confirm permission and conditions separately for local storage, preprocessing, embeddings, internal evaluation, source excerpts, generative retrieval-augmented educational responses, public dataset or embedding redistribution, commercial use and model training. Intended audiences may be in India and other jurisdictions. We exclude third-party media, branding and patient information. Please identify required credit, update frequency, permissible adaptations, territorial limits and any separate AI terms. No source activation or expanded use is implied by this inquiry."
+    },
+    {
+      "source": "nci",
+      "status": "draft_not_sent",
+      "subject": "Permission clarification for attributed first-party medical education in EzCare",
+      "body": "We are developing EzCare, an India-first open-source educational research platform. We hold a limited first-party text snapshot under your published reuse terms. NCI text may generally be reused with credit; adaptation, translations, graphics, marks and updates have separate instructions. Please confirm permission and conditions separately for local storage, preprocessing, embeddings, internal evaluation, source excerpts, generative retrieval-augmented educational responses, public dataset or embedding redistribution, commercial use and model training. Intended audiences may be in India and other jurisdictions. We exclude third-party media, branding and patient information. Please identify required credit, update frequency, permissible adaptations, territorial limits and any separate AI terms. No source activation or expanded use is implied by this inquiry."
+    },
+    {
+      "source": "nhlbi",
+      "status": "draft_not_sent",
+      "subject": "Permission clarification for attributed first-party medical education in EzCare",
+      "body": "We are developing EzCare, an India-first open-source educational research platform. We hold a limited first-party text snapshot under your published reuse terms. Most information described as public domain; formatted products have no-change and endorsement constraints. Please confirm permission and conditions separately for local storage, preprocessing, embeddings, internal evaluation, source excerpts, generative retrieval-augmented educational responses, public dataset or embedding redistribution, commercial use and model training. Intended audiences may be in India and other jurisdictions. We exclude third-party media, branding and patient information. Please identify required credit, update frequency, permissible adaptations, territorial limits and any separate AI terms. No source activation or expanded use is implied by this inquiry."
+    },
+    {
+      "source": "nimh",
+      "status": "draft_not_sent",
+      "subject": "Permission clarification for attributed first-party medical education in EzCare",
+      "body": "We are developing EzCare, an India-first open-source educational research platform. We hold a limited first-party text snapshot under your published reuse terms. Text may be reused with attribution and accurate modifications; some media remains restricted. Please confirm permission and conditions separately for local storage, preprocessing, embeddings, internal evaluation, source excerpts, generative retrieval-augmented educational responses, public dataset or embedding redistribution, commercial use and model training. Intended audiences may be in India and other jurisdictions. We exclude third-party media, branding and patient information. Please identify required credit, update frequency, permissible adaptations, territorial limits and any separate AI terms. No source activation or expanded use is implied by this inquiry."
+    },
+    {
+      "source": "nei",
+      "status": "draft_not_sent",
+      "subject": "Permission clarification for attributed first-party medical education in EzCare",
+      "body": "We are developing EzCare, an India-first open-source educational research platform. We hold a limited first-party text snapshot under your published reuse terms. First-party public-domain text with requested credit, plus US and foreign third-party rights exceptions. Please confirm permission and conditions separately for local storage, preprocessing, embeddings, internal evaluation, source excerpts, generative retrieval-augmented educational responses, public dataset or embedding redistribution, commercial use and model training. Intended audiences may be in India and other jurisdictions. We exclude third-party media, branding and patient information. Please identify required credit, update frequency, permissible adaptations, territorial limits and any separate AI terms. No source activation or expanded use is implied by this inquiry."
+    },
+    {
+      "source": "nhs",
+      "status": "draft_not_sent",
+      "subject": "Clarification of OGL and NHS conditions for educational RAG in India",
+      "body": "We are developing EzCare, an open-source educational research platform for India. Please confirm how NHS website terms apply separately to local storage, preprocessing, embeddings, internal retrieval evaluation, attributed original excerpts, adapted generative RAG responses, public source or embedding redistribution, commercial use, and model training. We exclude medical devices, branding, images and third-party works. Please specify source attribution for original excerpts versus adapted outputs, version/date or refresh obligations, API syndication access, territorial conditions and whether written permission is needed. Generated wording would carry independent clinical review and would not imply NHS approval."
+    }
+  ]
+}

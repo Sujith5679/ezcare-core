@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "source_id": "medlineplus_health_topics",
+      "publisher_date": "2026-12-09",
+      "acquired_at_utc": "2026-12-09T16:43:34.504190Z",
+      "version": "2026-12-09-92659f8163729000c63cb0566a81c2d8674e835e59efdb8a98fac28683af30d3",
+      "archive_url": "https://medlineplus.gov/xml/mplus_topics_compressed_2026-12-09.zip",
+      "archive_sha256": "92659f8163729000c63cb0566a81c2d8674e835e59efdb8a98fac28683af30d3",
+      "archive_bytes": 4805656,
+      "xml_member_bytes": 30160175,
+      "normalized_sha256": "e4d59235627edaa8ac50a73acd0046807e855b714e268bb217f29fcfe602df2a",
+      "normalized_bytes": 3741532,
+      "records_seen": 2033,
+      "english_records": 1017,
+      "excluded_language": 1016,
+      "processed_documents": 1016,
+      "rejected_documents": 1,
+      "quarantined_documents": 1,
+      "exact_duplicates": 0,
+      "license_id": "nlm_us_public_domain_summaries",
+      "policy_url": "https://medlineplus.gov/about/using/usingcontent/",
+      "review_status": "pending_clinical_review"
+    }
+  ]
+}

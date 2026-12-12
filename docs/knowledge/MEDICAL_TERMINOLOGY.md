@@ -1,0 +1,8 @@
+# V0.2.2-A4 medical terminology
+
+Terminology sits beside the reference text as source-linked metadata. A4 preserves approved MedlinePlus synonyms, explicit publisher vocabulary keys, explicit MeSH keyword identifiers, and ORPHA identifiers observed in the text. Source abbreviations are retained where publishers supplied them as aliases. The pipeline leaves original words and spelling in place. A textual mention or an identical name alone establishes neither a disease relationship nor a synonym.
+
+Orphadata Science English nomenclature and the rare renal classification remain separate releases. The terminology manifest pins official source hashes, processed paths, counts, [CC BY 4.0 terms](https://creativecommons.org/licenses/by/4.0/legalcode) and the attribution. A4 reruns format validation and reproduces the canonical term and relationship rows. Exact lookup returns a code's matched nomenclature and source-provided edges for local inspection. External cross-vocabulary mappings and inferred expansions are outside the automated scope. Retain the required Orphanet credit and the publisher's AI-use disclosure requirement for any later qualifying third-party-facing use. [Orphadata legal notice](https://www.orphadata.com/legal-notice/)
+
+Per-document findings retain source and license for each alias, the source version, explicit identifier and, when applicable, the section of the mention. The terminology release counts remain separate from publications. Future query expansion, hybrid retrieval and GraphRAG can use this metadata only after their own authorization, privacy and evaluation gates. [Commands](INGESTION.md#v022-a4-quality-and-cleaning)
+

@@ -1,0 +1,247 @@
+# EzCare Core
+
+EzCare is an India-first, self-hostable healthcare research platform. The patient chatbot uses a local supervisor and EzCare Gateway for demo workspace help. V0.2.2-A2 expands the separate public-reference corpus through bounded publisher acquisition. Use synthetic patient data exclusively. The V1.0 reference release keeps clinical execution sandbox-only and real healthcare discovery read-only.
+
+The knowledge CLI runs from the Core repository using its Python 3.13 uv environment. Start with `py -3.13 -m uv run --locked ezcare-knowledge corpus-stats` for the local corpus or `py -3.13 -m uv run --locked ezcare-knowledge fixture` for an offline synthetic exercise. [Ingestion and resume commands](docs/knowledge/INGESTION.md) · [Corpus verification](docs/knowledge/CORPUS_RESULTS.md)
+
+`continue-research` resumes public-reference acquisition from the current data root. It uses bounded publisher requests, retains the queued candidates and writes cumulative validation checkpoints. V0.2.2-A2 remains open toward 50,000 eligible documents. [PowerShell continuation command](docs/knowledge/INGESTION.md#continue-toward-50000)
+
+## Local setup on Windows PowerShell
+
+Use Python 3.13 with the Windows Python launcher and Node.js 24.15+ on the 24 line or Node.js 26+. npm is included with Node.js. Keep the Gateway checkout beside Core as `ezcare gateway`. Core's lock installs the sibling as an editable package, and the first install downloads registry dependencies from PyPI and npm. [Gateway repository](https://github.com/Sujith5679/ezcare-gateway)
+
+From the Core repository root, set up and start the backend in one terminal. Copy the example on first setup and keep your local `.env` on subsequent runs.
+
+```powershell
+py -3.13 -m pip install --user uv==0.13.13
+Copy-Item .env.example .env
+py -3.13 -m uv sync --locked --no-managed-python
+py -3.13 -m uv run --locked --offline python -m ezcare_core
+```
+
+In a second terminal at the Core root, start the frontend.
+
+```powershell
+Set-Location frontend
+Copy-Item .env.example .env
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open <http://127.0.0.1:5173>. The footer checks the public backend health endpoint. In this startup mode, sign-in is unavailable by default. The backend's OpenAPI UI is available at <http://127.0.0.1:8000/docs>.
+
+### Exercise patient sign-in without Supabase or Docker
+
+Stop the regular API with Ctrl+C and start the isolated Auth and RPC fixture from the Core root. Keep the frontend running.
+
+```powershell
+py -3.13 -m uv run --locked --offline python tests/supabase_fixture.py
+```
+
+Open the frontend, choose **Get started**, enter `patient@example.test`, then use the fixture code `246810`. Try setting up a made-up profile, giving and withdrawing consent, signing out, and signing in again. `second-patient@example.test` lets you check a separate patient workspace. The fixture uses ephemeral signing keys and in-memory records that reset when it stops. It delivers no mail. This command binds only IPv4 loopback on port 8000 and exercises the same FastAPI routes and JWT verifier through an in-process upstream transport. Doctor and admin shells are exercised in automated tests. Reloading the browser or letting the access token expire requires signing in again.
+
+### Try the patient chatbot
+
+Sign in through the same fixture and choose **Chat** in the patient menu. Try “How do I manage consent?” followed by “How do I do that?” Use **New conversation** to clear the chat. The API keeps up to eight completed turns for the current Auth session in process memory. Signing out, expiry, or restarting the fixture clears that state. The offline classifier needs no provider key. Clinical and discovery routes display a capability-unavailable message. Use made-up text only. Preliminary screening recognizes a small set of English emergency phrases and cannot rule out emergencies. [Chat API, graph and limitations](docs/IMPLEMENTATION.md#v021-unified-chatbot-and-supervisor)
+
+## Medical source datasets
+
+From `ezcare core`, install the locked dependencies and run the offline exercise. It creates a separate synthetic evaluation dataset and requires no application server.
+
+```powershell
+py -3.13 -m uv sync --locked
+py -3.13 -m uv run --locked --offline ezcare-knowledge fixture
+py -3.13 -m uv run --locked --offline ezcare-knowledge list-datasets
+```
+
+For the approved MedlinePlus Health Topics release, use `download`, `process` and `validate` with the `medlineplus_health_topics` source ID. Only `download` and `check-updates` need publisher access. Outputs stay local and pending clinical review. [Full command reference](docs/knowledge/INGESTION.md) · [Data navigation](data/README.md)
+
+For the full local corpus, run the following from `ezcare core` after the locked setup. Generate the catalogue once before using it for repeated searches.
+
+```powershell
+.\.venv\Scripts\ezcare-knowledge.exe document-inventory
+.\.venv\Scripts\ezcare-knowledge.exe list-documents --source ncbi_bookshelf --title Nursing --limit 6
+.\.venv\Scripts\ezcare-knowledge.exe list-documents --source niddk --domain nutrition
+.\.venv\Scripts\ezcare-knowledge.exe quality-audit
+.\.venv\Scripts\ezcare-knowledge.exe validate-corpus
+```
+
+A3 adds item-pinned nursing textbooks, NIH patient education, scoped WHO guidance, Indian maternal-health guidance and separate Orphadata terminology. General research acquisition is paused. All candidates stay local and pending clinical review. [Acquisition, inspection and export](docs/knowledge/INGESTION.md#v022-a3-diversification-commands) · [Measured results](docs/knowledge/SOURCE_DIVERSIFICATION.md)
+
+A4 is an offline quality step. From Core, run `.\.venv\Scripts\ezcare-knowledge.exe resume-cleaning --batch-size 64 --workers 8` to process pending local records, then `.\.venv\Scripts\ezcare-knowledge.exe validate-cleaned-corpus`. The quality index records source checks, document and section holds, and derived deltas. [Exact commands](docs/knowledge/INGESTION.md#v022-a4-quality-and-cleaning) · [Measured quality results](docs/knowledge/CORPUS_QUALITY_RESULTS.md)
+
+B1 evaluates retrieval in an offline CLI. Run the setup commands from `ezcare core`, which contains Core's `pyproject.toml`. The lexical benchmark uses Core's existing environment. Transformer and ONNX experiments use the separate locked CPU runtime and authorized pinned weights. [B1 startup and resume](docs/knowledge/INGESTION.md#v022-b1-local-retrieval-benchmark) · [Benchmark results](docs/knowledge/BENCHMARK_RESULTS.md) · [Model decision](docs/knowledge/EMBEDDING_MODEL_DECISION.md)
+
+B1.1 completed the offline three-model comparison on 200 documents and the exact corpus chunk count. It includes the frozen holdout, a separate source-first test, targeted ranking and reranking experiments, and a source-linked failure review. Full-corpus indexing remains gated. [PowerShell commands](docs/knowledge/EXTENDED_RETRIEVAL_BENCHMARK.md#powershell-reproduction) · [Measured results](docs/knowledge/HYBRID_BENCHMARK_RESULTS.md)
+
+B2 adds the isolated PostgreSQL knowledge pilot for the authorized 200-document cohort. Use the owner-operated CLI for offline inspection and search. [Pilot commands and results](docs/knowledge/KNOWLEDGE_PILOT_RESULTS.md)
+
+C adds offline dense and lexical fusion, terminology and collection filters, optional MiniLM reranking, and budgeted parent context to that same pilot. The CLI returns source-linked passages and diagnostics. [C commands and measurements](docs/knowledge/HYBRID_RETRIEVAL_RESULTS.md)
+
+D uses a bounded LangGraph to plan, retry and assess evidence retrieval against the same local pilot. Use `pilot adaptive`, `pilot corrective` or `pilot explain-graph` to inspect source-linked evidence, gaps and execution limits. [D runbook and evaluation](docs/knowledge/AGENTIC_RAG_EVALUATION.md)
+
+E adds a separate offline candidate workflow. Use `acquisition patient-education-audit` for the A4 rights breakdown, `acquisition exercise --mode retained` for exact local replay and `acquisition exercise --mode fixture` for synthetic review and rollback. [E runbook and results](docs/knowledge/KNOWLEDGE_ACQUISITION_RESULTS.md)
+
+E1 adds `acquisition patient-centric-audit` for the existing 4,280 patient-education records and 100-topic coverage matrix. Use `acquisition patient-centric-plan` for the owner rights and acquisition queue. [E1 results](docs/knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md)
+
+| Setting | File | Default and use |
+| --- | --- | --- |
+| `EZCARE_PORT` | `.env` | `8000`. The API binds to `127.0.0.1`. |
+| `EZCARE_LOG_LEVEL` | `.env` | `INFO`. Also accepts `WARNING` or `ERROR`. |
+| `EZCARE_CORS_ORIGINS` | `.env` | JSON array of exact loopback origins. The defaults are `http://127.0.0.1:5173` and `http://localhost:5173`. Use origins without a trailing slash. |
+| `EZCARE_SUPABASE_URL`, `EZCARE_SUPABASE_PUBLISHABLE_KEY` | `.env` | Both unset for ordinary Stage 2B.3 startup. These settings configure the adapter for an owner-controlled, approved local integration environment. It requires a canonical `http://127.0.0.1:<port>` and a project publishable key. |
+| `VITE_API_BASE_URL` | `frontend/.env` | `http://127.0.0.1:8000`. Change this when you change the backend port. Restart Vite or rebuild after editing a Vite setting. Browser settings are public. |
+
+## Local Gateway exercise
+
+From the Core root after `uv sync --locked`, run the fixed nonclinical shape exercise with the mocked provider.
+
+```powershell
+py -3.13 -m uv run --locked --offline python scripts/smoke_core_gateway.py
+```
+
+The mock runs through Gateway Contract `0.1`, local JSON Schema validation and both mandatory Core guardrails. It needs no provider credential. The FastAPI app has no AI route. The exercise accepts the configured `openai/gpt-oss-20b` model ID, with a 10,000 ms deadline, an approximate 8,192-input-token budget and a 512-output-token cap by default. Set `EZCARE_AI_MODEL_ID`, `EZCARE_AI_TIMEOUT_MS`, `EZCARE_AI_MAX_INPUT_TOKENS` and `EZCARE_AI_MAX_OUTPUT_TOKENS` in the process environment. Budget overrides may lower these ceilings. Retries and provider fallback are disabled. These guardrails cover one synthetic task and have no clinical validation. [Contract and exact wheel procedure](docs/IMPLEMENTATION.md#stage-3-gateway-integration)
+
+The optional live path requires separate owner approval of model, JSON Object Mode, budgets, service terms, credentials, quota and no-spend conditions. After approval, provide `GROQ_API_KEY` through a protected server-side process environment and invoke the same script with `--live`. It performs one bounded attempt with the fixed fixture. Keep the key out of source files, command arguments and browser settings. Current verification used the offline path. [Status](STATUS.md#stage-3-gateway-integration)
+
+## Verification commands
+
+Run from the Core repository root after installing dependencies.
+
+```powershell
+py -3.13 -m uv run --locked --offline pytest
+py -3.13 -m uv run --locked --offline ruff check src tests
+py -3.13 -m uv run --locked --offline ruff format --check src tests
+Set-Location frontend
+npm.cmd test
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+Use `npm.cmd run preview` from `frontend` to serve the production build locally on port 5173 after stopping the Vite development server.
+
+## Local database on Windows PowerShell
+
+The following runbook records the existing infrastructure workflow. Use the isolated fixture above for Stage 2B.3. F06 remains open and the official Compose evaluation and full-stack security gates are deferred to Core hardening before release. [Current status](STATUS.md#stage-2b3-authentication-and-application-shell)
+
+Use only synthetic data. Start Docker Desktop with the WSL 2 Linux engine if eligible for free Desktop use. The verified Windows x64 stack is recorded in the implementation report and the Supabase image lock. The first CLI download and container start require access to GitHub and the public container registry. The stack needs no hosted Supabase account, paid service, external SMTP or LLM credential. [Docker Desktop licensing](https://docs.docker.com/subscription-billing/desktop-license/) · [Resolved infrastructure](docs/IMPLEMENTATION.md#resolved-infrastructure) · [Supabase image lock](supabase/images.lock.json)
+
+From the Core repository root, check the engine and install the official CLI into ignored local data.
+
+```powershell
+wsl.exe --list --verbose
+if ($env:DOCKER_HOST) { throw 'Unset DOCKER_HOST before starting the local stack.' }
+$env:DOCKER_CONTEXT = 'desktop-linux'
+$dockerServer = docker.exe version --format '{{.Server.Os}} {{.Server.Version}} {{.Server.Arch}}'
+if ($LASTEXITCODE -ne 0 -or $dockerServer -notlike 'linux *') { throw 'Start Docker Desktop in Linux container mode.' }
+$dockerServer
+docker.exe compose version
+
+$CliDir = Join-Path (Get-Location) 'local-data/supabase-cli-3.5.0'
+New-Item -ItemType Directory -Force -Path $CliDir | Out-Null
+$Zip = Join-Path $CliDir 'supabase_3.5.0_windows_amd64.zip'
+Invoke-WebRequest -UseBasicParsing 'https://github.com/supabase/cli/releases/download/v3.5.0/supabase_3.5.0_windows_amd64.zip' -OutFile $Zip
+$Expected = 'a02d6d50ebf7462fe6bf5b2e9c602e573ac4a3d98f7c86a2eb4177544b23f284'
+if ((Get-FileHash -Algorithm SHA256 $Zip).Hash -ne $Expected) { throw 'Supabase CLI checksum mismatch.' }
+Expand-Archive -LiteralPath $Zip -DestinationPath $CliDir -Force
+$Cli = Join-Path $CliDir 'supabase.exe'
+$env:SUPABASE_TELEMETRY_DISABLED = '1'
+$env:DO_NOT_TRACK = '1'
+if ((& $Cli --version) -ne '3.5.0') { throw 'Unexpected Supabase CLI version.' }
+```
+
+**Stage 2B.2-R is on HOLD for database-owner isolation.** The commands below record the pinned lifecycle for closure verification. Use them for operator-accessible environments only after an owner-exclusive bootstrap path is verified. CLI 3.5.0 stable mode initializes PostgreSQL with a stock owner password and uses the same credential over the published database port for setup. The named-login rules install after that traffic. Loopback binding protects against remote listeners and leaves local principals on the same host inside the exposure. [Closure status](STATUS.md#stage-2b2-r-focused-closure)
+
+The migration guide's `[db].password` setting applies to commands that read the local connection configuration. Stable startup and reset of the primary database do not use it for initialization. The official self-hosted Compose configuration can set a fresh database password at initialization and requires an approved local lifecycle and separate service credentials before use here. [Bootstrap options](docs/IMPLEMENTATION.md#database-bootstrap-options)
+
+The Core launcher compiles a Windows Docker argument wrapper, checks the locked images and runs the official CLI. The wrapper rewrites supported `create` mappings to `127.0.0.1`, accepts the CLI's internal `run` without host publication, and rejects unsupported publication commands and options. The launcher verifies both Docker and Windows listeners and stops the named stack if startup or verification fails.
+
+```powershell
+py -3.13 scripts/prepare_local_supabase.py prepare
+if ($LASTEXITCODE -ne 0) { throw 'Local credential setup failed.' }
+py -3.13 scripts/prepare_local_supabase.py start
+if ($LASTEXITCODE -ne 0) { throw 'Local stack startup failed.' }
+py -3.13 scripts/prepare_local_supabase.py migrate
+if ($LASTEXITCODE -ne 0) { throw 'Local migration failed.' }
+py -3.13 scripts/verify_local_supabase.py
+if ($LASTEXITCODE -ne 0) { throw 'Local stack verification failed.' }
+```
+
+The development stack uses `127.0.0.1:55321` for Auth and PostgREST, `127.0.0.1:55322` for PostgreSQL and `127.0.0.1:55324` for Mailpit. Keep `supabase/.env` and `supabase/signing_keys.json` in owner-controlled storage. The Stage 1 app requires its existing environment settings only. Studio, analytics, Storage, Realtime, Edge Functions and the pooler are disabled.
+
+Create a separate disposable stack for migration replay and the Stage 2B.2 integration suite. It uses test ports `56321`, `56322` and `56324`, its own keys and a distinct database volume. The verification script checks the disposable marker, actual stack identity, expected ports and credentials before resetting. The integration runner installs the synthetic fixture functions in that disposable database. The marked project's stop command removes its exact labeled database volume. Run one verification stack at a time on these ports.
+
+```powershell
+$TestId = py -3.13 scripts/prepare_local_supabase.py prepare-test
+if ($LASTEXITCODE -ne 0) { throw 'Disposable project setup failed.' }
+try {
+    py -3.13 scripts/prepare_local_supabase.py start $TestId
+    if ($LASTEXITCODE -ne 0) { throw 'Disposable startup failed.' }
+    py -3.13 scripts/verify_local_supabase.py $TestId
+    if ($LASTEXITCODE -ne 0) { throw 'Clean migration verification failed.' }
+    py -3.13 scripts/verify_local_supabase.py $TestId --reset
+    if ($LASTEXITCODE -ne 0) { throw 'Disposable migration replay failed.' }
+    py -3.13 scripts/verify_database_operations.py $TestId --amended-audit-policy
+    if ($LASTEXITCODE -ne 0) { throw 'Database authorization verification failed.' }
+} finally {
+    py -3.13 scripts/prepare_local_supabase.py stop $TestId
+}
+```
+
+The amended check applies only to generated identities in two approved Auth sinks on an owner-controlled disposable stack. The original assertion still runs and reports its failure separately. Keep Docker logs and Auth audit rows accessible only to the owner and trusted infrastructure administrators. Disable exports and backups for these fixtures and verify container, volume, network and copied credential-directory removal after the run. The amended content check alone cannot certify these controls. [Audit policy](docs/THREAT_MODEL.md#audit-credentials-and-sandbox)
+
+Stop the development stack from the Core root. Normal shutdown preserves its local database volume.
+
+```powershell
+py -3.13 scripts/prepare_local_supabase.py stop
+```
+
+### Named local database operator
+
+After the owner-exclusive lifecycle passes closure verification, the database owner creates one dedicated login per operator. The launcher installs PostgreSQL rules that require SCRAM-SHA-256 for TCP connections under the `ezcare_operator_` prefix and reject local-socket connections for those names. The database verifies the authenticated session identity before performing operator work. Docker administrators, database superusers and migration owners are trusted infrastructure. Operators use a host PostgreSQL client (`psql.exe` on `PATH`) over the verified loopback port and need no Docker access. Set passwords interactively and keep them out of application settings.
+
+```powershell
+docker.exe --context desktop-linux exec -it supabase_db_ezcare-core-local psql -X -U supabase_admin -d postgres
+```
+
+```sql
+create role ezcare_operator_owner login noinherit nocreatedb nocreaterole nobypassrls;
+grant ezcare_operator to ezcare_operator_owner with inherit true, set false;
+set password_encryption = 'scram-sha-256';
+\password ezcare_operator_owner
+\q
+```
+
+The ordinary operator can suspend a selected privileged synthetic account and start the recovery hold. The host client prompts for the password.
+
+```powershell
+$AuthUserId = Read-Host 'Synthetic Auth user UUID'
+py -3.13 scripts/operate_local_database.py start-recovery $AuthUserId --login ezcare_operator_owner
+```
+
+### Owner-only signed provisioning
+
+Create a separate owner-only PostgreSQL login. Keep its password in the owner's protected credential store. Never grant this login or its role to a named operator. Use a trusted owner OS session with an owner-controlled checkout and PostgreSQL client. The password is passed only to a short-lived local client process. Trust also extends to the Docker administrator, database superuser, migration owner and Auth signing-key administrator.
+
+```sql
+create role ezcare_verifier_owner login noinherit nocreatedb nocreaterole nobypassrls;
+grant ezcare_proof_executor to ezcare_verifier_owner with inherit true, set false;
+set password_encryption = 'scram-sha-256';
+\password ezcare_verifier_owner
+```
+
+The selected synthetic identity signs in with email OTP and verifies one TOTP factor before the owner grants the role. Present a current access token from that session and independently authenticate the named operator at the hidden prompts. The verifier uses the installed Core Node.js runtime for ES256 verification against the project key pinned in the owner-controlled configuration. Run one of the following for the selected target.
+
+```powershell
+py -3.13 scripts/operate_local_database.py bootstrap-admin $AuthUserId --login ezcare_operator_owner --verifier-login ezcare_verifier_owner
+py -3.13 scripts/operate_local_database.py provision-doctor $AuthUserId --login ezcare_operator_owner --verifier-login ezcare_verifier_owner
+```
+
+After successful provisioning, sign in again with OTP and step up with the retained factor in the operator workflow. A replay cannot assign the role again. V0.1 supports suspension and recovery hold. Replacement enrollment and completion stay disabled. Losing the factor can permanently lock out the affected synthetic identity, including the sole administrator. The owner may reconstruct the disposable sandbox with new identities. The Stage 2B.3 browser has no privileged step-up or administration workflow. [Closure status](STATUS.md#stage-2b2-r-focused-closure)
+
+## Project documents
+
+- Product, architecture and safety requirements. [PRD](docs/PRD.md) · [SDD](docs/SDD.md) · [Roadmap](docs/ROADMAP.md) · [Constitution](docs/CONSTITUTION.md)
+- Stage scope, decisions and verification. [Plan](PLAN.md) · [Status](STATUS.md) · [Implementation](docs/IMPLEMENTATION.md)
+- Data and authorization architecture. [Database design](docs/DATABASE_DESIGN.md) · [Threat model](docs/THREAT_MODEL.md)

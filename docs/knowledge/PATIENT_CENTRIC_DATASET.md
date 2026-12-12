@@ -1,0 +1,7 @@
+# E1 patient-centric dataset strategy
+
+The owner accepted E and prioritized the knowledge foundation before grounded answers. E1 uses three logical retrieval tiers. Tier 1 covers patient education, prevention and general warning information. Tier 2 covers guidelines, diagnostics, textbooks and population or Indian references. Tier 3 preserves biomedical research. The tiers describe retrieval priority and leave clinical applicability for review.
+
+The new manifests are `data/registry/patient-rights.json`, `medical-topics.json` and `patient-source-proposals.json`. They complement the existing source registry. A separate operation evaluator defaults unknown or unapproved permissions to denied. Its proposed grants have no effect on A4 or B2. Open-source software licensing remains independent of source text, figures, embeddings, training data and generated adaptations.
+
+E1 extends the existing E CLI with `patient-centric-audit` and `patient-centric-plan`. It reads validated A4 metadata, records source-specific rights, and verifies exact candidate URLs before linking them to a topic. It opens zero held bodies. The resulting matrix retains separate language, jurisdiction, rights, quality and aspect-review states. Future source intake must reuse E's staged decisions and A4 checks after exact source and budget authorization. [Coverage](TOPIC_COVERAGE_RESULTS.md) · [Rights](DATASET_RIGHTS_MATRIX.md)

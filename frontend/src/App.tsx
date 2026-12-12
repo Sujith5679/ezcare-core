@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { checkBackendHealth, signOut } from './api/client'
+import type { Session } from './api/client'
+import { Landing, SignIn, VerifyCode } from './EntryPages'
+import { PatientChat } from './PatientChat'
+import { PatientWorkspace, PrivilegedWorkspace } from './Workspace'
+import { Arrow, Icon, Link } from './ui'
+
+const backendStates = {
+  checking: { label: 'Checking connection…', color: 'bg-slate-500' },
+  connected: { label: 'Backend connected', color: 'bg-emerald-700' },
+  unavailable: { label: 'Backend unavailable', color: 'bg-rose-700' },
+}
+
+function HealthStatus() {
+  const [attempt, setAttempt] = useState(0)
+  const [status, setStatus] = useState<keyof typeof backendStates>('checking')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    void checkBackendHealth(controller.signal).then(
+      () => {
+        if (!controller.signal.aborted) setStatus('connected')
+      },
+      () => {
+        if (!controller.signal.aborted) setStatus('unavailable')
+      },
+    )
+
+    return () => controller.abort()
+  }, [attempt])
+
+  function retry() {
+    if (status === 'checking') return
+    setStatus('checking')
+    setAttempt((previous) => previous + 1)
+  }
+
+  const current = backendStates[status]
+
+  return <div className="health">
+    <p role="status"><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${current.color}`} />{current.label}</p>
+    {status !== 'connected' && <button type="button" className="text-button" aria-disabled={status === 'checking'} onClick={retry}>Check again</button>}
+  </div>
+}
+
+export function App() {
+  const [path, setPath] = useState(() => window.location.pathname)
+  const [session, setSession] = useState<Session | null>(null)
+  const [challengeEmail, setChallengeEmail] = useState('')
+  const [notice, setNotice] = useState('')
+  const generation = useRef(0)
+  const main = useRef<HTMLElement>(null)
+  const view = session
+    ? session.account.role === 'patient' && ['/chat', '/profile', '/consent'].includes(path) ? path : '/workspace'
+    : path === '/' || path === '/verify' && challengeEmail ? path : '/sign-in'
+  const oldView = useRef(view)
+
+  const navigate = useCallback((target: string, replace = false) => {
+    if (window.location.pathname !== target || window.location.hash || window.location.search) {
+      if (replace) window.history.replaceState(null, '', target)
+      else window.history.pushState(null, '', target)
+      document.documentElement.scrollTop = 0
+    }
+    setPath(target)
+  }, [])
+
+  useEffect(() => {
+    const readPath = () => setPath(window.location.pathname)
+    window.addEventListener('popstate', readPath)
+    return () => window.removeEventListener('popstate', readPath)
+  }, [])
+
+  useEffect(() => {
+    if (path !== view) window.history.replaceState(null, '', view)
+    if (oldView.current !== view) main.current?.focus({ preventScroll: true })
+    oldView.current = view
+  }, [path, view])
+
+  const end = useCallback((message: string) => {
+    const next = ++generation.current
+    setSession(null)
+    setChallengeEmail('')
+    setNotice(message)
+    navigate('/sign-in', true)
+    return next
+  }, [navigate])
+
+  useEffect(() => {
+    if (!session) return
+    const expiry = session.expires_at * 1000
+    function expire() { end('Your session expired. Sign in again to continue.') }
+    function checkExpiry() { if (Date.now() >= expiry) expire() }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) end('Sign in again to reopen your workspace.')
+      else checkExpiry()
+    }
+    const timer = window.setTimeout(expire, Math.max(0, expiry - Date.now()))
+    document.addEventListener('visibilitychange', checkExpiry)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', checkExpiry)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [session, end])
+
+  function startVerification(email: string) {
+    setChallengeEmail(email)
+    setNotice('')
+    navigate('/verify')
+  }
+
+  function startSession(value: Session) {
+    generation.current++
+    setSession(value)
+    setChallengeEmail('')
+    setNotice('')
+    navigate('/workspace', true)
+  }
+
+  async function logout() {
+    if (!session) return
+    const ended = end('Signed out on this page. Confirming with the sandbox…')
+    try {
+      await signOut(session)
+      if (generation.current === ended) setNotice('You’re signed out.')
+    } catch {
+      if (generation.current === ended) setNotice('Signed out on this page. The sandbox could not confirm session removal.')
+    }
+  }
+
+  return <>
+    <a href="#main" className="skip-link">Skip to main content</a>
+    <header className="site-header">
+      <div className="page-width header-inner">
+        <Link to={session ? '/workspace' : '/'} go={navigate} className="brand"><Icon shape="mark" />EzCare<span className="sr-only"> home</span></Link>
+        <span className="sandbox"><span aria-hidden="true" />Sandbox mode</span>
+        <nav aria-label="Main navigation" className="header-nav">
+          {session ? <button className="button secondary" onClick={() => void logout()}>Sign out</button> : <>
+            {view === '/' && <a href="#about" className="about-link">About the sandbox</a>}
+            {view !== '/sign-in' && <Link to="/sign-in" go={navigate} className="button secondary">Sign in <Arrow /></Link>}
+          </>}
+        </nav>
+      </div>
+    </header>
+    <main id="main" tabIndex={-1} ref={main} className="main-content">
+      {session ? session.account.role === 'patient'
+        ? view === '/chat'
+          ? <PatientChat key={session.account.account_id} session={session} go={navigate} end={end} />
+          : <PatientWorkspace key={session.account.account_id} session={session} path={view} go={navigate} end={end} />
+        : <PrivilegedWorkspace role={session.account.role} go={navigate} />
+        : view === '/' ? <Landing go={navigate} />
+        : view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
+        : <SignIn notice={notice} onSent={startVerification} />}
+    </main>
+    <footer className="site-footer"><div className="page-width footer-inner">
+      <p><strong>EzCare</strong><span> · </span>Healthcare research sandbox</p>
+      <HealthStatus />
+    </div></footer>
+  </>
+}

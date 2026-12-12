@@ -1,0 +1,5 @@
+# MedlinePlus Health Topics
+
+The U.S. National Library of Medicine supplies a dated ZIP archive containing English and Spanish XML records. The adapter retains eligible English topic titles, summaries, synonyms, related topics and selected source metadata. NLM identifies its summaries as public domain in the United States and requests attribution. The processed records credit MedlinePlus and preserve their original topic URLs. Third-party site records and linked documents, images, branding, and copyrighted encyclopedia, drug and supplement monographs are outside the processed dataset. [Publisher XML files](https://medlineplus.gov/xml.html) · [Reuse policy](https://medlineplus.gov/about/using/usingcontent/)
+
+`raw/` holds original ZIP files, `processed/` holds normalized JSONL snapshots, `manifests/` holds acquisition and validation metadata, and `quarantine/` holds reasons recorded for exclusions and invalid archives. The central inventory tracks candidates awaiting clinical review. [Inventory commands](../../../../docs/knowledge/INGESTION.md) · [Local acquisition results](../../../../STATUS.md#v022-a-medical-source-acquisition)

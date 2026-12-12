@@ -1,0 +1,871 @@
+{
+  "schema_version": 1,
+  "policy_effect": "proposal_only_existing_A4_policy_remains_authoritative",
+  "usage_classes": [
+    "globally_reusable",
+    "internal_research",
+    "noncommercial",
+    "geographically_restricted",
+    "attribution_required",
+    "no_derivatives",
+    "permission_required",
+    "prohibited",
+    "metadata_link_only"
+  ],
+  "source_policies": [
+    {
+      "id": "e1-medlineplus_health_topics",
+      "source": "medlineplus_health_topics",
+      "license": "nlm_us_public_domain_summaries",
+      "policy_url": "https://medlineplus.gov/about/using/usingcontent/",
+      "basis": "NLM explicitly lists first-party health summaries as US public-domain content; third-party encyclopedia, drug and media exclusions apply.",
+      "decision": "pending",
+      "ownership": "first_party_scope_only",
+      "geographic_basis": "US_or_source_specific_terms_international_scope_requires_review",
+      "operations": {
+        "local_storage": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "preprocessing": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "embedding": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "internal_retrieval": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "source_excerpts": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "generative_rag": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "dataset_redistribution": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "commercial_use": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "model_training": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        }
+      },
+      "proposed_scope": "internal_research_with_attribution",
+      "review": "owner_rights_decision_required"
+    },
+    {
+      "id": "e1-medlineplus_genetics",
+      "source": "medlineplus_genetics",
+      "license": "nlm_us_public_domain_summaries",
+      "policy_url": "https://medlineplus.gov/about/using/usingcontent/",
+      "basis": "NLM includes its genetics summaries, distinct from credited media and other publishers.",
+      "decision": "pending",
+      "ownership": "first_party_scope_only",
+      "geographic_basis": "US_or_source_specific_terms_international_scope_requires_review",
+      "operations": {
+        "local_storage": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "preprocessing": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "embedding": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "internal_retrieval": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "source_excerpts": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "generative_rag": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "dataset_redistribution": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "commercial_use": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "model_training": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        }
+      },
+      "proposed_scope": "internal_research_with_attribution",
+      "review": "owner_rights_decision_required"
+    },
+    {
+      "id": "e1-medlineplus_medical_tests",
+      "source": "medlineplus_medical_tests",
+      "license": "nlm_us_public_domain_test_information",
+      "policy_url": "https://medlineplus.gov/about/using/usingcontent/",
+      "basis": "NLM includes its medical-test information; one retained record carries a privacy hold.",
+      "decision": "pending",
+      "ownership": "first_party_scope_only",
+      "geographic_basis": "US_or_source_specific_terms_international_scope_requires_review",
+      "operations": {
+        "local_storage": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "preprocessing": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "embedding": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "internal_retrieval": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "source_excerpts": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "generative_rag": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "dataset_redistribution": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "commercial_use": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        },
+        "model_training": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://medlineplus.gov/about/using/usingcontent/"
+        }
+      },
+      "proposed_scope": "internal_research_with_attribution",
+      "review": "owner_rights_decision_required"
+    },
+    {
+      "id": "e1-niddk",
+      "source": "niddk",
+      "license": "niddk_agency_text",
+      "policy_url": "https://www.niddk.nih.gov/copyright",
+      "basis": "Retained first-party text reuse needs item attribution and third-party exclusions; clarify international derivative and AI uses.",
+      "decision": "pending",
+      "ownership": "first_party_scope_only",
+      "geographic_basis": "US_or_source_specific_terms_international_scope_requires_review",
+      "operations": {
+        "local_storage": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.niddk.nih.gov/copyright"
+        },
+        "preprocessing": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.niddk.nih.gov/copyright"
+        },
+        "embedding": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.niddk.nih.gov/copyright"
+        },
+        "internal_retrieval": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.niddk.nih.gov/copyright"
+        },
+        "source_excerpts": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.niddk.nih.gov/copyright"
+        },
+        "generative_rag": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.niddk.nih.gov/copyright"
+        },
+        "dataset_redistribution": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.niddk.nih.gov/copyright"
+        },
+        "commercial_use": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.niddk.nih.gov/copyright"
+        },
+        "model_training": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.niddk.nih.gov/copyright"
+        }
+      },
+      "proposed_scope": "internal_research_with_attribution",
+      "review": "owner_rights_decision_required"
+    },
+    {
+      "id": "e1-nci",
+      "source": "nci",
+      "license": "nci_agency_text",
+      "policy_url": "https://www.cancer.gov/policies/copyright-reuse",
+      "basis": "NCI text may generally be reused with credit; adaptation, translations, graphics, marks and updates have separate instructions.",
+      "decision": "pending",
+      "ownership": "first_party_scope_only",
+      "geographic_basis": "US_or_source_specific_terms_international_scope_requires_review",
+      "operations": {
+        "local_storage": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.cancer.gov/policies/copyright-reuse"
+        },
+        "preprocessing": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.cancer.gov/policies/copyright-reuse"
+        },
+        "embedding": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.cancer.gov/policies/copyright-reuse"
+        },
+        "internal_retrieval": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.cancer.gov/policies/copyright-reuse"
+        },
+        "source_excerpts": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.cancer.gov/policies/copyright-reuse"
+        },
+        "generative_rag": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.cancer.gov/policies/copyright-reuse"
+        },
+        "dataset_redistribution": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.cancer.gov/policies/copyright-reuse"
+        },
+        "commercial_use": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.cancer.gov/policies/copyright-reuse"
+        },
+        "model_training": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.cancer.gov/policies/copyright-reuse"
+        }
+      },
+      "proposed_scope": "internal_research_with_attribution",
+      "review": "owner_rights_decision_required"
+    },
+    {
+      "id": "e1-nhlbi",
+      "source": "nhlbi",
+      "license": "nhlbi_agency_text",
+      "policy_url": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo",
+      "basis": "Most information described as public domain; formatted products have no-change and endorsement constraints.",
+      "decision": "pending",
+      "ownership": "first_party_scope_only",
+      "geographic_basis": "US_or_source_specific_terms_international_scope_requires_review",
+      "operations": {
+        "local_storage": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo"
+        },
+        "preprocessing": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo"
+        },
+        "embedding": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo"
+        },
+        "internal_retrieval": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo"
+        },
+        "source_excerpts": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo"
+        },
+        "generative_rag": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo"
+        },
+        "dataset_redistribution": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo"
+        },
+        "commercial_use": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo"
+        },
+        "model_training": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo"
+        }
+      },
+      "proposed_scope": "internal_research_with_attribution",
+      "review": "owner_rights_decision_required"
+    },
+    {
+      "id": "e1-nimh",
+      "source": "nimh",
+      "license": "nimh_agency_text",
+      "policy_url": "https://www.nimh.nih.gov/site-info/policies",
+      "basis": "Text may be reused with attribution and accurate modifications; some media remains restricted.",
+      "decision": "pending",
+      "ownership": "first_party_scope_only",
+      "geographic_basis": "US_or_source_specific_terms_international_scope_requires_review",
+      "operations": {
+        "local_storage": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nimh.nih.gov/site-info/policies"
+        },
+        "preprocessing": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nimh.nih.gov/site-info/policies"
+        },
+        "embedding": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nimh.nih.gov/site-info/policies"
+        },
+        "internal_retrieval": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nimh.nih.gov/site-info/policies"
+        },
+        "source_excerpts": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nimh.nih.gov/site-info/policies"
+        },
+        "generative_rag": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nimh.nih.gov/site-info/policies"
+        },
+        "dataset_redistribution": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nimh.nih.gov/site-info/policies"
+        },
+        "commercial_use": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nimh.nih.gov/site-info/policies"
+        },
+        "model_training": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nimh.nih.gov/site-info/policies"
+        }
+      },
+      "proposed_scope": "internal_research_with_attribution",
+      "review": "owner_rights_decision_required"
+    },
+    {
+      "id": "e1-nei",
+      "source": "nei",
+      "license": "nei_agency_text",
+      "policy_url": "https://www.nei.nih.gov/web-policies/copyright-policy",
+      "basis": "First-party public-domain text with requested credit, plus US and foreign third-party rights exceptions.",
+      "decision": "pending",
+      "ownership": "first_party_scope_only",
+      "geographic_basis": "US_or_source_specific_terms_international_scope_requires_review",
+      "operations": {
+        "local_storage": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nei.nih.gov/web-policies/copyright-policy"
+        },
+        "preprocessing": {
+          "status": "retained_exact_scope_only",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nei.nih.gov/web-policies/copyright-policy"
+        },
+        "embedding": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nei.nih.gov/web-policies/copyright-policy"
+        },
+        "internal_retrieval": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nei.nih.gov/web-policies/copyright-policy"
+        },
+        "source_excerpts": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nei.nih.gov/web-policies/copyright-policy"
+        },
+        "generative_rag": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nei.nih.gov/web-policies/copyright-policy"
+        },
+        "dataset_redistribution": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nei.nih.gov/web-policies/copyright-policy"
+        },
+        "commercial_use": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nei.nih.gov/web-policies/copyright-policy"
+        },
+        "model_training": {
+          "status": "clarification_required",
+          "territories": [],
+          "attribution_required": true,
+          "rights_basis": "https://www.nei.nih.gov/web-policies/copyright-policy"
+        }
+      },
+      "proposed_scope": "internal_research_with_attribution",
+      "review": "owner_rights_decision_required"
+    }
+  ],
+  "official_investigation": {
+    "requests": 26,
+    "body_bytes": 1048345,
+    "cap_bytes": 12582912,
+    "pages": [
+      {
+        "url": "https://medlineplus.gov/about/using/usingcontent/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 25926,
+        "sha256": "1cb595eb14f088b985e0fe72311586f774ef633c00448ee396535f8e86cfe134",
+        "content_type": "text/html",
+        "evidence_file_index": 0
+      },
+      {
+        "url": "https://medlineplus.gov/xml.html",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 27779,
+        "sha256": "1e399af825e0b9d9fa443f3290bbb9c47f73d65e3f50a8af21b735050c0f3094",
+        "content_type": "text/html",
+        "evidence_file_index": 1
+      },
+      {
+        "url": "https://www.nhs.uk/our-policies/terms-and-conditions/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 60948,
+        "sha256": "153ec0b63ba55d63479ad974a4b3a577011ed10c6fac34d004905c551e81ec44",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 2
+      },
+      {
+        "url": "https://digital.nhs.uk/developer/api-catalogue/nhs-website-content/v2",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 403,
+        "bytes": 0,
+        "evidence_file_index": 3,
+        "assessment": "access_denied_not_retried"
+      },
+      {
+        "url": "https://www.ncbi.nlm.nih.gov/books/NBK590025/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 21440,
+        "sha256": "b9eb3687a1400bbf067261de38e7b1d4a8efbb656d302e6f7432b4dde1aa1e62",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 4,
+        "assessment": "access_challenge_not_verified_metadata"
+      },
+      {
+        "url": "https://www.ncbi.nlm.nih.gov/books/NBK615319/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 21438,
+        "sha256": "0ff6c486f00a2bd2bd348bb8532960dd6feba85a93945d80b8af0abe02367866",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 5,
+        "assessment": "access_challenge_not_verified_metadata"
+      },
+      {
+        "url": "https://wtcs.pressbooks.pub/healthpromo/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 403,
+        "bytes": 0,
+        "evidence_file_index": 6,
+        "assessment": "access_denied_not_retried"
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/patienteducation/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 49696,
+        "sha256": "e1994cdf578aa652e724a9ca9eb4a2a73482cb9ac8216300c110a20220cbf55c",
+        "content_type": "text/html; charset=UTF-8",
+        "evidence_file_index": 7
+      },
+      {
+        "url": "https://www.niddk.nih.gov/copyright",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 31766,
+        "sha256": "977bc7ff58fd3f8dc5059eaa6d2b535a44f6a296df9cd68d19202916a71c2126",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 8
+      },
+      {
+        "url": "https://www.cancer.gov/policies/copyright-reuse",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 34509,
+        "sha256": "47be159535bef41c16de36d192700cd218ddc782b130644696238d5e07236e96",
+        "content_type": "text/html; charset=UTF-8",
+        "evidence_file_index": 9
+      },
+      {
+        "url": "https://www.nei.nih.gov/web-policies/copyright-policy",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 48452,
+        "sha256": "2dd7e7021315d56827230be9bddbfd31f3f0bce5d71916e67c93aab46ce0279f",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 10
+      },
+      {
+        "url": "https://www.nimh.nih.gov/site-info/policies",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 57545,
+        "sha256": "c65e9d7f5ee7f635b67cd090960ef741c9b2d67df2a78c7c459b5598819e81f8",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 11
+      },
+      {
+        "url": "https://www.nhlbi.nih.gov/about/contact/trademark-branding-and-logo",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 63566,
+        "sha256": "6555e4e87ec435839615318ad01c0cdafaafa5303de0bb17cca6d4e0b7913a2a",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 12
+      },
+      {
+        "url": "https://www.ncdc.mohfw.gov.in/includes/Footer/Copyright_Policy.php",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": "gaierror",
+        "bytes": 0,
+        "evidence_file_index": 13
+      },
+      {
+        "url": "https://www.who.int/about/policies/publishing/copyright",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 193058,
+        "sha256": "ed16fd309c32ec49ca57180cf927691b6a020a0c8e550d2969fd7507d7e24bfc",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 14
+      },
+      {
+        "url": "https://www.nhm.gov.in/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 197389,
+        "sha256": "0d4d30fff7e234e003576a0ee4aed24c1c245bf7ce383fb326104f29df4788a3",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 15
+      },
+      {
+        "url": "https://ncvbdc.mohfw.gov.in/index4.php?lang=1&level=0&lid=3827&linkid=537",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 46751,
+        "sha256": "8411c0baa56dc72f34de7475477eb8c380d36694529d567a0af670fc069a4c41",
+        "content_type": "text/html; charset=utf-8",
+        "evidence_file_index": 16
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/pat_edu_chron_ed_asthma/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 18256,
+        "sha256": "45f55a3af8294918cd454eb7e358647f40c8b7506eca61ab14c5eb6bab60757b",
+        "evidence_file_index": 17
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/pat_edu_chron_ed_cardio/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 23788,
+        "sha256": "50c9e9264a2f25a86d80fcfd74b9da9f93c48e17b7ee7d56481e750374e04d76",
+        "evidence_file_index": 18
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/pat_edu_chron_ed_diabetes/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 21491,
+        "sha256": "3da0f6135a1d4111ddd2cde45c14eb8e37db49afa919dc78c784729043becfe9",
+        "evidence_file_index": 19
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/pat_edu_proj/34",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 301,
+        "bytes": 0,
+        "evidence_file_index": 20
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/pat_edu_proj/45",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 301,
+        "bytes": 0,
+        "evidence_file_index": 21
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/pat_edu_proj/36",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 301,
+        "bytes": 0,
+        "evidence_file_index": 22
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/pat_edu_proj/34/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 36966,
+        "sha256": "80ca1918eda6aa2b1a395690f9e58f531658e448bfbe09f1b3795e8a14101df8",
+        "evidence_file_index": 23
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/pat_edu_proj/45/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 33803,
+        "sha256": "1e8e52c68f163cdf27e4dc227aa7c2486cef4189644449cdc75ffd8f41155584",
+        "evidence_file_index": 24
+      },
+      {
+        "url": "https://digitalcommons.wayne.edu/pat_edu_proj/36/",
+        "checked_on": "2026-12-12",
+        "mode": "approved_metadata_rights",
+        "status": 200,
+        "bytes": 33778,
+        "sha256": "861c229a031106da9bdf5fbd683decba949c5117fdd8a82d0173c80f7dcf55bc",
+        "evidence_file_index": 25
+      }
+    ],
+    "limitations": [
+      "NHS API and Open RN Pressbooks returned 403; no alternate access attempted",
+      "NCBI metadata pages returned access challenges; book edition licenses not independently verified",
+      "NCDC hostname resolution failed",
+      "Wayne metadata explicitly links CC0; PDF visual fidelity remains unassessed"
+    ]
+  },
+  "tiers": [
+    {
+      "id": 1,
+      "name": "patient_education",
+      "purpose": "Patient-facing conditions, prevention and warning education"
+    },
+    {
+      "id": 2,
+      "name": "clinical_references",
+      "purpose": "Guidelines, textbooks and diagnostic references"
+    },
+    {
+      "id": 3,
+      "name": "biomedical_research",
+      "purpose": "Research and systematic evidence"
+    }
+  ],
+  "tier_semantics": "retrieval_priority_only_clinical_authority_unassessed",
+  "candidate_source_reviews": [
+    {
+      "source": "Wayne State University School of Medicine",
+      "status": "exact_metadata_CC0_visual_review_required",
+      "urls": [
+        "https://digitalcommons.wayne.edu/pat_edu_proj/34/",
+        "https://digitalcommons.wayne.edu/pat_edu_proj/45/",
+        "https://digitalcommons.wayne.edu/pat_edu_proj/36/"
+      ],
+      "automatic_activation": false
+    },
+    {
+      "source": "NHS",
+      "status": "OGL_with_NHS_additional_terms_intended_RAG_use_pending",
+      "url": "https://www.nhs.uk/our-policies/terms-and-conditions/",
+      "automatic_activation": false
+    },
+    {
+      "source": "Open RN",
+      "status": "exact_edition_review_blocked_by_access",
+      "automatic_activation": false
+    },
+    {
+      "source": "WHO",
+      "status": "noncommercial_IGO_scope_requires_separate_decision",
+      "automatic_activation": false
+    },
+    {
+      "source": "NHM_NCVBDC",
+      "status": "retained_exact_item_scope_only",
+      "automatic_activation": false
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "sample": "3a32dd295274465dc4cdf5f3",
+  "method": "source_first_authored_without_ranking_access",
+  "human_reviewed": 0,
+  "cases": [
+    {
+      "id": "source-uveal-warning", "category": "warning", "language": "en",
+      "question": "What does the Alberta uveal melanoma guideline say about using TTT on its own in a standard case?",
+      "anchors": [{"document": "pubmed_central:pmc10814960", "section": 19, "start": 291, "end": 381, "aspect": "warning", "rationale": "The qualifying statement names the procedure, monotherapy, condition and standard-case restriction together."}]
+    },
+    {
+      "id": "source-biliary-warning", "category": "warning", "language": "en",
+      "question": "Find the caution about metal stents at the hilar confluence in the review of benign biliary strictures.",
+      "anchors": [{"document": "pubmed_central:pmc7235774", "section": 4, "start": 1562, "end": 1769, "aspect": "warning", "rationale": "The source ties the warning to the location and explains the risks that prompted it."}]
+    },
+    {
+      "id": "source-pulpotomy-warning", "category": "contraindication", "language": "en",
+      "question": "What limitation does the maxillary central fracture review give for pulpotomy when a post must use the root canal space?",
+      "anchors": [{"document": "pubmed_central:pmc12328008", "section": 20, "start": 1518, "end": 1772, "aspect": "contraindication", "rationale": "The paragraph explicitly links its recommendation against the procedure to the planned restoration. This label refers to the paper's restriction."}]
+    },
+    {
+      "id": "source-urodynamics-negation", "category": "negation", "language": "en",
+      "question": "In the pre-operative urodynamics review commentary, which urinary outcomes were reported as similar between the study groups?",
+      "anchors": [{"document": "pubmed_central:pmc7088501", "section": 1, "start": 2167, "end": 2299, "aspect": "negation", "rationale": "The sentence reports a non-significant group difference for named outcomes in the comparison."}]
+    },
+    {
+      "id": "source-corneal-negation", "category": "negation", "language": "en",
+      "question": "In the review of corneal abrasion studies, where is the contrast between measured pain and the use of extra oral pain relief?",
+      "anchors": [{"document": "pubmed_central:pmc5415171", "section": 4, "start": 4969, "end": 5194, "aspect": "negation", "rationale": "One sentence contrasts the null measured pain outcome with a difference in supplemental oral analgesic use."}]
+    },
+    {
+      "id": "source-maternal-eligibility", "category": "population", "language": "en",
+      "question": "Which studies about treatment delays and causes of maternal death were excluded by the facility-based review in Western Africa?",
+      "anchors": [{"document": "pubmed_central:pmc5834928", "section": 5, "start": 384, "end": 573, "aspect": "population", "rationale": "The review states which kinds of evidence were outside its facility-based scope."}]
+    },
+    {
+      "id": "source-psoriasis-eligibility", "category": "population", "language": "en",
+      "question": "Did the psoriatic biomarker review include participants under 18, and which related condition was listed as an exclusion?",
+      "anchors": [{"document": "pubmed_central:pmc5787437", "section": 13, "start": 406, "end": 660, "aspect": "population", "rationale": "The listed exclusion criteria name both the age threshold and psoriatic arthritis in this review."}]
+    },
+    {
+      "id": "source-eras-abbreviation", "category": "abbreviation", "language": "en",
+      "question": "Find the evidence summary about ERAS use and barriers in IBD operations.",
+      "anchors": [{"document": "pubmed_central:pmc12859303", "section": 1, "start": 0, "end": 231, "aspect": "abbreviation", "rationale": "The abstract expands both acronyms and gives two contexts for the implementation difficulty."}]
+    },
+    {
+      "id": "source-glaucoma-abbreviation", "category": "abbreviation", "language": "en",
+      "question": "Find a definition that spells out POAG and gives the kind of eye condition it refers to.",
+      "anchors": [{"document": "pubmed_central:pmc5895393", "section": 1, "start": 0, "end": 98, "aspect": "abbreviation", "rationale": "The opening statement explicitly links the abbreviation to its name and clinical category."}]
+    },
+    {
+      "id": "source-optic-language", "category": "patient", "language": "en",
+      "question": "What term does the review use for the long-term condition that gradually damages the optic nerve when the drainage angle is open?",
+      "anchors": [{"document": "pubmed_central:pmc5895393", "section": 1, "start": 0, "end": 98, "aspect": "patient", "rationale": "The abstract identifies a chronic progressive optic neuropathy and names the specific open-angle condition."}]
+    },
+    {
+      "id": "source:dermatology:equivalence:en", "category": "multilingual", "language": "en", "group": "dermatology-training",
+      "question": "What gap did the dermatology education review identify in training clinicians to recognize skin conditions across skin tones?",
+      "anchors": [{"document": "pubmed_central:pmc13478447", "section": 1, "start": 0, "end": 229, "aspect": "training_gap", "rationale": "The abstract identifies the shortfall in diagnosis training across skin tones."}]
+    },
+    {
+      "id": "source:dermatology:equivalence:hi", "category": "multilingual", "language": "hi", "group": "dermatology-training",
+      "question": "अलग-अलग रंग की त्वचा पर त्वचा रोग पहचानने के प्रशिक्षण में समीक्षा ने कौन सी कमी बताई?",
+      "anchors": [{"document": "pubmed_central:pmc13478447", "section": 1, "start": 0, "end": 229, "aspect": "training_gap", "rationale": "This Hindi wording targets the same training gap in the same English source. Translation equivalence awaits independent review."}]
+    },
+    {
+      "id": "source:dermatology:equivalence:ta", "category": "multilingual", "language": "ta", "group": "dermatology-training",
+      "question": "வெவ்வேறு தோல் நிறங்களில் தோல் நோய்களை அடையாளம் காணும் பயிற்சியில் என்ன குறைபாடு இருப்பதாக ஆய்வுச் சுருக்கம் கூறுகிறது?",
+      "anchors": [{"document": "pubmed_central:pmc13478447", "section": 1, "start": 0, "end": 229, "aspect": "training_gap", "rationale": "This Tamil wording targets the same training gap in the same English source. Translation equivalence awaits independent review."}]
+    },
+    {
+      "id": "source-multiple-en", "category": "multi_evidence", "language": "en",
+      "question": "Find one research passage about pulmonary arterial hypertension and another about Takayasu arteritis.",
+      "anchors": [
+        {"document": "pubmed_central:pmc13428536", "section": 2, "start": 0, "end": 232, "aspect": "pulmonary arterial hypertension", "rationale": "The background identifies the disease and describes its clinical characteristics."},
+        {"document": "pubmed_central:pmc8566298", "section": 1, "start": 0, "end": 115, "aspect": "takayasu arteritis", "rationale": "The opening abstract sentence identifies the second disease and its large-vessel focus."}
+      ]
+    },
+    {
+      "id": "source-fictional-absence", "category": "insufficient_evidence", "language": "en",
+      "question": "Find evidence about the fictional trial designation EZCARE-ZETH-854 in the local reference collection.",
+      "anchors": []
+    }
+  ]
+}

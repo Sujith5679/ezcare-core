@@ -1,0 +1,135 @@
+# Core development plan
+
+The roadmap, Core boundaries and Gateway contract define the V0.1 exit gates. On 2026-12-09 the owner accepted V0.1 functional implementation and Gateway integration for local synthetic development and authorized V0.2.1. Infrastructure and authentication security acceptance remain deferred to Core hardening. F06 database-owner isolation remains open with its acceptance criteria intact. [Roadmap](docs/ROADMAP.md#delivery-objective) · [Core boundaries](docs/V0.1-BOUNDARIES.md) · [Gateway contract](../ezcare%20gateway/docs/CONTRACT.md) · [Status](STATUS.md)
+
+| Order | Work | Acceptance criteria |
+| --- | --- | --- |
+| 1 | Scaffold a local Python 3.13 FastAPI application and a React, TypeScript, Vite and Tailwind landing page. Review dependency licenses and risks in scope. | Lockfiles install reproducibly. The versioned health route works with the allowed frontend origin. Errors and logs omit request and exception content. The page shows checking, connected and unavailable states based on a real health request. Offline tests, lint, formatting, type checking, build and a local connectivity check pass. |
+| 2A | Inspect Stage 1, check local tooling and prepare the V0.1 database and security architecture. | Owner review of database and threat model designs. [Database design](docs/DATABASE_DESIGN.md) · [Threat model](docs/THREAT_MODEL.md) |
+| 2B.1 | Configure local Docker/Supabase and migrate the PostgreSQL 17/pgvector foundation and five Core tables. | Verify actual images and loopback bindings, clean migration/reset, schema constraints, default-deny Core access and Stage 1 regressions. |
+| 2B.2 | Implement consent receipts, database operations, policies, narrow RPCs, operator provisioning and transactional audit. Harden the Windows launcher and verify account-wide invalidation after MFA factor changes. | Exercise role isolation and authorized access with real caller roles, concurrent consent changes, audit atomicity and authenticated direct Data API calls. |
+| 2B.2-R | Address the independent security review and preserve the six private Core tables and fifteen approved application RPCs. The owner approved a local signed-proof boundary. | Verify owner and operator separation through the full lifecycle, signed provisioning, consent, recovery containment and the amended disposable audit policy. Independently re-review the closure evidence. [Finding matrix](STATUS.md#stage-2b2-r-remediation) |
+| 2B.3 | Implement email OTP, caller-scoped account/profile/consent operations, session handling and the role-aware application shell. Use isolated synthetic fixtures while F06 remains open. | Exercise signed tokens, authorization denials, patient journeys and shell states offline. Full-stack and security acceptance remain open for Core hardening. |
+| 3 | Integrate the editable sibling Gateway and a restricted Core AI service for a nonclinical structured exercise. Prepare the optional Groq smoke for separate approval. | Verify mandatory Core guardrails, zero outbound attempts for rejected input, typed provider failures, and Core regressions against editable Gateway and an exact locally built wheel. |
+| V0.2.1 | Build the patient chatbot, session-only conversation service and LangGraph supervisor. The owner accepted V0.1 functional work for synthetic development and authorized this scope. | Verify authenticated session isolation, bounded memory, independent emergency guidance, offline Gateway routing and safe fallbacks. Application help is the first working route. Specialist routes explicitly report unavailable. |
+| V0.2.2-A | Owner accepted V0.2.1 for local synthetic development. Build the medical source registry, versioned dataset storage, bounded acquisition and normalized parsers. | Verify English MedlinePlus Health Topics acquisition, provenance and license filtering, incremental changes, quarantine, safe recovery and offline tests. Keep every output pending review. |
+| V0.2.2-A2 | Owner accepted V0.2.2-A for local synthetic development. Preserve Health Topics and expand the corpus using bounded official collections toward 50,000 unique normalized items. | Report completed checkpoints, permissions, actual coverage and validation. Keep clinical approval separate and preserve a resumable acquisition handoff. |
+| V0.2.2-A3 | Diversify the local medical reference corpus. The owner accepted its implementation and acquisition for synthetic development. | Preserve the A2 baseline, use exact publisher rights and report publications, chapters and terminology separately. |
+| V0.2.2-A4 | Accepted for local synthetic development. The separate quality layer audits the corpus without changing its acquisition state. | Produced current per-record findings, reconstructable deltas, section holds and measured verification. |
+| V0.2.2-B1 | Benchmark local retrieval models, chunking, similarity and Qwen embedding dimensions. | Enforce A4 document and section holds, compare identical eligible spans, measure resource and quality trade-offs and record whether the evidence supports a decision. |
+| V0.2.2-B1.1 | Extend local retrieval validation and measure CPU and available local inference optimizations. | Preserve B1, verify full-section and held-out evidence coverage, and record a provisional decision with reproducible results. |
+| V0.2.2-B2 | Private knowledge database and offline indexing of the authorized 200-document cohort. | Verify source rights, eligibility, database isolation, reproducibility and pilot retrieval. Full-corpus indexing, clinical use and chatbot integration require separate owner approval. |
+| V0.2.2-C | Offline hybrid retrieval, optional cross-encoder and evidence context on the accepted B2 pilot. | Verify current eligibility, paired source-span evaluation, retrieval diagnostics and exact reproduction. Preserve clinical review and full-corpus and chatbot gates. |
+| V0.2.2-D | Bounded LangGraph adaptive and corrective retrieval over the accepted 200-document pilot. | Verify request-wide operation limits, stale-evidence rejection, procedural gaps, and paired offline evaluation. Keep acquisition and generated answers gated. |
+| V0.2.2-E | Controlled offline gap intake, retained source review, A4 replay and separate candidate staging. | Verify rights holds, isolated parsing, human review and fixture-only index planning. Preserve the active pilot. |
+| V0.2.2-E1 | Patient-centric rights investigation and 100-topic metadata coverage audit. | Audit existing first-party permissions per operation, prepare exact source proposals and preserve all eligibility gates. Content acquisition requires separate approval. |
+| Before release | Dedicated Core hardening milestone, including the deferred official Supabase Compose evaluation and remaining infrastructure closure. | Close F06 and remaining findings, complete pinned full-stack verification and obtain independent security re-review and owner acceptance. |
+
+## Stage 1 risk checks
+
+- Exercise invalid settings and CORS preflights from allowed and denied origins. Bind the documented development servers to loopback.
+- Put synthetic canaries in request inputs and exceptions. Verify the response and operational logs keep them private and retain a server-generated correlation ID.
+- Exercise loading, success, HTTP/network failures and malformed responses. Keep the sandbox indicator visible while the backend is unavailable. Stage 1 exposes one public application route, a health check with no clinical inputs or side effects.
+
+## Stage 2B implementation acceptance criteria
+
+Apply the [threat model test matrix](docs/THREAT_MODEL.md#threats-and-verification) with real local Supabase integrations alongside fast offline unit tests.
+
+| Stage | Gate | Required evidence |
+| --- | --- | --- |
+| 2B.1 | Reproducible stack and migrations | Start an empty disposable Docker/Supabase stack and replay migrations after a guarded reset. Record the CLI and resolved service versions and digests. Verify a fixed vector expression, zero application embedding tables and actual loopback host bindings with unnecessary services disabled. |
+| 2B.1 | Default-deny database and Stage 1 regression | Test schema constraints, effective ownership and grants under real database roles, forced RLS, empty Core Data API, and isolation of operator credentials from application files and the browser. Rerun backend and frontend tests, lint, type checking, build and loopback connectivity. |
+| 2B.2 | Account and verification isolation | Test concurrent one-time admin bootstrap, lazy account initialization, self-promotion denials, verification and status changes with authenticated direct Data API calls and real caller roles. Verify no cross-role patient access and zero arbitrary role or owner updates. |
+| 2B.2 | Consent and audit | Preserve purpose-specific scopes. Exercise missing, wrong-scope, granted, revoked, obsolete-notice and retried operations, including concurrent revocation and reads/writes. Verify that replaying a previously accepted no-op ID after a state change preserves consent history and that conflicting reuse of that ID is rejected. Check stale cache/queue fixtures and audit atomicity, append-only grants and safe summaries. Verify compatible migrations and fail-closed rollback before security rollout. |
+| 2B.2–2B.3 | Auth session compatibility | Verify pinned Supabase-managed session, MFA and factor-change metadata before relying on it. Exercise cutoff equality and microsecond boundaries, refresh from a pre-cutoff session, factor change and stale `aal2` tokens. Use real caller roles through the Data API and real signed sessions through FastAPI. |
+| 2B.3 | Auth, MFA and browser session | Complete local email OTP and reject bad, expired and replayed codes. Reject invalid, expired, wrong-project and service tokens. Prove `aal2` and fresh TOTP checks, sign-out, suspension and recovery hold. Keep privileged replacement and recovery completion disabled. Define and test page reload, token refresh and signed-out behavior without persistent token storage. |
+| 2B.3 | Sandbox and handoff | Test sanitized auth/database failure, no elevated retry, no leaked credential canaries and zero live effects for forged actions or live-mode configuration. Verify Stage 1 regression and local/CI acceptance. Keep the V0.1 release gate open until Stage 3 consumer/provider verification and the separate smoke decision are settled. |
+
+Account erasure and retention workflows remain deferred. Test fixtures stay synthetic and outside the released schema. Critical authorization and safety failures block acceptance.
+
+Run the full-stack gates during Core hardening. Verify a fresh initialization, restart, migration and guarded disposable reset through the evaluated lifecycle. Require owner-only administration, loopback publication, separate service and operator credentials, trusted provisioning, recovery denials, the amended Auth field and reader boundary, zero prohibited SQL telemetry retention, and verified teardown without backup or export. Preserve the original privacy failure as historical evidence. [Bootstrap options](docs/IMPLEMENTATION.md#database-bootstrap-options) · [Closure status](STATUS.md#stage-2b2-r-focused-closure)
+
+Keep privileged application operations disabled in Stage 2B.3, including doctor verification, account status changes, audit access, privileged provisioning and MFA enrollment, removal, replacement and recovery completion. Existing owner-operated containment and provisioning controls remain subject to their documented boundary and acceptance gates. The browser requires a new OTP sign-in after expiry or reload. The hardening milestone verifies real Supabase refresh behavior against cutoffs even though the Core browser does not store or use a refresh token.
+
+The Stage 3 local wheel verifies the consumer against the selected Gateway source revision. Stable distribution and the exact official release pin remain separate gates. The optional live Groq smoke requires owner approval of the model, JSON mode, time and token budgets, credentials, terms, quota and no-spend conditions. Model preparation stays on its separate track. Clinical actions, medical reasoning, real data, paid resources and live model requests remain outside this task.
+
+## V0.2.1 chatbot acceptance
+
+- Exercise authenticated patient chat from the application shell, including loading, retry, stop waiting and new conversation. Cover server denial for guest, doctor and admin callers and session loss in the browser.
+- Verify server-owned conversation state by subject and Auth session, including cross-user and cross-session attempts, in-flight cancellation, reset, retry and expiration. Bound message size, history and concurrent processing. Keep conversations out of persistent storage, telemetry and Gateway payloads.
+- Verify the deterministic emergency path during model failure and assert zero Gateway attempts when it fires. Exercise both Gateway guardrails, invalid structured results and typed unavailable outcomes. Use mocked dependencies on the default path.
+- Deliver nonclinical application assistance. Return explicit unavailable responses for unimplemented specialist categories. Keep patient records, retrieval, clinical reasoning, actions and live Groq outside this milestone.
+
+## V0.2.2-A acquisition acceptance
+
+- Record evidence for source access, reuse and review decisions. Enable the bounded Health Topics archive path and keep other source adapters disabled pending collection-specific work.
+- Verify normalization, original URLs, checksums, language filtering, exact duplicate detection, quarantine and immutable version history. Test updates and interrupted processing against offline fixtures.
+- Publish the central inventory and document the actual local acquisition. Keep all candidate versions separate from evaluation fixtures and from future approved retrieval data. F06 and the release acceptance gates remain open.
+
+## V0.2.2-A2 corpus expansion acceptance
+
+- Validate the unchanged Health Topics snapshot, acquire NLM Genetics and Medical Tests, then review exact Indian, WHO and CDC items before running authorized downloads.
+- Expand through PMC Cloud and Europe PMC with per-item evidence type, rights and status checks. Persist raw and normalized versions, a resume journal, exclusions, storage measures and domain coverage.
+- Validate cumulative checkpoints at 100, 1,000, 5,000, 10,000, 25,000 and 50,000 documents. Record verified progress and resource limits, including any shortfall.
+- Keep all candidates pending clinical review and evaluation data separate. The F06 and V0.1 release gates retain their existing criteria. Runtime ingestion, retrieval, embeddings and database changes belong to later milestones.
+
+### Continuation after the accepted 5,000-document checkpoint
+
+- Preserve the 5,050-record starting corpus and its acquisition journal. Recheck ambiguous quarantine decisions against the publisher and retain each prior decision in history.
+- Use licensed, date-partitioned PMC ESearch and ESummary for scalable discovery and checked PMC Cloud objects for full text. Keep Europe PMC REST available for supplemental cohorts and apply the same item-level JATS gates.
+- Prioritize sparse clinical specialties and Indian healthcare. Map the frozen Health Topics snapshot using exact NLM groups and report primary and secondary tags separately.
+- A2's implementation and 31,970-publication corpus are the baseline for A3. The overall 50,000-publication target remains open across the acquisition milestones.
+
+## V0.2.2-A3 source diversification
+
+- Preserve the existing journal and verified corpus. Pause untargeted PMC and Europe PMC discovery and acquisition. Use exact publisher-owned releases and prioritize textbooks, clinical guidance, patient education, Indian public health and structured terminology.
+- Verify source and item rights, official acquisition channels, publisher-specific extraction, canonical versions and offline regression checks. Count book editions as publications and report child chapters, rare-disease terms and relationship rows separately.
+- Deliver local inspection, permitted text export, an inventory and a preliminary quality audit. Preserve original wording and immutable versions. Escalate clinically significant text repairs and comprehensive quality control to A4.
+- Complete A3 for owner review before A4. V0.2.2-B, runtime retrieval, embeddings, provider calls and clinical approval remain gated. F06 and the existing authentication and release acceptance criteria remain open. [Diversification evidence](docs/knowledge/SOURCE_DIVERSIFICATION.md)
+
+## V0.2.2-A4 corpus quality acceptance
+
+- Preserve the 31,998-publication, 32,018-record A3 starting corpus, its raw bytes, source registry and acquisition journal. Audit the current snapshot through a separate, versioned quality layer.
+- Verify source fidelity, explicit privacy and content holds, clinical token preservation, report coverage and derived version replay. Attribute terminology and keep status reconciliation bounded and explicit.
+- Record automated coverage and manual sampling separately. Clinical approval remains outside the automated pipeline. The 50,000-publication acquisition target and F06, authentication and release acceptance remain open. [Cleaning pipeline](docs/knowledge/CLEANING_PIPELINE.md)
+
+## V0.2.2-B1 benchmark acceptance
+
+- Pin the four official candidates and an isolated CPU runtime. Run progressive offline experiments against a source-versioned A4 sample. Record exact inputs, token limits, measurements and incomplete configurations.
+- Keep model-independent known judgments and disjoint development and held-out document families. Freeze tuned configurations before held-out evaluation. Prove held-zone isolation through fixtures and actual selected spans.
+- Stop for owner review of a justified choice or a documented inconclusive result. The corpus acquisition target is deferred. F06 and all existing security and release gates stay open. [Benchmark design](docs/knowledge/EMBEDDING_BENCHMARK.md)
+- B1 delivered a provisional local validation configuration and an inconclusive production comparison. Review the held-out warning coverage, source-judgment limitations and projected hardware cost before authorizing B2. [Decision and resource estimates](docs/knowledge/EMBEDDING_MODEL_DECISION.md)
+
+## V0.2.2-B1.1 acceptance
+
+The owner accepted B1 as a completed local benchmark and authorized B1.1. The separate benchmark uses full eligible sample sections, new source-family judgment splits, bounded dense, BM25, fusion and reranking experiments, and matched inference profiles. Follow the evidence inventory, holdout and review policy before recommending a configuration. B2 and full-corpus embeddings require separate owner approval. [Extended benchmark](docs/knowledge/EXTENDED_RETRIEVAL_BENCHMARK.md)
+
+- B1.1 measured five frozen configurations. All judged warning and contraindication spans were available in the 200-document pool. Rank-ten coverage remained inadequate. The review checkpoint retains a low-cost research baseline and records the incomplete larger model runs, the count-only checkpoint and independent adjudication needs. [Results](docs/knowledge/HYBRID_BENCHMARK_RESULTS.md) · [Model decision](docs/knowledge/EMBEDDING_MODEL_DECISION.md)
+
+The owner accepted the implementation and five frozen evaluations for local development and authorized the B1.1 completion work. Resume the reference 200-document runs and exact count from their committed checkpoints. Preserve the original freeze. Analyze its failures descriptively and tune only on the original development queries. A new source-only, separately frozen test set with different judged source families is required before assessing modified rankings. [Completion protocol](docs/knowledge/EXTENDED_RETRIEVAL_BENCHMARK.md#b11-completion-protocol)
+
+The authorized completion runs, exact corpus count and experiments are complete for owner review. Keep the corpus unindexed. The remaining decisions depend on independently adjudicated evidence, scoped clinical and language evaluation, eligible patient education and explicit owner approval. [Final decision](docs/knowledge/EMBEDDING_MODEL_DECISION.md)
+
+## V0.2.2-B2 local knowledge database pilot
+
+The owner accepted B1 and B1.1 and authorized persistent storage and an offline indexing pilot for the exact 200-document cohort. Use BGE-small solely for engineering verification with its pinned tokenizer, 384-token children, 800-token parents and 10% overlap. Stage document writes atomically, validate and activate a complete index, and recheck current A4 authority and withdrawal state at retrieval and rollback. Verify the migration, permissions and retrieval against the pinned Supabase PostgreSQL image with no network exposure. [Architecture and controls](docs/knowledge/KNOWLEDGE_DATABASE.md)
+
+Measure exact and HNSW retrieval agreement independently of relevance. Retain the patient-education and medication gaps, independent adjudication, F06 and all release decisions. Full-corpus indexing requires separate owner approval.
+
+## V0.2.2-C offline hybrid retrieval
+
+The owner accepted B2 for local synthetic development and authorized C on its existing 200-document index. Combine independent dense and lexical retrieval with weighted RRF, bounded verified terminology, scope-aware exact fallback, optional MiniLM and eligible parent context. Use the original development cases and a separately frozen source-aligned test set. Preserve the B1 and B1.1 historical freezes.
+
+Report measured quality, coverage, latency, role denials and span integrity. Keep all evidence pending clinical review and stop for owner review. Full-corpus indexing, chatbot integration and V0.2.2-D require separate approval. [C architecture](docs/knowledge/HYBRID_RETRIEVAL_ARCHITECTURE.md)
+
+## V0.2.2-D offline adaptive and corrective retrieval
+
+The owner accepted C for local synthetic development and authorized D on the same pilot index. Reuse exact dense, the existing lexical and terminology paths, and verified parent reconstruction. Plan bounded alternatives and corrections, record explicit gaps and keep semantic adequacy unassessed. Check authority before returning evidence and compare against single-pass dense with separate development and fixed judgments. Stop for owner review. Later acquisition, grounded answers, chatbot integration and full-corpus indexing require separate approval. [D architecture](docs/knowledge/AGENTIC_RAG_ARCHITECTURE.md)
+
+## V0.2.2-E controlled offline knowledge acquisition
+
+The owner accepted D for continued local synthetic development and authorized the E workflow. Consume controlled gap metadata, recheck coverage before intake, replay retained exact source items and keep review stages separate from the active evidence corpus. Verify timeout and resume, privacy and rights holds, synthetic index approval and rollback, and unchanged pilot fingerprints. Live publisher access, additional real indexing, clinical approval and V0.2.2-F remain gated. [E workflow](docs/knowledge/KNOWLEDGE_ACQUISITION_AGENT.md)
+
+## V0.2.2-E1 patient-centric rights and coverage
+
+The owner accepted E and authorized E1, including a separate bounded metadata-and-rights investigation. Audit all existing patient-education records, define three retrieval-priority tiers and operation-specific permissions, and establish 100 topics with provenance-based coverage. Prepare source, rights, acquisition and future-index review queues. Stop at the content-acquisition and rights-policy approval boundary. E2 and grounded medical answers require separate approval. [E1 results](docs/knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md)

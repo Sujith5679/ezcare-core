@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "source": "ncbi_bookshelf",
+      "accession": "NBK610445",
+      "title": "Nursing Management and Professional Concepts",
+      "edition": "2nd edition",
+      "publisher": "Chippewa Valley Technical College / Open RN",
+      "category": "textbooks",
+      "domain": "general_medicine",
+      "publication_type": "nursing_textbook",
+      "audience": "nursing learners and educators",
+      "download_url": "https://ftp.ncbi.nlm.nih.gov/pub/litarch/89/91/openrnnmpc2e_NBK610445.tar.gz",
+      "sha256": "40e5c89028e900bd3d4e5a85c4fbcef1d2a961187040a8ac1d2693739d2c29cc",
+      "license_id": "cc_by_4_0",
+      "rights_evidence": "The exact LitArch OA archive carries book-level BITS CC BY 4.0 permissions. Apply same-edition attribution and keep external figures and attachments outside extraction.",
+      "limit_mib": 24
+    },
+    {
+      "source": "ncbi_bookshelf",
+      "accession": "NBK594492",
+      "title": "Nursing Advanced Skills",
+      "edition": "1st edition",
+      "publisher": "Chippewa Valley Technical College / Open RN",
+      "category": "textbooks",
+      "domain": "diagnostic_tests",
+      "publication_type": "nursing_textbook",
+      "audience": "nursing learners and educators",
+      "download_url": "https://ftp.ncbi.nlm.nih.gov/pub/litarch/f8/62/openrnas_NBK594492.tar.gz",
+      "sha256": "d40cef49d2d8eee986efbad3151f5835ad204f67316b86227f3801bc3334f224",
+      "license_id": "cc_by_4_0",
+      "rights_evidence": "The exact LitArch OA archive contains BITS CC BY 4.0 permission. Apply same-edition attribution and exclude external figures and attachments.",
+      "limit_mib": 48
+    }
+  ]
+}

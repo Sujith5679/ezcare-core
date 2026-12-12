@@ -1,0 +1,65 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "ezcare-core-local",
+  "api": {
+    "enabled": true,
+    "port": 55321,
+    "schemas": ["app_api"],
+    "extra_search_path": [],
+    "max_rows": 100,
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "port": 55322,
+    "shadow_port": 55320,
+    "major_version": 17,
+    "migrations": {"enabled": true},
+    "seed": {"enabled": false},
+    "pooler": {"enabled": false}
+  },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:5173",
+    "additional_redirect_urls": [],
+    "jwt_expiry": 600,
+    "jwt_secret": "env(EZCARE_LOCAL_JWT_SECRET)",
+    "publishable_key": "env(EZCARE_LOCAL_PUBLISHABLE_KEY)",
+    "secret_key": "env(EZCARE_LOCAL_SECRET_KEY)",
+    "signing_keys_path": "./signing_keys.json",
+    "enable_refresh_token_rotation": true,
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "enable_manual_linking": false,
+    "email": {
+      "enabled": true,
+      "enable_confirmations": true,
+      "double_confirm_changes": true,
+      "secure_password_change": true,
+      "max_frequency": "30s",
+      "otp_length": 6,
+      "otp_expiry": 600,
+      "template": {
+        "confirmation": {
+          "subject": "EzCare sandbox sign-in code",
+          "content_path": "./supabase/templates/email-otp.html"
+        },
+        "magic_link": {
+          "subject": "EzCare sandbox sign-in code",
+          "content_path": "./supabase/templates/email-otp.html"
+        }
+      }
+    },
+    "sms": {"enabled": false},
+    "mfa": {
+      "max_enrolled_factors": 2,
+      "totp": {"enroll_enabled": true, "verify_enabled": true},
+      "phone": {"enroll_enabled": false, "verify_enabled": false}
+    }
+  },
+  "local_smtp": {"enabled": true, "port": 55324},
+  "analytics": {"enabled": false},
+  "realtime": {"enabled": false},
+  "storage": {"enabled": false},
+  "studio": {"enabled": false},
+  "edge_runtime": {"enabled": false}
+}

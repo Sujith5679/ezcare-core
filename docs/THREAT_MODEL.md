@@ -1,5 +1,11 @@
 # EzCare Core V0.1 threat model
 
+## E2 structured reference boundary
+
+The owner-operated structured registry stores source pointers and review metadata, not medical excerpt bodies. Initial and fresh final lookup authority revalidate current A4/source versions, permissions, file/content hashes, metadata, section gates and required ancestor/qualification context. Lost authority or context fails closed; cached recovery excerpts cannot reopen a held section. Aggregate context limits withhold incomplete evidence rather than truncating medical context. Technical review receipts bind exact revisions and never confer clinical approval. Local lifecycle flags can deny a pointer but cannot reopen A4-denied material.
+
+Verified terminology requires explicit reviewed source provenance; engineering aliases and related catalogue links cannot silently become synonyms. Semantic relevance, population and Indian applicability remain unassessed until their separate review. Conflicting independent sources are preserved without generating a reconciled medical claim. E2 has no answer, clinical-approval, provider, publisher-access or application endpoint. Language schemas do not establish translated-source coverage. All F06, Auth and release gates remain unchanged. [Evidence contract](knowledge/MEDICAL_EVIDENCE_CONTRACT.md) · [Lookup architecture](knowledge/TOPIC_LOOKUP_ARCHITECTURE.md)
+
 ## E1.2 review remediation
 
 Licence recognition now requires finite exact identities and retains conflicting declarations instead of accepting permissive substrings. A single batch artifact budget counts staging and canonical copies together; durable reservations survive interrupted writes. Transfer capacity is conservatively charged before DNS/request execution and refunded only after complete validated storage. A supervised request process bounds stalled DNS, connections, headers and response reads; synthetic tests prove deadline/cancellation cleanup without opening sockets. Complete-manifest digests bind authorization; legacy receipts cannot authorize further traffic. Publisher restrictions remain effective, and E1.2 makes no live publisher requests.

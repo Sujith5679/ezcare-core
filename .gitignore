@@ -70,4 +70,5 @@ test-results/
 !/data/evaluation/retrieval/b11-source-review.json
 !/data/evaluation/retrieval/c-fixed-judgments.json
 !/data/evaluation/retrieval/d-fixed-judgments.json
+!/data/evaluation/structured/e2-proposed-judgments.json
 /data/evaluation/ingestion_fixture/

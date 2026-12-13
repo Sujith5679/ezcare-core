@@ -1,5 +1,17 @@
 # Core status
 
+## V0.2.2-E2 ready for owner review — 2026-12-13
+
+The owner accepted E1.2 at `a5a3f9d` and authorized the local structured engine. E2 imported **396 source-pointer records from 124 documents and 808 focus/aspect associations**, with 100 catalogue topics, 20 populated focus views, 180 automated candidate cells and zero verified medical aspects/synonyms. Related, non-equivalent catalogue links remain distinct. No patient-education or Hindi/Tamil coverage was claimed. [Actual results](docs/knowledge/STRUCTURED_KNOWLEDGE_RESULTS.md)
+
+All 396 required contexts validated against current A4/source authority. At the default evaluation budget, 179/180 aspect cells returned complete source context; one safety cell reported insufficiency. The priority queue contains 124 warning/precaution associations covering 106 spans. Source inspection produced ten proposed rejections and ten context-required proposals, requiring owner adjudication; **all 808 actual decisions remain pending** and clinical approvals remain zero.
+
+Versioned pointer contracts, deterministic topic/synonym/aspect/source/version/collection lookup, aspect-aware ranking, explicit missing evidence, revision-bound technical review and lifecycle invalidation are implemented. Lookups perform fresh initial/final authority and source checks and never reconstruct held context from cached excerpts. Source integrity remains separate from semantic relevance and clinical applicability.
+
+Verification passed **642 backend cases (67 new E2 cases)**, **26 frontend cases**, Ruff lint/format, ESLint, TypeScript and build. Forty lookups over all 20 focus views measured complete P50 1,318.270 ms / P95 1,497.905 ms; fresh authority dominates. SQLite registry size is 3,149,824 bytes. Historical dense timings are reported with cohort/query limitations and no new embedding generation. B2 document, section, parent, child and vector fingerprints and A4 authority are unchanged.
+
+No publisher requests, correspondence, provider calls, generated medical answers, embeddings, real vector writes, active B2 changes, chatbot integration, E3, commits or pushes occurred. The five India proposals, consolidated NLM draft, F06, authentication, clinical and release gates remain open. Owner review is the next step.
+
 ## V0.2.2-E1.2 ready for owner review
 
 Offline recovery from `f1016fd` rechecked all **25,595** previously metadata-eligible records against current A4/current-source authority. **21,925** retained permitted body passages after existing gates; **3,666** individual-narrative/quotation records and four records without permitted passages were excluded. Actual selection contains **124 documents and 396 exact source-span candidates across 20 focus views**: 60 guidelines, five textbook records and 59 review articles. Professional references: 65; biomedical research: 59; patient education: zero. [Measured report and source-span matrix](docs/knowledge/EXISTING_CORPUS_RECOVERY_RESULTS.md)

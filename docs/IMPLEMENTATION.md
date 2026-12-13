@@ -1,5 +1,13 @@
 # Core V0.1 implementation
 
+## V0.2.2-E2 structured medical evidence — 2026-12-13
+
+The accepted E1.2 cohort now has a versioned pointer-only SQLite registry under `data/corpus/structured-e2/`. The `knowledge/structured` package implements typed contracts, idempotent bounded import, technical review/lifecycle receipts, exact topic and reviewed-synonym routing, multiple aspects, source/version/collection filters, aspect-aware ranking and current-source/context resolution. It is a local CLI/library and adds no application route, service, dependency, graph database or vector index.
+
+Actual import: 396 records and 808 associations from 124 documents. All decisions remain pending. All required source contexts validated, and 179/180 evaluation cells fit the default aggregate context budget. A separate 20-case source-inspection suite proposes ten rejections and ten context-required decisions; it is not independent ground truth. The registry keeps all 100 canonical topics and distinguishes the 20 engineering views and their non-equivalent links. No actual synonym, clinical applicability or multilingual coverage was approved.
+
+Verification: 642 backend tests, 26 frontend tests, lint/format/type/build passed. Lookup/authority/context latency, memory, storage and a qualified historical dense comparison are measured in [E2 results](knowledge/STRUCTURED_KNOWLEDGE_RESULTS.md). Current A4, canonical source and final authority checks remain intact; B2 fingerprints are unchanged. F06, authentication, source rights and clinical/release acceptance remain open. E3, chatbot integration, publisher/model calls, embeddings, commits and pushes were not performed.
+
 ## V0.2.2-E1.2 offline recovery and review remediation
 
 `controlled/recovery.py` reuses current A4/current-source authority and B1 body/section gates for the complete prior metadata pool, then exports actual licensed source-span candidates for 20 focused engineering views. It preserves classification, source/version, exact corrected-section offsets, attribution, jurisdiction, qualification context and pending clinical review. `recover-corpus`, resumable `finalize-recovery`, `verify-recovery` and metadata-only `recovery-proposals` are registered in the existing acquisition CLI. Generated artifacts are ignored. The 100-topic catalogue is unchanged.

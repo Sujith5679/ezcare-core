@@ -18,6 +18,7 @@ from .corpus_cli import COMMANDS, add_commands, run_command
 from .medlineplus import MedlinePlus
 from .pipeline import Pipeline
 from .registry import APPROVED_ID, CATALOG, PROJECT_ROOT, KnowledgeError, load_registry, safe_path
+from .structured import cli as structured_cli
 
 
 def fixture_archive(release: date, topics: list[str]) -> bytes:
@@ -113,10 +114,13 @@ def _parser() -> argparse.ArgumentParser:
     benchmark_extended.add_command(commands)
     pilot_cli.add_command(commands)
     controlled_cli.add_command(commands)
+    structured_cli.add_command(commands)
     return parser
 
 
 def _run(args: argparse.Namespace) -> dict | str:
+    if args.command == "structured":
+        return structured_cli.run(args)
     if args.command == "benchmark":
         return benchmark.run(args)
     if args.command == "benchmark-extended":

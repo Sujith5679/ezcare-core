@@ -1,5 +1,13 @@
 # Core development plan
 
+## V0.2.2-E2 approved implementation
+
+Implemented and verified for owner review: 396 pointer records, 808 associations, 100 catalogue topics and 20 focus views; all technical/clinical decisions pending. All 396 contexts validated; 179/180 cells resolved within the evaluation budget. Source-linked proposals expose semantic false positives without automatic approval. The 642 backend/26 frontend regressions and repository checks passed, with unchanged B2 fingerprints and no model/embedding/provider activity. [Results and remaining acceptance gates](docs/knowledge/STRUCTURED_KNOWLEDGE_RESULTS.md). E3 is not authorized by this completion.
+
+The owner accepted E1.2 at `a5a3f9d` and authorized an offline structured candidate engine alongside document RAG. Import the exact 124-document/396-span cohort, preserve the 100-topic catalogue and 20 focus views, and keep related non-equivalent links distinct. Implement versioned pointer records, 808 topic/aspect associations, source-revalidated lookup/context, separate technical review, aspect-aware ranking, explicit insufficiency and invalidation. No automated clinical or terminology approval.
+
+Verify all focused topics, prioritize every warning/precaution association, investigate false relevance/context, and prepare source-linked judgments requiring independent review. Measure lookup/authority/context latency, memory/storage and comparable existing dense-retrieval observations without generating embeddings. Preserve source holds, the five India proposals, NLM draft, F06 and release gates. No publisher access, model calls, vector writes, chatbot integration, E3, commits or pushes. Four E2 documents and Core status/startup documentation will record actual results and remaining acceptance limits.
+
 ## V0.2.2-E1.2 implementation scope
 
 Verified for owner review: all 25,595 metadata candidates rechecked; 124 selected documents and 396 eligible source-span candidates across 20 focused views, with zero reviewed aspects or patient-education documents. The five acquisition review findings are addressed; 575 backend and 26 frontend tests and repository checks passed. The 200-document pilot and A4 authority are unchanged. [Results, exclusions, timings and proposed cohort](docs/knowledge/EXISTING_CORPUS_RECOVERY_RESULTS.md). Selective indexing, live Indian acquisition and E2 remain disabled pending separate owner review.

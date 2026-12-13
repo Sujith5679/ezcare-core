@@ -1,5 +1,7 @@
 # V0.2.2-A4 retrieval eligibility
 
+E2 preserves these gates for structured candidate lookup. Source-pointer integrity does not establish topic relevance, aspect support or clinical applicability. Every returned reference is revalidated against current A4/current-source authority, full required context and a fresh final check. Missing/held ancestor or qualification context produces insufficiency; no cached recovery excerpt reconstructs it. Technical review and local lifecycle records can restrict a candidate, never override source denial or grant clinical approval. [E2 contract](MEDICAL_EVIDENCE_CONTRACT.md) · [Measured results](STRUCTURED_KNOWLEDGE_RESULTS.md)
+
 The quality layer classifies local reference material for the next offline synthetic retrieval evaluation. The chatbot, application storage and clinical approvals have no A4 integration. Every published A4 finding carries clinical review `pending`.
 
 | State | Criteria |

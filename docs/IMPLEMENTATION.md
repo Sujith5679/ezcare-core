@@ -1,10 +1,10 @@
 # Core V0.1 implementation
 
-## V0.2.2-E3.1 executor — final verification pending
+## V0.2.2-E3.1 executor - final proposal verified; approval and budget gate open
 
 `knowledge/selection/execution*.py`, `scripts/run_selective_execution.py` and the E3.1 SQL overlay implement exact approval scopes, model/runtime/source pins, bounded workers, finite normalized float32 checks, interruption-safe checkpoints and candidate-only staging/activation in `ezcare_e3_experiment`. Retrieval forwards explicit topic/aspect/association scope before ranking, and SQL context dependencies are association-specific. The historical E3 artifact and fixture database remain separate.
 
-766 backend tests, 26 frontend tests, 27 new PostgreSQL scenarios and the 30 existing scenarios passed, with lint/format/type/build. Final manifest validation and the final B2 fingerprint comparison are outstanding following a usage-limit failure in automatic approval review. No real medical execution approval, medical embeddings, clinical retrieval, chatbot integration, commits or pushes occurred. [Current execution report](knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md). F06 and all release gates remain open.
+Final validation passed at SHA-256 `93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e`; all source/model/runtime/code pins and baseline B2 fingerprints match. Targeted budget fixes use equivalent four-queue full byte hashing, verified worker pre/post runtime receipts, request-local source deduplication, deterministic source-local batches and fresh complete dependency closures at each operation, retaining global generation and full-cohort boundary checks. 778 backend tests (65 E3.1), Ruff lint/format and 30 + 27 actual PostgreSQL scenarios passed; SQL fixtures rolled back and no experiment vectors/approvals/active indexes remain. The prior 26-test frontend result is retained; no frontend changes were made. The 30-minute cap is unchanged and completion is not established: embeddings are estimated at 29.23-33.73 minutes, the full workflow roughly 40-50. No medical execution, approval, clinical retrieval, E4, commits or pushes occurred. [Final report and exact owner request](knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md). F06 and all security/release gates remain open.
 
 ## V0.2.2-E3 selection and selective indexing preparation
 

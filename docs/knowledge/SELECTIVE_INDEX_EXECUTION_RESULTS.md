@@ -1,76 +1,111 @@
-# E3.1 selective executor implementation results
+# E3.1 selective executor verification results
 
-E3 preparation at `c97be79` is accepted. E3.1 implements the offline executor and review remediations. **Implementation and synthetic tests have passed; the milestone is not finalized.** Final executable-manifest validation and the final B2 before/after fingerprint comparison remain pending. A runtime-inspection command could not execute because automatic approval review hit the account usage limit. This is recorded as an incomplete verification step, not a security acceptance or a waived requirement.
+Resumed from committed revision `1f1506a` on 2026-12-13. The remaining manifest and B2 checks are complete. The measured execution-budget issue received targeted fixes and regression tests. **Verification is complete for the proposal; owner execution approval and the 30-minute completion gate remain open.** The complete workflow is not demonstrated to fit the unchanged deadline. This supersedes the usage-limit interruption recorded at `1f1506a`.
 
-No real medical embedding, medical activation, publisher/provider request, model download, source-rights change, clinical approval, chatbot integration, commit or push has been performed. F06, authentication and all release gates remain open. E4 has not begun.
+No medical embeddings, medical index activation, publisher/provider requests, downloads, source-rights changes, clinical approvals, chatbot integration, E4, commits or pushes occurred. F06, authentication and all security/release gates remain open. All 808 actual technical review decisions remain pending.
 
-## Code remediation
+## Final executable proposal
 
-The E3.1 SQL scope requires explicit topic, aspect, association IDs, collection and review mode before exact dense or lexical ranking. The common C adapter forwards the resolved focus and current eligible association pool, rejects out-of-scope backend rows, and verifies every returned source slice. Candidate inspection, technical review and unavailable clinical retrieval remain separate.
+SHA-256 (both exact file bytes and canonical manifest):
 
-Context dependencies are keyed by child **and association**, rather than by child alone. A shared child can have independent qualification sets; a held qualification or rejected mapping cannot be satisfied using another association's context. The actual PostgreSQL fixtures verify both the positive shared-child case and these exclusions.
+`93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e`
 
-The new `ezcare_e3_experiment` database is separate from `ezcare_e3_fixture` and the active B2 database. It reuses the pinned B2 migration templates, private schema, forced RLS, NOLOGIN owner/indexer/reader roles and existing socket-only transport. E3.1 adds immutable executable manifests, owner-only scope approval, exact staging metadata, association-specific context, float32 binary vector checksums/identities and approval-bound activation. Real technical adjudication remains in the canonical E2 workflow; no real owner decision is applied by the executor.
+Artifact: `data/corpus/selection-e31/executable-manifest.json`; report: `executable-report.json`; completed full validation: `final-validation.json`. These local generated artifacts remain ignored by Git. The final full validation took **22.278 seconds** and verified all 153 implementation/dependency pins, source/model/rights/context/review dependencies, complete runtime identity and unchanged geometry/resource caps. A final independent full recheck after documentation updates passed in **27.688 seconds** at the same checksum. No owner approval receipt exists. Any pinned dependency change requires regeneration and fresh checksum-specific approval.
 
-## Bounded executor
+The previous E3.1 executable `41d2844bc41069b72897cc43c59ec48a6574d058ba58fda005e38546b96491f5` passed source/model/implementation validation and two identical full-runtime scans before these changes. It is preserved locally as `executable-manifest-41d2844bc41069b72897cc43c59ec48a6574d058ba58fda005e38546b96491f5.json`. It is superseded and cannot authorize the changed implementation. Historical E3 preparation remains unchanged at `7bc8fa30b54d30b6b96b97aac81781bdd1e659941e2c8ed11803f46a09bba327`; acceptance of that artifact grants no execution scope.
 
-The executor reuses the existing local BGE-small CPU implementation. It verifies model/tokenizer files and exact canonical child/context hashes; checks 384-dimensional finite normalized float32 results; uses deterministic input/output identities; and commits only validated complete batches to a SQLite checkpoint. Interruption/resume is idempotent and cannot replace an existing vector with a different result. The stored deadline is not reset by resume.
+The proposal retains **124 sources / 118 documents with children / 595 children / 138,230 embedding tokens / 1,422 association bindings**, Layout C, and the existing `BAAI/bge-small-en-v1.5` revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`. Exact tokenizer, model weight and source pins are rechecked. All gaps remain explicit: 33 unrepresented spans, 20 partial spans, six unrepresented safety spans and eleven partial safety spans. No source or clinical coverage was promoted.
 
-Worker processes use Windows Job Object memory containment, deadline/cancellation monitoring and a network-denying Python audit hook. Provider credentials are removed from worker environment variables. The worker independently checks the exact approval and manifest before medical model execution. There is no provider adapter, download or fallback path.
-
-The historical E3 preparation artifact remains unchanged at SHA-256 `7bc8fa30b54d30b6b96b97aac81781bdd1e659941e2c8ed11803f46a09bba327`, with a preserved copy in ignored `data/corpus/selection-e31/historical-preparation.json`. Its checksum is never treated as execution approval.
-
-## Generated executable proposal — validation pending
-
-Preparation generated this new checksum:
-
-`41d2844bc41069b72897cc43c59ec48a6574d058ba58fda005e38546b96491f5`
-
-The artifact is `data/corpus/selection-e31/executable-manifest.json`; its report is `executable-report.json`. **Do not treat it as a finalized authorization request until final validation passes.** No owner approval receipt has been created for it.
-
-The proposal retains 124 sources, 118 documents with children, 595 child embeddings, 138,230 input tokens, Layout C and the existing pinned BGE-small revision. It contains 1,422 child/association bindings. It preserves all gaps: 33 unrepresented spans, 20 additional partial spans, six unrepresented safety spans and eleven additional partial safety spans.
-
-| Limit | Proposed bound |
+| Limit | Unchanged bound |
 | --- | ---: |
-| CPU threads / batch size | 4 / 16 |
-| Cumulative wall-clock deadline | 30 minutes |
+| Model CPU threads / batch size | 4 / 16 |
+| Cumulative deadline, including resume and later phases | 30 minutes |
 | Process memory | 2 GiB |
 | Database storage | 256 MiB |
 | Working storage | 512 MiB |
-| New child vector payload | 918,680 bytes |
-| Model downloads | 0 |
+| Maximum new child vector payload | 918,680 bytes |
+| Model downloads / network access | 0 / disabled |
 
-Implementation pins extend beyond the old four files to Core/executor/authority/retrieval code, database migrations and overlays, source/model registries, dependency locks and worker bootstraps. An installed inference/Core-package/base-Python/native-runtime tree digest is included. The executable report lists added/modified dependency paths and changed authorization categories. Real execution requires separate explicit approval of the final validated checksum and scopes: embeddings, staging, activation and retrieval smoke verification. None is inherited from E3 acceptance.
+## Integrity and authorization
 
-Future smoke verification is prepared to reuse approved child vectors as deterministic query fixtures, with no extra query embeddings beyond the child-vector budget. It verifies the dense/lexical/hybrid integration procedurally and establishes no semantic accuracy.
+The existing SQL remediation requires topic, aspect, association IDs, collection and review mode before dense/lexical ranking. Context sets belong to each child/association pair. A rejected mapping or held qualification cannot borrow another association's context. Candidate inspection, technical review and unavailable clinical retrieval remain distinct.
 
-## Completed verification
+The socket-only `ezcare_e3_experiment` database remains separate from active B2 and `ezcare_e3_fixture`, with forced RLS, NOLOGIN owner/indexer/reader roles, immutable manifest/scoped owner approvals, exact staging metadata and approval-bound activation. The request-serving API has no index access. Synthetic SQL writes roll back. A fresh query after SQL verification found **zero manifests, approval rows, embeddings and active indexes** in this experiment.
 
-- **766 backend pytest cases passed**, including **53 new E3.1 cases**.
-- **26 frontend Vitest cases passed**; ESLint, TypeScript and Vite build passed.
-- Ruff lint and formatting passed.
-- The 30 existing PostgreSQL fixture scenarios and 27 E3.1 scenarios passed separately. The new scenarios cover pre-ranking scope, independent context sets, source/version filters, review/context invalidation, withdrawal, supersession, denied rollback and approval-scope separation. All fixture writes are rolled back.
-- Synthetic checkpoint interruption/resume and a replay with zero new worker calls passed.
-- The pinned local BGE runtime was tested on two fixed nonclinical shelf/folder marker inputs. The recorded probe took 28.859 seconds and observed 833,126,400 bytes peak parent/worker memory. These are synthetic probe measurements, not medical indexing throughput. Probe vectors are discarded.
+The executor retains finite normalized 384-dimensional float32 checks, deterministic input/vector identities, transactional checkpoints, interruption/resume validation, hard Job Object memory containment, cancellation/deadline monitoring, credential-stripped environment and a network-denying worker bootstrap. The stored deadline never resets on resume. A missed deadline denies further execution/activation; there is no automatic extension or larger batch.
 
-The 320-question suite remains unchanged, with null judgments. The metadata audit prepared 1,554 publication-pair entries for independent DOI/PMID/chapter/duplicate/related-publication review; its checks found zero cross-partition matches. This is not an independent leakage guarantee. No independent relevance judgments were generated or applied, and no frozen-partition tuning occurred. Materials are in ignored `data/corpus/selection-e31/independent-adjudication.json`.
+## Measured overhead and budget remediation
 
-## Outstanding finalization
+The old control flow required **116 complete runtime hashes for 38 embedding batches**. At the measured warm sequential hash cost of 32.506 seconds, hashing alone would take **3,770.698 seconds / 62.845 minutes**. Initial cold hashing took 279.826 seconds; a separate sequential scan took 97.991 seconds. This was a demonstrated budget failure, independent of medical inference.
 
-1. Validate the executable checksum against current implementation, runtime, model, source and review dependencies; regenerate it if anything changed.
-2. Complete the final read-only B2 document/section/parent/child/vector fingerprint comparison. The initial fingerprint receipt is preserved as `b2-before.json`.
-3. Record final verified receipts and only then present the exact owner authorization request.
+The targeted fixes are:
 
-Actual medical embedding count, medical indexing throughput/storage/build time, real retrieval latency and medical activation remain **not executed**, pending separate owner approval after finalization. Synthetic verification does not establish clinical suitability, repair F06 or grant release acceptance.
+- Four bounded hashing queues still hash every byte of the same files, preserve row ordering and produce exactly the same runtime digest. No timestamp-only or persistent hash cache was introduced.
+- Each isolated medical worker verifies the entire runtime before and after its batch. The parent checks the exact checksum/runtime/pre-and-post receipt before committing, and independently hashes the runtime at whole-run boundaries. Duplicate parent full-runtime scans are removed. The embedding phase now requires **78** complete hashes; all four scopes on their successful normal paths require approximately **89**.
+- Source/context checks deduplicate repeated immutable evidence only within one read-only validation request. Every association still receives its own permission check. A fresh final source authority and review generation are checked; the cache dies with the request.
+- Deterministic ordering by document ID then child ID reduces the source dependency closure of each capped batch. Before/after parent checks and the worker check revalidate every document, child, evidence and required context in that batch, plus current global authority/review generation. Full-cohort checks remain at execution boundaries.
+- Each staged write revalidates its entire document/context closure against fresh authority. Full staging boundary checks remain. Code, dependency locks and model/tokenizer bytes are still checked for every validation.
 
-## Local verification commands
+The complete runtime is unchanged: **24,639 files / 749,437,678 bytes**; installed tree SHA-256 `e8b4cd05f40b103eec8bde1f542fc71d438c7dcdb7d9c7392178ce8c72b4b619`. Python is 3.13.17; CPU torch 2.10.0+cpu, NumPy 2.3.5, transformers 4.57.6, tokenizers 0.22.2, safetensors 0.7.0, ONNX Runtime 1.23.2 and filelock 4.5.0 are unchanged.
+
+| Measurement | Actual result |
+| --- | --- |
+| Updated complete runtime hashes, three passes | 12.043 / 15.508 / 13.684 s; identical original digest |
+| Fresh full-cohort source validation | 8.326 s; all 1,422 original bindings identical |
+| All 38 source-local batch source checks, one pass each | 106.267 s total; 1-7 documents per batch |
+| Sample complete one-document validations, including code/model checks | 1.693 / 1.598 / 1.491 s |
+| Separate worker/model startups on the two fixed synthetic marker sentences | 39.147 / 7.021 / 7.278 s |
+| Maximum observed probe parent/worker memory | 793,182,208 bytes |
+
+Probe vectors were validated and discarded. Only the two existing fixed nonclinical shelf/folder marker sentences were encoded. These short probes measure process/import/model-startup cost; they do not establish medical batch throughput.
+
+**Budget conclusion: completion within 30 minutes is not established and should not be assumed.** For 595 children in 38 batches, the measured warm costs suggest approximately **29.23-33.73 minutes for embeddings alone**. This estimate includes 78 full hashes, three source-closure checks per batch, about 303.685 seconds for one cold and 37 warm worker startups, three full-cohort checks, an assumed 0.4-second code/model overhead per validation, a provisional 90 seconds for longer inference and 30 seconds for checkpoint/miscellaneous work. Those last allowances are estimates, not measured medical execution. Cold scans, contention or longer inference can increase the result. Staging, activation and eight fixed structured/dense/lexical/hybrid smoke cases add further checks and work; a rough full-workflow estimate is **40-50 minutes**, exceeding the existing 30-minute cap.
+
+The redundant work has been reduced without granting new scope, caching across requests, dropping relevant integrity/authorization checks or increasing limits. The remaining performance limitation is explicitly open; this report does not mark the execution-budget acceptance criterion passed. Any owner approval under this manifest permits only a bounded attempt, which may expire before all embeddings or later phases complete. Further optimization would require another implementation pin and manifest review; increasing the cap is not authorized by this task.
+
+Timing and methodology receipts are preserved locally in `resume-baseline-profile.json`, `resume-hash-only.json`, `resume-worker-costs.json`, `resume-optimized-profile.json`, `resume-coarse-hash.json`, `resume-grouped-batch-profile.json`, `resume-document-validation-costs.json` and `execution-budget-estimate.json`.
+
+## Final B2 comparison
+
+The final read-only comparison matched **every field** of the preserved `b2-before.json` baseline; receipt: `b2-after.json`. No active B2 writes occurred. The verification container was returned to its initially stopped state.
+
+| Baseline field | Unchanged fingerprint |
+| --- | --- |
+| Active index | `dbfdf6ad0b6dbd9f6e2b5841b13886c3be1ec5ecfda172a7325747eb5ace7e52` |
+| Authority | `446cc482a5e3ce0298dda34af2f6717adb5ddfd0ae0216a860e144168d4859c4` |
+| Documents | `2fd92e897aec9c398b6b1101f65274d4` |
+| Sections | `0737b3226782fe14ad5c070052af5e8a` |
+| Parents | `ef0efb9fd13e6bec3543476dd381dde7` |
+| Children | `9a37abef5311641bddbb2b670f3cbe9f` |
+| Vectors | `506b7f57010eb5d74153981d8c4b08d6` |
+
+The five data fingerprints use the baseline's ordered-row MD5 comparison, not SHA-256 authorization. The model, runtime, executable and source integrity pins use their existing cryptographic contracts.
+
+## Verification results and remaining gates
+
+- **778 backend pytest cases passed** in 50.66 seconds, including **65 E3.1 cases**, twelve added during this resume. New cases cover runtime-receipt mismatch, post-encoding runtime changes, fresh final source checks, per-association denial, batch before/after validation, revocation before commit and exact source-local batch membership/input preservation.
+- Ruff lint and formatting passed for all 136 Python files.
+- **30 existing plus 27 E3.1 PostgreSQL scenarios passed again**. All fixture writes rolled back; the experiment retains zero vectors/approvals/active indexes. Receipt: `resume-sql-verification.json`.
+- The accepted `1f1506a` frontend result remains **26 passing tests**, plus lint/TypeScript/build. Frontend files were not changed or retested during this backend-only resume.
+- The original manifest and regenerated final manifest passed their respective current pin checks. Final exact-file and canonical SHA-256 agree. Source/layout/model/token/storage/memory/deadline caps are unchanged.
+
+The 320-question suite and null judgments are unchanged. The existing 1,554 publication-pair audit has zero detected cross-partition matches, requiring independent leakage/relevance adjudication; this is not an independent leakage guarantee. No frozen-partition tuning, medical relevance judgment, clinical suitability claim or E4 work occurred.
+
+Actual medical vectors, medical indexing throughput/build time, real retrieval latency and medical activation are **not executed**. F06, authentication hardening and all clinical/security/release acceptance gates remain open.
+
+## Exact owner authorization request - not granted
+
+> Do you explicitly authorize one local, offline, candidate-only E3.1 attempt for executable SHA-256 `93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e`, with scopes `embeddings`, `stage`, `activate` and `retrieval_smoke`, limited to the pinned 124-source cohort, at most 595 child embeddings / 138,230 embedding tokens, existing BGE-small CPU weights, four model CPU threads, batches of at most 16, a single cumulative 30-minute deadline that cannot reset on resume, 2 GiB process memory, 256 MiB database storage, 512 MiB working storage and 918,680 new vector payload bytes, solely in `ezcare_e3_experiment`? Activation would be offline candidate-only; smoke checks would reuse existing child vectors and generate no extra query embeddings. This is a bounded attempt: measured estimates exceed the cap for the full workflow and may exceed it for embeddings, so expiration can leave the experiment incomplete. No deadline extension, active B2 change, application/clinical retrieval, real patient data, network/provider calls, downloads, review promotion or E4 is authorized.
+
+This separate approval is required by the owner's E3.1 instructions; implementation acceptance does not grant execution. No authorization command or approval receipt has been created. Stop here for owner review.
+
+## Read-only local verification
 
 ```powershell
 Set-Location 'C:\Users\sujit\Desktop\ezcare\ezcare core'
 $knowledge = '.\.venv\Scripts\ezcare-knowledge.exe'
 & $knowledge execution status
-& $knowledge execution validate --manifest-sha 41d2844bc41069b72897cc43c59ec48a6574d058ba58fda005e38546b96491f5
-& $knowledge execution leakage
+& $knowledge execution validate --manifest-sha 93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e
 ```
 
-`execution fixtures` repeats the isolated synthetic worker/model and PostgreSQL checks. `authorize`, `embed`, `stage`, `activate`, `rollback` and `smoke` are separate owner operations; do not invoke authorization or medical execution without the explicit approval required by the E3.1 request. Stop after E3.1 owner review; E4 is not authorized.
+`authorize`, `embed`, `stage`, `activate`, `rollback` and `smoke` remain separate owner operations. Do not invoke them from this verification handoff without the required explicit approval. E4 remains unauthorized.

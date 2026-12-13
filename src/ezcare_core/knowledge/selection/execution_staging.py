@@ -10,7 +10,7 @@ from ..structured.authority import Authority
 from ..structured.store import Store
 from . import execution_db as db
 from . import execution_manifest as manifests
-from .execution import Checkpoint, require_approval
+from .execution import Checkpoint, check_runtime_receipt, require_approval
 from .execution_resources import run_worker
 
 
@@ -131,13 +131,17 @@ def stage(root, checksum):
             storage_limit=value["limits"]["maximum_working_storage_bytes"],
         )
         parent_tokens = lengths["tokens"]
+        check_runtime_receipt(value, lengths, checksum)
         if len(parent_tokens) != len(value["children"]) or max(parent_tokens, default=0) > 800:
             raise KnowledgeError("Approved complete local parent token bounds differ.")
         tokens = {c["chunk_id"]: n for c, n in zip(value["children"], parent_tokens, strict=True)}
         targets = {t["doc"]: t for t in value["database_targets"]}
         staged = 0
         for source in value["sources"]:
-            manifests.validate(root, checksum, check_runtime=False)
+            docid = source["source"]["document_id"]
+            # Initial/final stage validation covers the full cohort; each write rechecks
+            # its entire source/context dependency closure against fresh authority.
+            manifests.validate(root, checksum, check_runtime=False, documents=(docid,))
             if time.time() >= checkpoint.deadline:
                 raise KnowledgeError("Staging deadline exhausted.")
             docid = source["source"]["document_id"]

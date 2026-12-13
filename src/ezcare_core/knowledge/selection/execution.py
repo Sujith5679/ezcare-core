@@ -100,6 +100,18 @@ def input_identity(value, child):
     )
 
 
+def check_runtime_receipt(value, result, checksum):
+    if (
+        result.get("manifest_sha256") != checksum
+        or result.get("runtime_identity") != value["runtime"]
+        or result.get("runtime_verified_before_after") is not True
+        or result.get("fixture") is not False
+    ):
+        raise KnowledgeError(
+            "Worker did not verify the approved runtime before and after the batch."
+        )
+
+
 class Checkpoint:
     def __init__(self, path, checksum, limits, *, started=None):
         self.path, self.checksum, self.limits = path, checksum, limits
@@ -179,7 +191,16 @@ class Checkpoint:
                 raise KnowledgeError("Authorized vector count/storage limit exceeded.")
 
 
-def run_batches(value, texts, checkpoint, *, validate_current, worker, cancelled=lambda: False):
+def run_batches(
+    value,
+    texts,
+    checkpoint,
+    *,
+    validate_current,
+    worker,
+    cancelled=lambda: False,
+    validate_batch=None,
+):
     children = value["children"]
     limits = value["limits"]
     if (
@@ -188,7 +209,12 @@ def run_batches(value, texts, checkpoint, *, validate_current, worker, cancelled
     ):
         raise KnowledgeError("Proposed vector computation exceeds authorized payload/count caps.")
     existing = checkpoint.existing(children, value)
-    pending = [c for c in children if c["chunk_id"] not in existing]
+    # Keep each bounded batch's complete document/context closure small without
+    # changing the approved children, input identities or per-association checks.
+    pending = sorted(
+        (c for c in children if c["chunk_id"] not in existing),
+        key=lambda c: (c.get("document_id", ""), c["chunk_id"]),
+    )
     peak = 0
     seconds = 0
     created = 0
@@ -197,18 +223,21 @@ def run_batches(value, texts, checkpoint, *, validate_current, worker, cancelled
     for start in range(0, len(pending), limits["batch_size"]):
         if cancelled() or time.time() >= checkpoint.deadline:
             raise KnowledgeError("Execution cancelled or cumulative wall-clock deadline exhausted.")
-        validate_current()
         batch = pending[start : start + limits["batch_size"]]
+        check = (lambda batch=batch: validate_batch(batch)) if validate_batch else validate_current
+        check()
         if sum(c["tokens"] for c in children) > limits["maximum_embedding_tokens"]:
             raise KnowledgeError("Embedding token budget exceeded.")
         result, usage = worker(batch, [texts[c["chunk_id"]] for c in batch], checkpoint.deadline)
+        if value.get("dataset") == "medical_candidate":
+            check_runtime_receipt(value, result, checkpoint.checksum)
         if result.get("tokens") != [c["tokens"] for c in batch]:
             raise KnowledgeError("Worker token receipts differ from approved inputs.")
         if cancelled() or time.time() >= checkpoint.deadline:
             raise KnowledgeError("Completed batch discarded after cancellation/deadline.")
         if usage["peak_tree_bytes"] > limits["maximum_process_memory_bytes"]:
             raise KnowledgeError("Worker memory cap exceeded.")
-        validate_current()
+        check()
         checkpoint.commit_batch(batch, result["vectors"], value)
         if directory_bytes(checkpoint.path.parent) > limits["maximum_working_storage_bytes"]:
             raise KnowledgeError(
@@ -244,7 +273,18 @@ def execute(root, checksum, *, cancelled=lambda: False):
 
             def current():
                 require_approval(root, checksum, "embeddings")
-                manifests.validate(root, checksum, check_runtime=True)
+                # The isolated worker checks every runtime byte before AND after inference.
+                # Parent independently retains all code/model/source/review checks per batch.
+                manifests.validate(root, checksum, check_runtime=False)
+
+            def current_batch(batch):
+                require_approval(root, checksum, "embeddings")
+                manifests.validate(
+                    root,
+                    checksum,
+                    check_runtime=False,
+                    documents=tuple({c["document_id"] for c in batch}),
+                )
 
             def worker(batch, inputs, deadline):
                 payload = {
@@ -274,9 +314,15 @@ def execute(root, checksum, *, cancelled=lambda: False):
                 texts,
                 checkpoint,
                 validate_current=current,
+                validate_batch=current_batch,
                 worker=worker,
                 cancelled=cancelled,
             )
+            manifests.validate(root, checksum, check_runtime=True)
+            if time.time() >= checkpoint.deadline:
+                raise KnowledgeError(
+                    "Final validation exceeded the cumulative execution deadline; no activation permitted."
+                )
             result.update(
                 manifest_sha256=checksum,
                 wall_seconds=time.time() - started,

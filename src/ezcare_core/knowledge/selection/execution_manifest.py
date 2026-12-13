@@ -2,12 +2,14 @@
 
 import hashlib
 import json
+import stat
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ..benchmark_artifacts import pins, verify_model
 from ..documents import canonical, digest
-from ..eligibility import Eligibility, Scope
+from ..eligibility import Eligibility, Scope, permit
 from ..pipeline import _write
 from ..registry import PROJECT_ROOT, KnowledgeError, safe_path
 from ..structured.authority import Authority
@@ -78,33 +80,37 @@ def runtime_identity():
     }
     base = Path(metadata.pop("base"))
     roots.update({f"base_{name}": base / name for name in ("Lib", "DLLs")})
-    rows = []
+    entries = []
     for label, root in roots.items():
         for path in sorted(root.rglob("*")):
-            if (
-                path.is_file()
-                and "__pycache__" not in path.parts
-                and path.suffix not in {".pyc", ".pyo"}
-            ):
-                rows.append(
-                    [
-                        label + "/" + path.relative_to(root).as_posix(),
-                        path.stat().st_size,
-                        file_hash(path),
-                    ]
+            if "__pycache__" in path.parts or path.suffix in {".pyc", ".pyo"}:
+                continue
+            info = path.stat()
+            if stat.S_ISREG(info.st_mode):
+                entries.append(
+                    (label + "/" + path.relative_to(root).as_posix(), info.st_size, path)
                 )
     for path in sorted(base.glob("*.dll")) + sorted(base.glob("python*.exe")):
-        rows.append(["base/" + path.name, path.stat().st_size, file_hash(path)])
+        entries.append(("base/" + path.name, path.stat().st_size, path))
     native = PROJECT_ROOT / "local-data/b1-native-runtime"
     if native.exists():
         for path in sorted(native.rglob("*.dll")):
-            rows.append(
-                [
-                    "native/" + path.relative_to(native).as_posix(),
-                    path.stat().st_size,
-                    file_hash(path),
-                ]
+            entries.append(
+                ("native/" + path.relative_to(native).as_posix(), path.stat().st_size, path)
             )
+
+    def hash_entry(entry):
+        name, size, path = entry
+        return [name, size, file_hash(path)]
+
+    # Same files, byte hashes, row order and digest; no metadata-only hash cache.
+    # Four coarse work queues avoid allocating one Future for each installed file.
+    def hash_group(offset):
+        return [(index, hash_entry(entries[index])) for index in range(offset, len(entries), 4)]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        indexed = [item for group in pool.map(hash_group, range(4)) for item in group]
+    rows = [row for _, row in sorted(indexed)]
     return {
         **metadata,
         "file_count": len(rows),
@@ -114,7 +120,7 @@ def runtime_identity():
     }
 
 
-def source_inputs(root, preparation, *, with_text=False):
+def source_inputs(root, preparation, *, with_text=False, documents=None):
     """Check all canonical references and construct exact per-association dependencies."""
     texts = {}
     bindings = []
@@ -128,9 +134,17 @@ def source_inputs(root, preparation, *, with_text=False):
         for row in queue:
             by_evidence.setdefault(row["evidence"], []).append(row)
         with Authority(root, meta["inputs"]["a4"]) as access:
-            sources = {row["source"]["document_id"]: row for row in preparation["sources"]}
+            sources = {
+                row["source"]["document_id"]: row
+                for row in preparation["sources"]
+                if documents is None or row["source"]["document_id"] in documents
+            }
+            loaded = {}
+            evidence_cache = {}
+            inspected = set()
             for row in sources.values():
                 document, finding, _, safe = access.load(row["source"], row["quality_hash"])
+                loaded[row["source"]["document_id"]] = safe
                 docid = row["source"]["document_id"]
                 if "database_sections" in preparation:
                     for ordinal, sha in preparation["database_sections"][docid].items():
@@ -158,13 +172,18 @@ def source_inputs(root, preparation, *, with_text=False):
                             "Executable source classification/provenance metadata changed."
                         )
             for child in preparation["children"]:
+                if child["document_id"] not in sources:
+                    continue
                 source = sources[child["document_id"]]
-                _, _, _, safe = access.load(source["source"], source["quality_hash"])
+                safe = loaded[child["document_id"]]
                 validate_child(child, source["source"], safe)
                 if with_text:
                     texts[child["chunk_id"]] = safe[child["section"]][child["start"] : child["end"]]
                 for required in child["required_context"]:
-                    r, lifecycle, revision = store.evidence(required["evidence"])
+                    identity = required["evidence"]
+                    if identity not in evidence_cache:
+                        evidence_cache[identity] = store.evidence(identity)
+                    r, lifecycle, revision = evidence_cache[identity]
                     if (
                         r.source.document_id != child["document_id"]
                         or r.source.source_version != child["source_version"]
@@ -177,12 +196,15 @@ def source_inputs(root, preparation, *, with_text=False):
                             "A child/evidence/context binding disagrees with its source."
                         )
                     for association in by_evidence[r.id]:
-                        Eligibility(access).check(
-                            r,
-                            association["decision"],
-                            lifecycle,
-                            scope=Scope(operation="index_plan"),
-                        )
+                        permit(r, association["decision"], lifecycle, Scope(operation="index_plan"))
+                        if identity not in inspected:
+                            Eligibility(access).check(
+                                r,
+                                association["decision"],
+                                lifecycle,
+                                scope=Scope(operation="index_plan"),
+                            )
+                            inspected.add(identity)
                         bindings.append(
                             {
                                 "child": child["chunk_id"],
@@ -243,6 +265,13 @@ def prepare(root):
         "gaps": GAPS,
         "implementation": implementation_pins(),
         "runtime": runtime_identity(),
+        "execution_validation_policy": {
+            "runtime": "complete byte hashes in worker before and after every medical batch; parent verifies receipts and whole-run boundary hashes",
+            "runtime_hash_workers": 4,
+            "batch_order": "document_id then chunk_id; same approved child identities and batch-size cap",
+            "source": "fresh complete batch document/context closure in worker and parent before/after every batch; fresh document closure before every staged write; full cohort execution/stage boundary checks; global authority/review generation checked every time",
+            "cache": "request-local source deduplication only; no persistent authority or runtime hash cache",
+        },
         "required_approval_scopes": list(SCOPES),
         "authorization": "pending_exact_owner_approval",
         "clinical_retrieval": False,
@@ -253,6 +282,10 @@ def prepare(root):
             {"focus": "asthma", "query": "asthma", "aspects": ["warning_signs"]},
         ],
         "changed_authorization_dependencies": [
+            "equivalent complete runtime byte hashes with four hashing workers",
+            "deterministic source-local batch order without changing the approved cohort or vector/token caps",
+            "worker runtime checks before/after each batch with verified parent receipts",
+            "request-local source deduplication and complete batch/staging dependency closures; fresh global generation and full cohort boundary checks retained",
             "new bounded executor, checkpoint and resource monitor",
             "complete Core/knowledge/authority/retrieval/CLI and dependency-lock pins",
             "installed inference/Core-package/base-Python/native-runtime tree digest",
@@ -341,7 +374,7 @@ def prepare(root):
     return report
 
 
-def validate(root, expected, *, check_runtime=True, with_text=False):
+def validate(root, expected, *, check_runtime=True, with_text=False, documents=None):
     value = json.loads((home(root) / "executable-manifest.json").read_bytes())
     if (
         digest(canonical(value)) != expected
@@ -388,8 +421,18 @@ def validate(root, expected, *, check_runtime=True, with_text=False):
         raise KnowledgeError(
             "Installed runtime dependencies changed; fresh manifest approval is required."
         )
-    bindings, texts = source_inputs(root, value, with_text=with_text)
-    if bindings != value["bindings"]:
+    if documents is not None and (
+        not documents or set(documents) - {s["source"]["document_id"] for s in value["sources"]}
+    ):
+        raise KnowledgeError("Source-validation closure is outside the executable cohort.")
+    bindings, texts = source_inputs(root, value, with_text=with_text, documents=documents)
+    child_ids = {
+        c["chunk_id"]
+        for c in value["children"]
+        if documents is None or c["document_id"] in documents
+    }
+    expected_bindings = [b for b in value["bindings"] if b["child"] in child_ids]
+    if bindings != expected_bindings:
         raise KnowledgeError("Association-specific source context changed.")
     from .execution import input_identity
 

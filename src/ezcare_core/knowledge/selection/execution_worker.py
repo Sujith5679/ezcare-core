@@ -42,13 +42,29 @@ def run(payload):
     from pathlib import Path
 
     from .execution import require_approval
-    from .execution_manifest import validate
+    from .execution_manifest import runtime_identity, validate
 
     root = Path(payload["data_root"])
     require_approval(
         root, payload["manifest_sha256"], "stage" if kind == "parent_counts" else "embeddings"
     )
-    manifest, texts = validate(root, payload["manifest_sha256"], check_runtime=True, with_text=True)
+    documents = None
+    if kind == "medical_batch":
+        import json
+
+        from .execution_manifest import home
+
+        proposal = json.loads((home(root) / "executable-manifest.json").read_bytes())
+        documents = tuple(
+            {c["document_id"] for c in proposal["children"] if c["chunk_id"] in payload["children"]}
+        )
+    manifest, texts = validate(
+        root,
+        payload["manifest_sha256"],
+        check_runtime=True,
+        with_text=True,
+        documents=documents,
+    )
     if kind == "parent_counts":
         from tokenizers import Tokenizer
 
@@ -76,7 +92,16 @@ def run(payload):
                         ).ids
                     )
                 )
-        return {"tokens": tokens}
+        actual = runtime_identity()
+        if actual != manifest["runtime"]:
+            raise ValueError("Pinned runtime changed during parent token verification.")
+        return {
+            "tokens": tokens,
+            "manifest_sha256": payload["manifest_sha256"],
+            "runtime_identity": actual,
+            "runtime_verified_before_after": True,
+            "fixture": False,
+        }
     approved = {c["chunk_id"]: c for c in manifest["children"]}
     ids = payload["children"]
     if (
@@ -94,10 +119,17 @@ def run(payload):
         lengths = encoder.lengths(pairs, "passage")
         if lengths != payload["tokens"] or max(lengths, default=0) > 384:
             raise ValueError("Exact tokenizer budget differs from the approved batch.")
+        vectors = encoder.encode(pairs, "passage").tolist()
+        actual = runtime_identity()
+        if actual != manifest["runtime"]:
+            raise ValueError("Pinned runtime changed during inference; batch discarded.")
         return {
-            "vectors": encoder.encode(pairs, "passage").tolist(),
+            "vectors": vectors,
             "tokens": lengths,
             "fixture": False,
+            "manifest_sha256": payload["manifest_sha256"],
+            "runtime_identity": actual,
+            "runtime_verified_before_after": True,
         }
     finally:
         encoder.release()

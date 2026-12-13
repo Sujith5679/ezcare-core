@@ -448,3 +448,235 @@ def test_worker_bootstrap_blocks_network_before_outbound_attempt():
     for event in ("socket.connect", "socket.getaddrinfo", "socket.sendto", "socket.bind"):
         with pytest.raises(PermissionError):
             module.deny_network(event, ())
+
+
+@pytest.mark.parametrize("mutation", ["runtime", "after_check", "checksum", "fixture"])
+def test_medical_batch_requires_exact_pre_and_post_runtime_receipt(batch_fixture, mutation):
+    value, texts, checkpoint, worker = batch_fixture
+    value["dataset"] = "medical_candidate"
+
+    def bad_receipt(batch, inputs, deadline):
+        result, usage = worker(batch, inputs, deadline)
+        result.update(
+            runtime_identity=value["runtime"],
+            runtime_verified_before_after=True,
+            manifest_sha256=checkpoint.checksum,
+            fixture=False,
+        )
+        if mutation == "runtime":
+            result["runtime_identity"] = {}
+        if mutation == "after_check":
+            result["runtime_verified_before_after"] = False
+        if mutation == "checksum":
+            result["manifest_sha256"] = "0" * 64
+        if mutation == "fixture":
+            result["fixture"] = True
+        return result, usage
+
+    with pytest.raises(KnowledgeError, match="runtime"):
+        execution.run_batches(
+            value, texts, checkpoint, validate_current=lambda: None, worker=bad_receipt
+        )
+    assert checkpoint.db.execute("select count(*) from vectors").fetchone()[0] == 0
+
+
+def source_validation_fixture(indexed_fixture, monkeypatch, *, final_failure=False):
+    from test_structured_knowledge import fake_authority
+
+    from ezcare_core.knowledge.structured.store import Store
+
+    root, values, association, _, _, _ = indexed_fixture
+    record = values[0][0]
+    text = values[0][4][2]
+    child = {
+        "chunk_id": "1" * 64,
+        "document_id": record.source.document_id,
+        "source_version": record.source.source_version,
+        "section": 2,
+        "start": 0,
+        "end": len(text),
+        "parent_start": 0,
+        "parent_end": len(text),
+        "text_sha256": record.span_hash,
+        "required_context": [{"evidence": record.id, "sections": record.context.section_hashes}],
+    }
+    with Store(root) as store:
+        queue = store.queue()
+    value = {
+        "review_generation": digest(canonical(queue)),
+        "sources": [{"source": record.source.model_dump(), "quality_hash": record.quality_hash}],
+        "children": [child, child | {"chunk_id": "2" * 64}],
+    }
+    base = fake_authority(values, final_fail=final_failure)
+
+    class Access(base):
+        inspections = 0
+
+        def load(self, source, quality_hash):
+            source = type(record.source).model_validate(source)
+            return super().load(source, quality_hash)
+
+        def inspect(self, *args, **kwargs):
+            type(self).inspections += 1
+            return super().inspect(*args, **kwargs)
+
+    monkeypatch.setattr(manifests, "Authority", Access)
+    monkeypatch.setattr(manifests, "validate_inputs", lambda *_: None)
+    return root, value, Access, association
+
+
+def test_source_deduplication_is_request_local_and_bindings_are_preserved(
+    indexed_fixture, monkeypatch
+):
+    root, value, access, association = source_validation_fixture(indexed_fixture, monkeypatch)
+    bindings, _ = manifests.source_inputs(root, value)
+    assert len(bindings) == 2 and {b["association"] for b in bindings} == {association.id}
+    assert access.inspections == 1
+    repeated, _ = manifests.source_inputs(root, value)
+    assert repeated == bindings and access.inspections == 2
+
+
+def test_source_deduplication_does_not_skip_association_permission_checks(
+    indexed_fixture, monkeypatch
+):
+    root, value, _, _ = source_validation_fixture(indexed_fixture, monkeypatch)
+    count = 0
+    original = manifests.permit
+
+    def denied_second(*args, **kwargs):
+        nonlocal count
+        count += 1
+        if count == 2:
+            raise KnowledgeError("Association permission changed")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(manifests, "permit", denied_second)
+    with pytest.raises(KnowledgeError):
+        manifests.source_inputs(root, value)
+
+
+def test_source_deduplication_still_performs_fresh_final_authority_check(
+    indexed_fixture, monkeypatch
+):
+    root, value, _, _ = source_validation_fixture(indexed_fixture, monkeypatch, final_failure=True)
+    with pytest.raises(KnowledgeError):
+        manifests.source_inputs(root, value)
+
+
+def test_batch_dependency_checks_surround_worker_and_full_check_finishes_run(batch_fixture):
+    value, texts, checkpoint, worker = batch_fixture
+    events = []
+
+    def checked_worker(*args):
+        events.append("worker")
+        return worker(*args)
+
+    execution.run_batches(
+        value,
+        texts,
+        checkpoint,
+        validate_current=lambda: events.append("full"),
+        validate_batch=lambda batch: events.append(tuple(c["chunk_id"] for c in batch)),
+        worker=checked_worker,
+    )
+    assert events[-1] == "full"
+    for i, event in enumerate(events):
+        if event == "worker":
+            assert isinstance(events[i - 1], tuple) and events[i - 1] == events[i + 1]
+
+
+def test_batch_dependency_revocation_discards_worker_output(batch_fixture):
+    value, texts, checkpoint, worker = batch_fixture
+    checks = 0
+
+    def check(batch):
+        nonlocal checks
+        checks += 1
+        if checks == 2:
+            raise KnowledgeError("Fresh source permission revoked")
+
+    with pytest.raises(KnowledgeError):
+        execution.run_batches(
+            value,
+            texts,
+            checkpoint,
+            validate_current=lambda: None,
+            validate_batch=check,
+            worker=worker,
+        )
+    assert checkpoint.db.execute("select count(*) from vectors").fetchone()[0] == 0
+
+
+def test_source_local_order_retains_exact_children_and_input_texts(batch_fixture):
+    value, texts, checkpoint, worker = batch_fixture
+    for i, child in enumerate(value["children"]):
+        child["document_id"] = "synthetic:doc-" + str(i % 2)
+    seen = []
+
+    def collect(batch, inputs, deadline):
+        seen.extend(c["chunk_id"] for c in batch)
+        assert inputs == [texts[c["chunk_id"]] for c in batch]
+        return worker(batch, inputs, deadline)
+
+    execution.run_batches(value, texts, checkpoint, validate_current=lambda: None, worker=collect)
+    assert seen == [
+        c["chunk_id"]
+        for c in sorted(value["children"], key=lambda c: (c["document_id"], c["chunk_id"]))
+    ]
+    assert len(checkpoint.existing(value["children"], value)) == 5
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_isolated_mock_worker_checks_runtime_after_encoding(
+    batch_fixture, monkeypatch, tmp_path, changed
+):
+    from ezcare_core.knowledge import benchmark_dense
+
+    value, texts, checkpoint, _ = batch_fixture
+    for child in value["children"]:
+        child["document_id"] = "synthetic:doc"
+    home = manifests.home(tmp_path)
+    home.mkdir(parents=True)
+    (home / "executable-manifest.json").write_bytes(canonical(value))
+    events = []
+    monkeypatch.setattr(execution, "require_approval", lambda *args: events.append("approval"))
+
+    def validate(*args, **kwargs):
+        assert kwargs["check_runtime"] is True
+        assert kwargs["documents"] == ("synthetic:doc",)
+        events.append("validate")
+        return value, texts
+
+    class Encoder:
+        def __init__(self, *args):
+            events.append("load")
+
+        def lengths(self, *args):
+            return [8]
+
+        def encode(self, *args):
+            events.append("encode")
+            return SimpleNamespace(tolist=lambda: [[1 / math.sqrt(384)] * 384])
+
+        def release(self):
+            events.append("release")
+
+    monkeypatch.setattr(manifests, "validate", validate)
+    monkeypatch.setattr(manifests, "runtime_identity", lambda: {} if changed else value["runtime"])
+    monkeypatch.setattr(benchmark_dense, "DenseEncoder", Encoder)
+    child = value["children"][0]
+    payload = {
+        "kind": "medical_batch",
+        "data_root": str(tmp_path),
+        "manifest_sha256": checkpoint.checksum,
+        "children": [child["chunk_id"]],
+        "texts": [texts[child["chunk_id"]]],
+        "tokens": [8],
+    }
+    if changed:
+        with pytest.raises(ValueError, match="runtime changed"):
+            fixture_worker(payload)
+    else:
+        result = fixture_worker(payload)
+        execution.check_runtime_receipt(value, result, checkpoint.checksum)
+    assert events == ["approval", "validate", "load", "encode", "release"]

@@ -14,8 +14,10 @@ def add_command(commands):
         "execution", help="E3.1 offline executor; approval is never inherited from E3."
     )
     actions = group.add_subparsers(dest="execution_action", required=True)
-    for name in ("prepare", "fixtures", "leakage", "status", "initialize"):
+    for name in ("prepare", "fixtures", "leakage", "status"):
         actions.add_parser(name)
+    initialize = actions.add_parser("initialize")
+    initialize.add_argument("--apply-budget-amendment", action="store_true")
     for name in ("validate", "authorize", "embed", "stage", "activate", "rollback", "smoke"):
         command = actions.add_parser(name)
         command.add_argument("--manifest-sha", required=True)
@@ -39,7 +41,9 @@ def run(args):
         if action == "initialize":
             return {
                 "database": execution_db.DATABASE,
-                "migration_receipts": execution_db.initialize(),
+                "migration_receipts": execution_db.initialize(
+                    apply_budget_amendment=getattr(args, "apply_budget_amendment", False)
+                ),
                 "medical_vectors": 0,
             }
         if action == "status":

@@ -113,10 +113,18 @@ def check_runtime_receipt(value, result, checksum):
 
 
 class Checkpoint:
-    def __init__(self, path, checksum, limits, *, started=None):
+    def __init__(self, path, checksum, limits, *, started=None, existing_only=False):
         self.path, self.checksum, self.limits = path, checksum, limits
+        if existing_only and not path.is_file():
+            raise KnowledgeError(
+                "An existing embedding checkpoint is required; no new deadline may be created."
+            )
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
+        self.db = (
+            sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)
+            if existing_only
+            else sqlite3.connect(path)
+        )
         self.db.execute("pragma synchronous=full")
         self.db.execute("pragma max_page_count=131072")
         self.db.executescript(
@@ -128,15 +136,26 @@ class Checkpoint:
             self.db.close()
             raise KnowledgeError("Checkpoint belongs to a different executable manifest.")
         if not row:
+            if existing_only:
+                self.db.close()
+                raise KnowledgeError("The existing execution deadline is missing; reset denied.")
             self.db.execute(
                 "insert into meta values(?,?)",
-                (checksum, (started or time.time()) + limits["wall_time_minutes"] * 60),
+                (
+                    checksum,
+                    (time.time() if started is None else started)
+                    + limits["wall_time_minutes"] * 60,
+                ),
             )
             self.db.commit()
         self.deadline = self.db.execute("select deadline from meta").fetchone()[0]
 
     def close(self):
         self.db.close()
+
+    def check_deadline(self):
+        if not math.isfinite(self.deadline) or time.time() >= self.deadline:
+            raise KnowledgeError("Cumulative execution deadline exhausted; reset denied.")
 
     def existing(self, children, value):
         expected = {c["chunk_id"]: c for c in children}
@@ -165,6 +184,7 @@ class Checkpoint:
         return cached
 
     def commit_batch(self, children, vectors, value):
+        self.check_deadline()
         if len(vectors) != len(children):
             raise KnowledgeError("Worker output count mismatch.")
         rows = []
@@ -176,6 +196,7 @@ class Checkpoint:
             )
             rows.append((child["chunk_id"], input_sha, data, sha, identity))
         with self.db:
+            self.check_deadline()
             for row in rows:
                 previous = self.db.execute(
                     "select input_sha,data,sha,identity from vectors where child=?", (row[0],)
@@ -189,6 +210,7 @@ class Checkpoint:
                 or count * 1544 > self.limits["maximum_new_vector_bytes"]
             ):
                 raise KnowledgeError("Authorized vector count/storage limit exceeded.")
+            self.check_deadline()
 
 
 def run_batches(
@@ -226,6 +248,7 @@ def run_batches(
         batch = pending[start : start + limits["batch_size"]]
         check = (lambda batch=batch: validate_batch(batch)) if validate_batch else validate_current
         check()
+        checkpoint.check_deadline()
         if sum(c["tokens"] for c in children) > limits["maximum_embedding_tokens"]:
             raise KnowledgeError("Embedding token budget exceeded.")
         result, usage = worker(batch, [texts[c["chunk_id"]] for c in batch], checkpoint.deadline)
@@ -238,6 +261,7 @@ def run_batches(
         if usage["peak_tree_bytes"] > limits["maximum_process_memory_bytes"]:
             raise KnowledgeError("Worker memory cap exceeded.")
         check()
+        checkpoint.check_deadline()
         checkpoint.commit_batch(batch, result["vectors"], value)
         if directory_bytes(checkpoint.path.parent) > limits["maximum_working_storage_bytes"]:
             raise KnowledgeError(
@@ -247,6 +271,9 @@ def run_batches(
         seconds += usage["seconds"]
         created += len(batch)
     validate_current()
+    if cancelled():
+        raise KnowledgeError("Execution cancelled during final validation.")
+    checkpoint.check_deadline()
     return {
         "created": created,
         "reused": len(existing),

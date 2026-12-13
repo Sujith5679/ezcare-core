@@ -1,6 +1,18 @@
 # Core status
 
-## V0.2.2-E3.1 final verification complete; execution approval and budget gate open - 2026-12-13
+## V0.2.2-E3.1 90-minute resource amendment ready for owner review - 2026-12-13
+
+Resumed from `f2da1e8`; the owner accepted the implementation/final verification and requested a revised authorization proposal. Executable SHA-256: `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96`. Full source/model/runtime/code validation passed with 156 implementation pins. The previous `93c9c15f...` executable and historical `7bc8fa30...` preparation are preserved byte-for-byte. No old authorization or checkpoint is transferred. [Final amendment evidence and exact owner request](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)
+
+Versioned amendment `ezcare.resource-budget-amendment.e31.1` changes **only the cumulative deadline, 30 to 90 minutes**. The 124-source / 595-child / 138,230-token cohort, Layout C, pinned BGE-small/runtime, four CPU threads, batch size 16, 2 GiB memory, 256 MiB database, 512 MiB working storage, 918,680-byte vector payload and zero downloads/network are unchanged. No further performance refactoring was performed. The accepted 40-50-minute workflow estimate is below the proposed maximum; actual medical execution remains unmeasured.
+
+Deadline enforcement now covers post-batch validation/checkpoint transactions, final staging validation, activation/rollback database transactions and every smoke result including the last retrieval. Later phases require the existing same-checksum deadline and cannot mint a replacement. The explicit additive SQL amendment was applied only to the exact unused experiment; no reset or active-run migration is permitted.
+
+**818 backend tests (40 new), Ruff lint/format, 30 + 27 + 24 PostgreSQL scenarios and one additional actual post-operation transaction rollback probe passed.** All B2 fingerprints match the preserved baseline. The experiment retains zero manifests, approvals, indexes, vectors and active indexes. Frontend remains unchanged with the accepted revision's 26-test/lint/type/build evidence retained.
+
+No medical embeddings, activation, real owner execution approval, downloads, network/provider calls, clinical retrieval, E4, commits or pushes occurred. All 808 technical decisions remain pending. F06, authentication and every clinical/security/release gate remain open. Stop at the separate owner-approval boundary for this exact new checksum and scopes.
+
+## Accepted 30-minute E3.1 proposal at f2da1e8 - historical verification
 
 Resumed from `1f1506a` without repeating the completed implementation. The final executable passed full source/model/runtime/implementation validation in **22.278 seconds**. Exact file/canonical SHA-256: `93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e`; 153 implementation pins, 24,639 runtime files / 749,437,678 bytes. The old `41d2844...` executable is preserved and superseded. No real execution approval exists. [Final results and exact authorization request](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)
 

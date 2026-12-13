@@ -1,5 +1,11 @@
 # Core development plan
 
+## V0.2.2-E3.1 explicit resource-budget amendment
+
+From accepted revision `f2da1e8`, prepare executable contract `ezcare.selective-execution.e31.2` with amendment `ezcare.resource-budget-amendment.e31.1`: only the cumulative deadline changes from 30 to 90 minutes. Preserve prior executable/history bytes and all other cohort, model/runtime, resource and sandbox limits. Close final validation, staging, activation and final-smoke deadline gaps; never reset a run or reuse authorization. No performance refactoring or medical execution is authorized by this preparation task.
+
+Verified: 818 backend tests (40 new), Ruff, 30 + 27 + 24 PostgreSQL scenarios, one actual post-operation rollback probe, full new-manifest validation and unchanged B2 fingerprints. Final SHA-256 `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96`. All non-deadline limits and runtime identity match the prior executable; the additive SQL amendment applies only with the exact installation receipt and no existing execution state. [Evidence and exact authorization request](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md). Stop for separate owner approval; F06 and all security/clinical/release gates remain open. No medical embeddings, activation, E4, commits or pushes.
+
 ## V0.2.2-E3.1 executor implementation authorization
 
 Final verification from `1f1506a` passed: 778 backend tests (65 E3.1), Ruff and 30 + 27 PostgreSQL scenarios, full source/model/runtime/code validation, and unchanged B2 baseline fingerprints. Executable SHA-256: `93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e`. The unchanged 30-minute completion gate remains open: measured estimates are 29.23-33.73 minutes for embeddings and roughly 40-50 for all scopes. Targeted budget fixes preserve current integrity/authorization checks; any owner approval is only for a bounded attempt, with no deadline extension. No medical execution is authorized. [Final evidence and exact authorization request](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md). Stop at owner review.

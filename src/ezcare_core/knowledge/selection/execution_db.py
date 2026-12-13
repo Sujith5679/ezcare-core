@@ -2,6 +2,7 @@
 
 import base64
 import json
+import math
 import time
 
 from .. import pilot_db
@@ -19,7 +20,7 @@ def sql(command, *, atomic=False, timeout=None):
     )
 
 
-def initialize():
+def initialize(*, apply_budget_amendment=False):
     pilot_db.verify_container()
     if (
         pilot_db.sql(
@@ -31,18 +32,40 @@ def initialize():
     names = [("supabase/migrations/" + n) for n in pilot_db.MIGRATIONS] + [
         "supabase/experiments/e3_selection.sql",
         "supabase/experiments/e31_execution.sql",
+        "supabase/experiments/e31_budget_v1.sql",
     ]
     sources = {n: (PROJECT_ROOT / n).read_text(encoding="utf-8") for n in names}
     receipt = {n: digest(text.encode()) for n, text in sources.items()}
     if sql("select to_regclass('selection_private.e3_installation') is not null;").strip() == b"t":
-        if (
-            json.loads(
+        installed = json.loads(
+            sql("set role ezcare_e31_owner;select receipt from selection_private.e3_installation;")
+        )
+        if installed != receipt:
+            base = {
+                name: sha
+                for name, sha in receipt.items()
+                if name != "supabase/experiments/e31_budget_v1.sql"
+            }
+            if apply_budget_amendment and installed == base:
+                old = base64.b64encode(canonical(base)).decode()
+                new = base64.b64encode(canonical(receipt)).decode()
+                # Only the exact accepted, unused experiment can receive this explicit
+                # additive SQL amendment. Never reset data or change an existing run.
                 sql(
-                    "set role ezcare_e31_owner;select receipt from selection_private.e3_installation;"
+                    "set local role ezcare_e31_owner;select pg_advisory_xact_lock(20261212,201);"
+                    "do $guard$ begin if (select count(*) from selection_private.e3_installation)<>1 "
+                    f"or (select receipt from selection_private.e3_installation) is distinct from convert_from(decode('{old}','base64'),'UTF8')::jsonb "
+                    "or exists(select 1 from selection_private.e31_manifests) "
+                    "or exists(select 1 from selection_private.e31_approvals) "
+                    "or exists(select 1 from selection_private.e31_indexes) "
+                    "or exists(select 1 from selection_private.embeddings) "
+                    "or exists(select 1 from selection_private.active_indexes) "
+                    "then raise exception 'Budget schema amendment requires the exact unused experiment'; end if;end $guard$;\n"
+                    + sources["supabase/experiments/e31_budget_v1.sql"]
+                    + f"\nupdate selection_private.e3_installation set receipt=convert_from(decode('{new}','base64'),'UTF8')::jsonb;",
+                    atomic=True,
                 )
-            )
-            != receipt
-        ):
+                return receipt
             raise KnowledgeError(
                 "Experimental database implementation receipt changed; no automatic migration or activation."
             )
@@ -75,10 +98,17 @@ def call(operation, payloads, *, owner=False, deadline=None):
         else ("ezcare_e31_read" if operation == "hybrid" else "ezcare_e31_ingest")
     )
     remaining = None if deadline is None else deadline - time.time()
-    if remaining is not None and remaining <= 0:
+    if remaining is not None and (not math.isfinite(remaining) or remaining <= 0):
         raise KnowledgeError("Database execution deadline exhausted.")
     statement_ms = 60000 if remaining is None else max(1, min(60000, int(remaining * 1000)))
     script = []
+    guard = ""
+    if deadline is not None:
+        guard = (
+            "do $deadline$ begin if clock_timestamp()>=to_timestamp("
+            + format(float(deadline), ".17g")
+            + ") then raise exception 'Cumulative execution deadline exhausted'; end if;end $deadline$;"
+        )
     for payload in payloads:
         encoded = base64.b64encode(canonical(payload)).decode()
         script.extend(
@@ -86,15 +116,20 @@ def call(operation, payloads, *, owner=False, deadline=None):
                 "begin;",
                 f"set local role {role};",
                 f"set local statement_timeout={statement_ms};",
+                guard,
                 f"select selection_private.{operation}(convert_from(decode($1,'base64'),'UTF8')::jsonb)",
                 "\\bind " + encoded,
                 "\\g",
+                guard,
                 "commit;",
             )
         )
-    return [
+    result = [
         json.loads(row) for row in sql("\n".join(script) + "\n", timeout=remaining).splitlines()
     ]
+    if deadline is not None and time.time() >= deadline:
+        raise KnowledgeError("Database operation exceeded the cumulative execution deadline.")
+    return result
 
 
 def fixture():

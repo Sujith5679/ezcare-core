@@ -26,7 +26,7 @@ def run_home(root, checksum):
     return manifests.home(root) / ("run-" + checksum)
 
 
-def register(root, value, checksum):
+def register(root, value, checksum, *, deadline):
     receipt = require_approval(root, checksum, "stage")
     db.initialize()
     db.call(
@@ -40,6 +40,7 @@ def register(root, value, checksum):
             }
         ],
         owner=True,
+        deadline=deadline,
     )
 
 
@@ -47,7 +48,9 @@ def stage(root, checksum):
     require_approval(root, checksum, "stage")
     value, _ = manifests.validate(root, checksum)
     target = run_home(root, checksum)
-    checkpoint = Checkpoint(target / "vectors.sqlite3", checksum, value["limits"])
+    checkpoint = Checkpoint(
+        target / "vectors.sqlite3", checksum, value["limits"], existing_only=True
+    )
     started = time.monotonic()
 
     def invoke(operation, payloads):
@@ -61,7 +64,7 @@ def stage(root, checksum):
             )
         if time.time() >= checkpoint.deadline:
             raise KnowledgeError("Cumulative execution deadline exhausted.")
-        register(root, value, checksum)
+        register(root, value, checksum, deadline=checkpoint.deadline)
         stamp = authority(value, checksum)
         observations = []
         with Authority(root, value["inputs"]["a4"]) as current:
@@ -270,6 +273,7 @@ def stage(root, checksum):
                 ],
             )
         manifests.validate(root, checksum, check_runtime=False)
+        checkpoint.check_deadline()
         result = {
             "manifest_sha256": checksum,
             "documents": staged,
@@ -288,18 +292,27 @@ def stage(root, checksum):
 def activate(root, checksum, *, rollback=False):
     require_approval(root, checksum, "activate")
     value, _ = manifests.validate(root, checksum)
-    result = db.call(
-        "control",
-        [
-            {
-                "action": "rollback" if rollback else "activate",
-                "manifest_sha": checksum,
-                "index": checksum,
-                "authority": authority(value, checksum),
-            }
-        ],
-    )[0]
-    return result | {"clinical_retrieval": False}
+    checkpoint = Checkpoint(
+        run_home(root, checksum) / "vectors.sqlite3", checksum, value["limits"], existing_only=True
+    )
+    try:
+        checkpoint.check_deadline()
+        result = db.call(
+            "control",
+            [
+                {
+                    "action": "rollback" if rollback else "activate",
+                    "manifest_sha": checksum,
+                    "index": checksum,
+                    "authority": authority(value, checksum),
+                }
+            ],
+            deadline=checkpoint.deadline,
+        )[0]
+        checkpoint.check_deadline()
+        return result | {"clinical_retrieval": False}
+    finally:
+        checkpoint.close()
 
 
 def smoke(root, checksum):
@@ -308,9 +321,12 @@ def smoke(root, checksum):
     value, _ = manifests.validate(root, checksum)
     from .retrieval import OfflineRequest, OfflineRetrieval
 
-    checkpoint = Checkpoint(run_home(root, checksum) / "vectors.sqlite3", checksum, value["limits"])
+    checkpoint = Checkpoint(
+        run_home(root, checksum) / "vectors.sqlite3", checksum, value["limits"], existing_only=True
+    )
     results = []
     try:
+        checkpoint.check_deadline()
         vectors = checkpoint.existing(value["children"], value)
         for case in value["smoke_queries"]:
             linked = next(
@@ -333,6 +349,9 @@ def smoke(root, checksum):
                         store,
                         approved_manifest=checksum,
                         embedding=lambda *_, vector=query_vector: vector,
+                        read=lambda payload: db.call(
+                            "hybrid", [payload], deadline=checkpoint.deadline
+                        )[0],
                     )
                     started = time.perf_counter()
                     result = service.run(
@@ -344,6 +363,7 @@ def smoke(root, checksum):
                             limit=3,
                         )
                     )
+                    checkpoint.check_deadline()
                     results.append(
                         {
                             "focus": case["focus"],
@@ -352,6 +372,7 @@ def smoke(root, checksum):
                             "milliseconds": (time.perf_counter() - started) * 1000,
                         }
                     )
+        checkpoint.check_deadline()
         report = {
             "manifest_sha256": checksum,
             "results": results,

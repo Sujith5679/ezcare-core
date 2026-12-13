@@ -1,5 +1,15 @@
 # Core V0.1 implementation
 
+## V0.2.2-E3.1 90-minute budget proposal
+
+`selection/execution_budget.py` binds the exact versioned 30-to-90-minute amendment to the accepted previous executable and historical preparation. `execution_manifest.py` preserves those artifacts, requires equality of every non-deadline resource and unchanged model/runtime/cohort dependency, and records the implementation diff against the prior executable. Final SHA-256: `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96`.
+
+The existing executor now checks expiry after final batch validation and within checkpoint transactions. Staging/activation/rollback/smoke require the existing checkpoint and pass its same absolute deadline through database operations. `execution_db.call` checks before and after each operation inside its transaction, so late mutations roll back before commit; statement/transport timeouts remain. Staging checks its final validation and smoke checks every result including the final retrieval. No runtime hashing, batching, model or source-check performance changes were made.
+
+The additive `supabase/experiments/e31_budget_v1.sql` enforces the exact new budget and immutable stored deadline. `execution initialize --apply-budget-amendment` permits only the exact prior unused experiment; no reset, active-run migration or execution approval is provided. All original SQL overlays remain unchanged.
+
+818 backend cases (40 new), Ruff, 30 + 27 + 24 actual PostgreSQL scenarios, one post-operation transaction rollback probe, new-manifest validation and unchanged B2 fingerprints passed. No medical vectors, approvals, indexes or active experiment remain. Frontend is unchanged; its accepted 26-test evidence is retained. F06 and all clinical/security/release gates remain open. [Full evidence, limits and exact owner request](knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)
+
 ## V0.2.2-E3.1 executor - final proposal verified; approval and budget gate open
 
 `knowledge/selection/execution*.py`, `scripts/run_selective_execution.py` and the E3.1 SQL overlay implement exact approval scopes, model/runtime/source pins, bounded workers, finite normalized float32 checks, interruption-safe checkpoints and candidate-only staging/activation in `ezcare_e3_experiment`. Retrieval forwards explicit topic/aspect/association scope before ranking, and SQL context dependencies are association-specific. The historical E3 artifact and fixture database remain separate.

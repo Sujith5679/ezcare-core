@@ -1,5 +1,86 @@
 # E3.1 selective executor verification results
 
+## Revised 90-minute authorization proposal - ready for owner review
+
+Resumed from committed revision `f2da1e8`. The owner accepted the implementation/final verification and authorized preparation of this budget amendment, not medical execution. The new proposal and all regression checks are complete. No further performance refactoring was performed.
+
+Final executable SHA-256 (exact file bytes and canonical manifest agree):
+
+`d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96`
+
+Artifact: `data/corpus/selection-e31/executable-manifest.json`; report: `executable-report.json`; validation receipt: `amend-final-validation.json`. Generated artifacts remain ignored by Git. Preparation plus full source/model/runtime/implementation validation took **69.585 seconds**. All **156 implementation pins** validate. The existing model/tokenizer, runtime identity, source cohort, contexts, geometry, review generation and safety restrictions are unchanged.
+
+### Versioned resource amendment
+
+Executable contract: `ezcare.selective-execution.e31.2`. Amendment contract: `ezcare.resource-budget-amendment.e31.1`. `execution_budget.py` defines the exact amendment and enforces equality of every resource limit, including rejecting extra changes or an unrecognized version. The executable binds the amendment, accepted prior checksum, unchanged historical preparation and the exact implementation changes relative to the prior executable.
+
+The **only resource delta** is `wall_time_minutes: 30 -> 90`. The accepted previous executable is preserved byte-for-byte at `data/corpus/selection-e31/executable-manifest-93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e.json`, SHA-256 `93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e`. Historical `historical-preparation.json` and original E3 preparation remain unchanged at SHA-256 `7bc8fa30b54d30b6b96b97aac81781bdd1e659941e2c8ed11803f46a09bba327`. Neither grants authorization for the new checksum.
+
+| Resource | Revised proposal |
+| --- | ---: |
+| Maximum cumulative deadline | **90 minutes**, shared across all phases and resumes |
+| Source documents / child embeddings | 124 / 595 |
+| Embedding input tokens | 138,230 |
+| Layout | Unchanged C: child 384, parent 800, overlap 10 |
+| Model | Existing pinned BGE-small; 384-dimensional normalized output |
+| Model CPU threads / maximum batch size | 4 / 16 |
+| Maximum process memory | 2 GiB |
+| Maximum database storage | 256 MiB |
+| Maximum working storage | 512 MiB |
+| Maximum new vector payload | 918,680 bytes |
+| Downloads / network access | Zero / disabled |
+
+BGE-small revision remains `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`. Complete runtime identity remains 24,639 files / 749,437,678 bytes, installed tree SHA-256 `e8b4cd05f40b103eec8bde1f542fc71d438c7dcdb7d9c7392178ce8c72b4b619`. Per-worker before/after full byte hashing and parent receipt checks are unchanged. No persistent integrity cache, larger batches or changed model settings were introduced.
+
+### Deadline enforcement
+
+- Each batch rechecks the deadline after source validation, before checkpoint commit and inside the vector transaction. Expiry during a vector transaction rolls it back. The final batch/full-runtime validation cannot return a successful embedding result after expiry.
+- Staging, activation, rollback and smoke require the existing embedding checkpoint. Missing metadata or a foreign checksum fails closed; later phases cannot create a replacement deadline. Resume preserves the original stored deadline.
+- Staging passes that deadline through approval registration and every database operation, and checks again after its final source validation. Activation/rollback check before and after their database call.
+- Every deadline-bound database call checks the same absolute deadline before and after the operation **inside its transaction**, before commit, as well as retaining statement/transport timeouts and rejecting late transport results. A late mutation therefore rolls back rather than being committed and merely reported late.
+- Smoke forwards the deadline to each database read, checks after every retrieval including the final hybrid retrieval, and checks once more before its success report. No extra query encoding is introduced.
+
+`supabase/experiments/e31_budget_v1.sql` is an additive, versioned overlay. Original B2/E3/E3.1 SQL files remain unchanged. SQL accepts the exact amended budget, rejects a deadline beyond 90 minutes, and rejects changing an index's stored deadline. The original 30-minute synthetic fixtures remain supported without granting old medical proposals new authority.
+
+The existing unused experiment received the explicit schema-only amendment through `execution initialize --apply-budget-amendment`. This operation requires the exact previous installation receipt and absence of manifests, approvals, indexes, embeddings and active indexes. A mismatch fails closed; no database reset or active-run migration is provided. An initial variable-name error in the new SQL was corrected on that exact empty installation before verification passed. The final installation receipt matches the amended SQL. No execution approval or medical data was created by applying the schema.
+
+### Verification results
+
+- **818 backend pytest cases passed** in 42.80 seconds, including **40 new budget/deadline regression cases**. The suite covers exact amendment version/delta, all unchanged limits, byte-preserved prior artifacts, foreign authorization/checkpoints, fixed deadlines on resume, post-validation expiry, rollback during checkpoint commit, expired staging/activation/rollback/smoke, final smoke expiry and database transaction guards.
+- Ruff lint and formatting passed for all **138 Python files**. Git whitespace checks passed.
+- Actual PostgreSQL tests passed **30 legacy + 27 existing E3.1 + 24 amendment scenarios**. All fixture writes rolled back. The amended fixture proves an 80-minute start under the 90-minute version, and rejects altered limits, missing/wrong amendment provenance, over-budget starts, deadline resets and expired staging/activation/rollback.
+- One additional PostgreSQL transaction probe exercised the generated **post-operation** deadline guard: a temporary integer marker write completed after its deadline, the guard raised, and the write rolled back to **zero retained markers**. Only this probe disabled its statement timeout so the post-operation guard itself could be tested. Production statement/transport timeouts remain enabled.
+- A fresh experiment read found **zero manifests, approvals, indexes, vectors and active indexes**. Receipts: `amend-empty-experiment.json`, `amend-transaction-deadline.json`, `amend-budget-sql.json`, `amend-e31_execution.sql.json` and `amend-legacy-sql.json`.
+- Final B2 active index, authority and all versioned-document/section/parent/child/vector fingerprints equal the preserved `b2-before.json` receipt. Evidence: `amend-b2-after.json` and the exact read-only `amend-b2-query.sql`. B2 data and activation were not changed. The verification container was returned to its initially stopped state.
+- Frontend files are unchanged. The accepted revision's **26 frontend tests**, lint, TypeScript and build results are retained; they were not rerun for this backend-only amendment.
+
+The earlier complete-workflow estimate of 40-50 minutes is now below the proposed 90-minute maximum. It is an estimate from the accepted verification, not a measured medical run or a completion guarantee. No further performance benchmarking or model execution was needed for this amendment. The deadline remains a hard maximum rather than an automatic extension mechanism.
+
+### Remaining restrictions
+
+No medical embeddings, experimental medical activation, owner execution receipts, real patient information, downloads, publisher/provider calls, clinical answers, application retrieval, chatbot integration, commits or pushes occurred. The proposal retains 118 documents with children, 1,422 association bindings, all prior coverage gaps and all 808 pending technical decisions. The question suite, null judgments and independent leakage/relevance review gates are unchanged. F06, authentication and all clinical/security/release gates remain open. E4 has not begun.
+
+### Revised exact owner authorization request - not granted
+
+> Do you explicitly authorize one local, offline, candidate-only E3.1 execution for executable SHA-256 `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96`, with scopes `embeddings`, `stage`, `activate` and `retrieval_smoke`, limited to the pinned 124 source documents, at most 595 child embeddings and 138,230 embedding input tokens, unchanged Layout C and pinned BGE-small model, four CPU threads, batches of at most 16, one maximum cumulative 90-minute deadline shared by embeddings, staging, activation and smoke verification, 2 GiB process memory, 256 MiB database storage, 512 MiB working storage and 918,680 vector payload bytes, solely in `ezcare_e3_experiment`? The deadline cannot reset or extend on resume or between phases; prior authorization and checkpoints cannot be reused for this checksum. Activation would remain offline candidate-only; fixed smoke checks reuse existing child vectors without additional query embeddings. Zero downloads and network/provider access remain enforced. No B2 changes, clinical/application retrieval, real patient data, review promotion, security acceptance or E4 would be authorized.
+
+This request is the separate owner-approval boundary required by the current instructions. Acceptance of the implementation and this budget-proposal work is not execution approval. No authorization command has been run and no owner receipt exists for this checksum.
+
+### Read-only review commands
+
+```powershell
+Set-Location 'C:\Users\sujit\Desktop\ezcare\ezcare core'
+$knowledge = '.\.venv\Scripts\ezcare-knowledge.exe'
+& $knowledge execution status
+& $knowledge execution validate --manifest-sha d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96
+```
+
+The schema-only `execution initialize --apply-budget-amendment` was already applied to this unused local experiment. Future empty installations include the overlay normally; an accepted pre-amendment installation requires the explicit flag and empty-state checks. This command does not approve model execution. `authorize`, `embed`, `stage`, `activate`, `rollback` and `smoke` remain separate owner operations requiring the exact new scope approval.
+
+## Accepted 30-minute proposal at f2da1e8 - historical record
+
+The following report is retained as history. Its executable and authorization request are superseded by the 90-minute proposal above.
+
 Resumed from committed revision `1f1506a` on 2026-12-13. The remaining manifest and B2 checks are complete. The measured execution-budget issue received targeted fixes and regression tests. **Verification is complete for the proposal; owner execution approval and the 30-minute completion gate remain open.** The complete workflow is not demonstrated to fit the unchanged deadline. This supersedes the usage-limit interruption recorded at `1f1506a`.
 
 No medical embeddings, medical index activation, publisher/provider requests, downloads, source-rights changes, clinical approvals, chatbot integration, E4, commits or pushes occurred. F06, authentication and all security/release gates remain open. All 808 actual technical review decisions remain pending.
@@ -93,7 +174,7 @@ The 320-question suite and null judgments are unchanged. The existing 1,554 publ
 
 Actual medical vectors, medical indexing throughput/build time, real retrieval latency and medical activation are **not executed**. F06, authentication hardening and all clinical/security/release acceptance gates remain open.
 
-## Exact owner authorization request - not granted
+## Superseded 30-minute authorization request - do not use
 
 > Do you explicitly authorize one local, offline, candidate-only E3.1 attempt for executable SHA-256 `93c9c15f0ecf8942b4cbaede494dad2851cab0524fea8d4a11bd7f3f4ae1f77e`, with scopes `embeddings`, `stage`, `activate` and `retrieval_smoke`, limited to the pinned 124-source cohort, at most 595 child embeddings / 138,230 embedding tokens, existing BGE-small CPU weights, four model CPU threads, batches of at most 16, a single cumulative 30-minute deadline that cannot reset on resume, 2 GiB process memory, 256 MiB database storage, 512 MiB working storage and 918,680 new vector payload bytes, solely in `ezcare_e3_experiment`? Activation would be offline candidate-only; smoke checks would reuse existing child vectors and generate no extra query embeddings. This is a bounded attempt: measured estimates exceed the cap for the full workflow and may exceed it for embeddings, so expiration can leave the experiment incomplete. No deadline extension, active B2 change, application/clinical retrieval, real patient data, network/provider calls, downloads, review promotion or E4 is authorized.
 

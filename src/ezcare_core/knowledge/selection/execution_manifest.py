@@ -15,10 +15,11 @@ from ..registry import PROJECT_ROOT, KnowledgeError, safe_path
 from ..structured.authority import Authority
 from ..structured.importer import validate_inputs
 from ..structured.store import Store
+from . import execution_budget as budget
 from .planning import validate_child
 
 HISTORICAL = "7bc8fa30b54d30b6b96b97aac81781bdd1e659941e2c8ed11803f46a09bba327"
-CONTRACT = "ezcare.selective-execution.e31.1"
+CONTRACT = "ezcare.selective-execution.e31.2"
 GAPS = {
     "unrepresented_spans": 33,
     "partial_spans": 20,
@@ -50,6 +51,7 @@ def implementation_pins():
     files.update((PROJECT_ROOT / "supabase/experiments").glob("*.sql"))
     files.update((PROJECT_ROOT / "supabase/tests").glob("*selection*.sql"))
     files.add(PROJECT_ROOT / "supabase/tests/e31_execution.sql")
+    files.add(PROJECT_ROOT / "supabase/tests/e31_budget_v1.sql")
     files.update((PROJECT_ROOT / "data/registry").glob("*.json"))
     for name in (
         "pyproject.toml",
@@ -235,6 +237,7 @@ def source_inputs(root, preparation, *, with_text=False, documents=None):
 def prepare(root):
     target = home(root)
     target.mkdir(parents=True, exist_ok=True)
+    previous = budget.previous(target, preserve=True)
     original = (safe_path(root, "corpus", "selection-e3", "manifest.json")).read_bytes()
     prior = json.loads(original)
     if digest(canonical(prior)) != HISTORICAL:
@@ -248,7 +251,7 @@ def prepare(root):
     verify_model(root, "bge_small", pins()["bge_small"], weights=True)
     value = {
         "contract": CONTRACT,
-        "base_revision": "c97be79",
+        "base_revision": "f2da1e8",
         "historical_preparation_sha256": HISTORICAL,
         "dataset": "medical_candidate",
         "namespace": "ezcare_e3_experiment",
@@ -261,7 +264,8 @@ def prepare(root):
         "layout": prior["layout"],
         "model": prior["model"],
         "tokenizer": prior["tokenizer"],
-        "limits": prior["limits"],
+        "limits": prior["limits"] | {"wall_time_minutes": 90},
+        "resource_budget_amendment": budget.AMENDMENT,
         "gaps": GAPS,
         "implementation": implementation_pins(),
         "runtime": runtime_identity(),
@@ -282,6 +286,8 @@ def prepare(root):
             {"focus": "asthma", "query": "asthma", "aspects": ["warning_signs"]},
         ],
         "changed_authorization_dependencies": [
+            "versioned resource budget amendment: only cumulative deadline 30 to 90 minutes; no inherited authorization or checkpoint",
+            "post-validation, staging, activation and final-smoke deadline enforcement",
             "equivalent complete runtime byte hashes with four hashing workers",
             "deterministic source-local batch order without changing the approved cohort or vector/token caps",
             "worker runtime checks before/after each batch with verified parent receipts",
@@ -291,7 +297,7 @@ def prepare(root):
             "installed inference/Core-package/base-Python/native-runtime tree digest",
             "new experiment database schema and approval controls",
             "topic and association filters before ranking; association-specific context sets",
-            "exact association/revision/span/context bindings; source cohort/layout/model/caps unchanged",
+            "exact association/revision/span/context bindings; source cohort/layout/model and non-deadline caps unchanged",
         ],
     }
     from .execution import input_identity
@@ -355,11 +361,23 @@ def prepare(root):
             if name in old_pins and old_pins[name] != newhash
         },
     }
+    value["budget_amendment_implementation_changes"] = {
+        "added": sorted(set(value["implementation"]) - set(previous["implementation"])),
+        "removed": sorted(set(previous["implementation"]) - set(value["implementation"])),
+        "modified": {
+            name: {"before": previous["implementation"][name], "after": sha}
+            for name, sha in value["implementation"].items()
+            if name in previous["implementation"] and previous["implementation"][name] != sha
+        },
+    }
+    budget.validate(value, previous, prior)
     checksum = digest(canonical(value))
     _write(target / "executable-manifest.json", canonical(value))
     report = {
         "manifest_sha256": checksum,
         "authorization": "not_approved",
+        "resource_budget_amendment": budget.AMENDMENT,
+        "budget_amendment_implementation_changes": value["budget_amendment_implementation_changes"],
         "source_documents": len(value["sources"]),
         "searchable_documents": len({c["document_id"] for c in value["children"]}),
         "child_embeddings": len(value["children"]),
@@ -402,12 +420,12 @@ def validate(root, expected, *, check_runtime=True, with_text=False, documents=N
         "layout",
         "model",
         "tokenizer",
-        "limits",
         "inputs",
         "review_generation",
     ):
         if value[key] != historical[key]:
             raise KnowledgeError("Executable geometry/model/limits exceed the accepted proposal.")
+    budget.validate(value, budget.previous(home(root)), historical)
     if (
         value["gaps"] != GAPS
         or len(value["children"]) != 595

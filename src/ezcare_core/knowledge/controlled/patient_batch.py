@@ -6,7 +6,6 @@ from urllib.robotparser import RobotFileParser
 
 from ..corpus import Candidate, Corpus, Record
 from ..documents import canonical, digest
-from ..pipeline import _write
 from ..registry import KnowledgeError, safe_path
 from .contracts import Gap, Item
 from .government import describe, discover
@@ -201,11 +200,11 @@ def run(root, *, fetch_live=False):
     fetch = BatchFetch(root, manifest, allow_network=fetch_live)
     records, blocked = [], []
     with Corpus(root, 2**63 - 1) as corpus, Store(root) as store:
+        corpus.artifact_guard = fetch.canonical_write
         baseline = corpus.cursor("e1-government-artifact-baseline")
         if baseline is None:
             baseline = str(corpus.stored_bytes)
             corpus.save_cursor("e1-government-artifact-baseline", baseline)
-        corpus.storage_limit = int(baseline) + manifest["limits"]["storage_bytes"] - 2 * 1024**2
         existing = {r["url"]: r for r in fetch.receipt["pages"]}
         for page in manifest["pages"]:
             if page["role"] != "content":
@@ -260,7 +259,7 @@ def run(root, *, fetch_live=False):
             ).decode(),
         )
     home = safe_path(root, "corpus", "e1-government-batch")
-    _write(safe_path(home, "results.json"), canonical(receipt))
+    fetch.write_report(safe_path(home, "results.json"), canonical(receipt))
     topics = patient_manifest("medical-topics.json")["topics"]
     coverage = [
         {
@@ -286,7 +285,7 @@ def run(root, *, fetch_live=False):
         for t in topics
         for lang in ("en", "hi", "ta")
     ]
-    _write(safe_path(home, "coverage.json"), canonical(coverage))
+    fetch.write_report(safe_path(home, "coverage.json"), canonical(coverage))
     expansion = [
         {
             "target": target,
@@ -303,7 +302,7 @@ def run(root, *, fetch_live=False):
         }
         for target in (100, 300, 500, 1000)
     ]
-    _write(safe_path(home, "expansion-proposals.json"), canonical(expansion))
+    fetch.write_report(safe_path(home, "expansion-proposals.json"), canonical(expansion))
     return {
         k: v for k, v in receipt.items() if k not in {"records", "catalogue_exact_condition_urls"}
     }

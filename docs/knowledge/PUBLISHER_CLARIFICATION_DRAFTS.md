@@ -1,5 +1,7 @@
 # Publisher clarification drafts
 
+E1.2 update: the three separate NLM drafts below are historical and superseded by [one consolidated NLM permission request](NLM_PERMISSION_REQUEST.md). The six other publisher drafts remain unsent. The machine proposal marks the three old NLM entries superseded and contains one active consolidated draft. No correspondence or permission change occurred.
+
 Nine owner-use drafts from the accepted E1 proposal. None has been sent. Sending requires a separate explicit instruction. No permissions or source activations follow from a draft.
 
 ## medlineplus_health_topics

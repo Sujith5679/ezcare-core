@@ -100,3 +100,15 @@ def test_acquisition_proposals_require_additional_authorization():
         "future_indexing",
     }
     assert all(row["acquisition_gate"] for row in proposals["sources"])
+
+
+def test_nlm_drafts_are_consolidated_without_any_permission_grant():
+    letters = pc.manifest("patient-source-proposals.json")["letters"]
+    current = [
+        r
+        for r in letters
+        if r["source"].startswith(("medlineplus_", "nlm_")) and r["status"] == "draft_not_sent"
+    ]
+    assert len(current) == 1 and current[0]["source"] == "nlm_consolidated"
+    assert len(current[0]["collections"]) == 3
+    assert current[0]["permission_granted"] is False

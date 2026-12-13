@@ -60,6 +60,7 @@ test-results/
 !/data/registry/patient-government-batch.json
 !/data/registry/patient-wayne-batch.json
 !/data/registry/patient-acquisition-receipt.json
+!/data/registry/recovery-focus.json
 /data/models/
 /data/reports/*
 !/data/reports/README.md

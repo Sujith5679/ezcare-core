@@ -1,5 +1,11 @@
 # EzCare Core V0.1 threat model
 
+## E1.2 review remediation
+
+Licence recognition now requires finite exact identities and retains conflicting declarations instead of accepting permissive substrings. A single batch artifact budget counts staging and canonical copies together; durable reservations survive interrupted writes. Transfer capacity is conservatively charged before DNS/request execution and refunded only after complete validated storage. A supervised request process bounds stalled DNS, connections, headers and response reads; synthetic tests prove deadline/cancellation cleanup without opening sockets. Complete-manifest digests bind authorization; legacy receipts cannot authorize further traffic. Publisher restrictions remain effective, and E1.2 makes no live publisher requests.
+
+Offline recovery verifies A4/current-source authority before body access, preserves the existing secondary privacy/narrative/section gates and revalidates exact selected source spans. India cues and automated aspect matches do not confer clinical applicability or clinical approval. No source activation, application retrieval or index promotion follows. F06, authentication and all release acceptance criteria remain unchanged. [Recovery limitations](knowledge/CORPUS_RECOVERY.md)
+
 ## E1 acquisition transport verification — 2026-12-12
 
 The approved exact-source transport now validates all DNS answers, connects to a checked literal address, verifies the connected TCP/TLS peer and publisher TLS hostname, and holds redirects. Only manifest-pinned publisher destinations are available; there is no model-controlled URL interface. Cumulative receipts, response/body/media limits, request timeouts, serialized rate limiting, cancellation and offline-only resume bound access. Robots restrictions, item-specific licence conflicts, unknown terms, third-party scope, HTTP 403 and HTTP 429 fail closed. The actual batch retained three SA raw bodies under rights hold, skipped NZ medical requests and obtained no Wayne PDF. These checks do not close F06, authentication or release acceptance. No active A4 authority or index was changed.

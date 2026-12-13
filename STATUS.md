@@ -1,5 +1,15 @@
 # Core status
 
+## V0.2.2-E1.2 ready for owner review
+
+Offline recovery from `f1016fd` rechecked all **25,595** previously metadata-eligible records against current A4/current-source authority. **21,925** retained permitted body passages after existing gates; **3,666** individual-narrative/quotation records and four records without permitted passages were excluded. Actual selection contains **124 documents and 396 exact source-span candidates across 20 focus views**: 60 guidelines, five textbook records and 59 review articles. Professional references: 65; biomedical research: 59; patient education: zero. [Measured report and source-span matrix](docs/knowledge/EXISTING_CORPUS_RECOVERY_RESULTS.md)
+
+All 180 focus/aspect cells have automated candidates, including 43 warning and 68 precaution spans; independently reviewed coverage remains zero. The India inventory separates 924 affiliation, 358 population-wording, 315 location-wording and two guideline-jurisdiction candidates, with zero verified clinical applicability. No Hindi/Tamil translation provenance was established. Five source-specific proposals and one consolidated unsent NLM draft await owner review.
+
+The five acquisition review findings have targeted fixes and synthetic regressions: exact licences/conflicts, aggregate staging/canonical storage, durable conservative transfer charges, process-bounded DNS/socket/reading cancellation and immutable manifest authorization. Legacy receipts are offline-only. Verification passed **575 backend cases (56 new E1.2 cases)** and **26 frontend cases**, plus lint/format/TypeScript/build. The complete scan took 1,596.559 seconds; finalization took 17.844 seconds. Current source-span verification passed. Active A4 authority and the B2 manifest, all data fingerprints and every vector fingerprint are unchanged.
+
+No publisher requests, source activations, embeddings, new real indexing, clinical approval, chatbot integration, E2, commits or pushes occurred. Patient-education rights, F06, authentication and all security/release acceptance gates remain open. The selected cohort is an unactivated proposal for owner review.
+
 ## Current E1 acquisition outcome — 2026-12-12
 
 **Initial authorized batch executed; eligible patient-education objective blocked.** Three SA publications were retained once as raw HTML (194,286 bytes). All conflict with the site's CC BY 4.0 notice because their own metadata declares BY-NC-ND; no permissive resolution was applied. NZ robots disallows this crawler, and Wayne's separately approved exact PDF redirect returned 403. New normalized documents and eligible offline-index candidates: zero. [Full results](docs/knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md)

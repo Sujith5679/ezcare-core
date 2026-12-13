@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from ezcare_core.knowledge.controlled.network import BatchFetch, PinnedHTTPS
+from ezcare_core.knowledge.controlled.network_worker import exchange
 from ezcare_core.knowledge.registry import KnowledgeError
 
 
@@ -48,7 +49,7 @@ def test_tls_uses_publisher_hostname_and_checks_wrapped_peer(monkeypatch):
 
 @pytest.fixture
 def fetch_setup(tmp_path, monkeypatch):
-    url = "https://www.example.org/article"
+    url = "https://www.sahealth.sa.gov.au/article"
     manifest = {
         "id": "fixture",
         "pages": [{"url": url, "role": "content"}],
@@ -71,6 +72,10 @@ def fetch_setup(tmp_path, monkeypatch):
     factory = Mock(return_value=conn)
     monkeypatch.setattr("ezcare_core.knowledge.controlled.network.PinnedHTTPS", factory)
     monkeypatch.setattr(
+        "ezcare_core.knowledge.controlled.network.bounded_exchange",
+        lambda url, role, cap, seconds, cancelled: exchange(url, role, cap, seconds),
+    )
+    monkeypatch.setattr(
         "socket.getaddrinfo", Mock(return_value=[(None, None, None, None, ("8.8.8.8", 443))])
     )
     return BatchFetch(tmp_path, manifest, allow_network=True), response, factory
@@ -78,7 +83,7 @@ def fetch_setup(tmp_path, monkeypatch):
 
 def test_resume_reuses_checked_artifact_without_a_second_request(fetch_setup):
     fetch, _, factory = fetch_setup
-    row, body = fetch.get("https://www.example.org/article")
+    row, body = fetch.get("https://www.sahealth.sa.gov.au/article")
     assert body == b"test" and row["sha256"]
     assert fetch.get(row["url"])[1] == body
     assert factory.call_count == 1 and fetch.receipt["requests"] == 1
@@ -86,7 +91,7 @@ def test_resume_reuses_checked_artifact_without_a_second_request(fetch_setup):
 
 def test_cached_artifact_corruption_fails_closed(fetch_setup):
     fetch, _, _ = fetch_setup
-    row, _ = fetch.get("https://www.example.org/article")
+    row, _ = fetch.get("https://www.sahealth.sa.gov.au/article")
     (fetch.home / row["file"]).write_bytes(b"changed")
     with pytest.raises(KnowledgeError):
         fetch.get(row["url"])
@@ -98,7 +103,7 @@ def test_redirect_is_held_without_requesting_location(fetch_setup):
     response.getheader.side_effect = lambda key, default=None: {
         "Location": "https://evil.example/"
     }.get(key, default)
-    row, body = fetch.get("https://www.example.org/article")
+    row, body = fetch.get("https://www.sahealth.sa.gov.au/article")
     assert row["state"] == "redirect_held" and body is None
     response.read.assert_not_called()
     assert factory.call_count == 1
@@ -109,7 +114,7 @@ def test_dns_private_address_rejected_before_connection(fetch_setup, monkeypatch
     monkeypatch.setattr(
         "socket.getaddrinfo", Mock(return_value=[(None, None, None, None, ("127.0.0.1", 443))])
     )
-    row, body = fetch.get("https://www.example.org/article")
+    row, body = fetch.get("https://www.sahealth.sa.gov.au/article")
     assert row["state"] == "network_or_integrity_held" and body is None
     factory.assert_not_called()
 
@@ -117,17 +122,17 @@ def test_dns_private_address_rejected_before_connection(fetch_setup, monkeypatch
 def test_oversized_response_rejected_before_body_read(fetch_setup):
     fetch, response, _ = fetch_setup
     fetch.limits["response_bytes"] = 3
-    row, body = fetch.get("https://www.example.org/article")
+    row, body = fetch.get("https://www.sahealth.sa.gov.au/article")
     assert body is None and row["state"] == "network_or_integrity_held"
     response.read.assert_not_called()
-    assert fetch.receipt["transferred"] == 0
+    assert fetch.receipt["transferred"] == 3  # Header/unknown body keeps its reserved cap.
 
 
 def test_request_budget_is_cumulative_and_cannot_reset(fetch_setup):
     fetch, _, factory = fetch_setup
     fetch.receipt["requests"] = 2
     with pytest.raises(KnowledgeError):
-        fetch.get("https://www.example.org/article")
+        fetch.get("https://www.sahealth.sa.gov.au/article")
     factory.assert_not_called()
 
 
@@ -135,7 +140,7 @@ def test_cancelled_before_dns_has_zero_attempts(fetch_setup):
     fetch, _, factory = fetch_setup
     fetch.cancelled = lambda: True
     with pytest.raises(InterruptedError):
-        fetch.get("https://www.example.org/article")
+        fetch.get("https://www.sahealth.sa.gov.au/article")
     assert fetch.receipt["requests"] == 0
     factory.assert_not_called()
 
@@ -143,7 +148,7 @@ def test_cancelled_before_dns_has_zero_attempts(fetch_setup):
 def test_timeout_sanitized_and_not_automatically_retried(fetch_setup):
     fetch, _, factory = fetch_setup
     factory.side_effect = TimeoutError("sensitive transport implementation text")
-    row, body = fetch.get("https://www.example.org/article")
+    row, body = fetch.get("https://www.sahealth.sa.gov.au/article")
     assert row["reason"] == "TimeoutError" and body is None
     assert fetch.get(row["url"])[1] is None and factory.call_count == 1
 
@@ -154,11 +159,11 @@ def test_rate_limiting_stops_source_without_retry(fetch_setup):
     response.getheader.side_effect = lambda key, default=None: {"Retry-After": "120"}.get(
         key, default
     )
-    row, _ = fetch.get("https://www.example.org/article")
+    row, _ = fetch.get("https://www.sahealth.sa.gov.au/article")
     assert row["retry_after"] == "120"
-    fetch.allowed.add("https://www.example.org/other")
+    fetch.allowed.add("https://www.sahealth.sa.gov.au/other")
     with pytest.raises(KnowledgeError):
-        fetch.get("https://www.example.org/other")
+        fetch.get("https://www.sahealth.sa.gov.au/other")
     assert factory.call_count == 1
 
 
@@ -166,5 +171,5 @@ def test_offline_mode_never_resolves_an_uncached_url(fetch_setup):
     fetch, _, factory = fetch_setup
     fetch.allow_network = False
     with pytest.raises(KnowledgeError):
-        fetch.get("https://www.example.org/article")
+        fetch.get("https://www.sahealth.sa.gov.au/article")
     factory.assert_not_called()

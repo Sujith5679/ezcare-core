@@ -1,5 +1,11 @@
 # E1 dataset rights matrix
 
+## E1.2 existing-corpus recovery
+
+Existing A4 authority permitted a local reference selection of 124 documents: 120 retain CC BY 4.0 and four CC BY 3.0. Licence URLs, attribution, exact versions and current quality pins remain attached to every selected span. This uses previously eligible references and grants no new permission. It does not clear the 4,258 NLM, 22 NIH, NHS, Indian/WHO or newly acquired SA patient-oriented holds. No patient-education document entered the selected cohort. [Actual selection and exclusions](EXISTING_CORPUS_RECOVERY_RESULTS.md)
+
+Government intake now requires exact finite licence identities; permissive substrings, unknown compounds and conflicting declarations hold. Legacy acquisition receipts cannot authorize new traffic. Three earlier NLM drafts are superseded by [one consolidated unsent request](NLM_PERMISSION_REQUEST.md), with priority and additional permissions kept separate. The five [Indian-source proposals](INDIA_SOURCE_PROPOSALS.md) require new authorization and item rights checks. No publisher request, correspondence or policy change occurred in E1.2.
+
 ## Approved acquisition findings — 2026-12-12
 
 SA Health's accessible copyright notice states CC BY 4.0, excludes third-party rights and marks, and gives specific item terms priority. Each of the three acquired medical pages declares BY-NC-ND in `dcterms.rights`. All three remain rights-held; no preprocessing, embedding, retrieval, excerpt, RAG, redistribution, commercial-use or training grant follows from the site notice. Raw inspection retention is limited to the authorized batch. The discrepancy needs publisher clarification or an independently reviewed, exact operation decision; the active eligibility policy was not changed.

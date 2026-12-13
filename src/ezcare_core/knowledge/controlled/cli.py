@@ -97,6 +97,19 @@ def add_command(commands):
     actions.add_parser("patient-education-audit")
     actions.add_parser("patient-centric-audit")
     actions.add_parser("patient-centric-plan")
+    actions.add_parser(
+        "recover-corpus",
+        help="Recover permitted local source spans for E1.2; no network or indexing.",
+    )
+    actions.add_parser(
+        "verify-recovery", help="Revalidate current authority and exact E1.2 evidence spans."
+    )
+    actions.add_parser(
+        "finalize-recovery", help="Resume finalization of a complete pinned recovery scan."
+    )
+    actions.add_parser(
+        "recovery-proposals", help="Prepare India-source authorizations from metadata only."
+    )
     batch = actions.add_parser(
         "patient-centric-batch", help="Resume the approved E1 government batch; offline by default."
     )
@@ -247,6 +260,24 @@ def run(args):
     root = args.data_root.resolve()
     action = args.action
     try:
+        if action == "recover-corpus":
+            from .recovery import complete
+            from .recovery import run as recover
+
+            recover(root)
+            return complete(root)
+        if action == "finalize-recovery":
+            from .recovery import complete
+
+            return complete(root)
+        if action == "verify-recovery":
+            from .recovery import verify
+
+            return verify(root)
+        if action == "recovery-proposals":
+            from .recovery_proposals import prepare
+
+            return prepare(root)
         if action == "patient-centric-batch":
             from .patient_batch import run as run_batch
 

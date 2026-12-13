@@ -1,5 +1,13 @@
 # Core V0.1 implementation
 
+## V0.2.2-E1.2 offline recovery and review remediation
+
+`controlled/recovery.py` reuses current A4/current-source authority and B1 body/section gates for the complete prior metadata pool, then exports actual licensed source-span candidates for 20 focused engineering views. It preserves classification, source/version, exact corrected-section offsets, attribution, jurisdiction, qualification context and pending clinical review. `recover-corpus`, resumable `finalize-recovery`, `verify-recovery` and metadata-only `recovery-proposals` are registered in the existing acquisition CLI. Generated artifacts are ignored. The 100-topic catalogue is unchanged.
+
+`controlled/licenses.py` replaces permissive licence matching with finite exact aliases and conflict handling. `network.py` now binds immutable manifest authorization, reserves transfer before any request, and guards one staging/canonical/report storage budget. The optional `Corpus.artifact_guard` connects existing canonical writes to that budget. `network_worker.py` isolates one publisher exchange so DNS, socket, header and body stalls can be cancelled or killed on a wall deadline. Tests use synthetic workers and mock responses; no publisher operation was executed in E1.2. Older receipts remain offline-only.
+
+India affiliation, study population/location, guideline-jurisdiction candidates and reviewed applicability remain distinct. Five exact metadata-source proposals require new authorization, and three NLM drafts are superseded by one unsent consolidated request. The application, Gateway, active A4 authority and B2 index are unchanged. [Actual counts, timings, exclusions and verification](knowledge/EXISTING_CORPUS_RECOVERY_RESULTS.md) · [Design and runbook](knowledge/CORPUS_RECOVERY.md)
+
 ## E1 approved acquisition continuation — 2026-12-12
 
 Extended the existing controlled acquisition package with exact-destination `network.py`, SA/NZ `government.py` adapters and `patient_batch.py` journal/E-ledger orchestration. `acquisition patient-centric-batch` defaults to offline continuation. Transport validates DNS and the actual TCP/TLS peer, verifies publisher TLS, holds redirects, bounds resources, persists cumulative receipts and refuses automatic retry after failed attempts. New sources are disabled in the general registry.

@@ -1,5 +1,11 @@
 # Medical dataset ingestion
 
+## E1.2 offline recovery
+
+From Core, run `acquisition recover-corpus` to recheck the complete prior metadata-eligible pool and select actual permitted source spans. `finalize-recovery` resumes a completed pinned scan; `verify-recovery` checks output pins, current authority and exact excerpts/qualification ranges before use. `recovery-proposals` reads metadata only. None acquires publications or activates an index. [PowerShell runbook](CORPUS_RECOVERY.md#reproduction) · [Actual counts and runtime/storage](EXISTING_CORPUS_RECOVERY_RESULTS.md)
+
+New intake uses exact licence identities, one aggregate staging/canonical/report budget, durable conservative transfer reservations and a cancellable request process covering DNS through body reads. Complete manifest digests bind authorization. Historical E1 receipts are now offline-only; their old observations do not prove the stronger new accounting. E1.2 does not retry blocked SA, NZ or Wayne requests. No source/rights policy or clinical gate was relaxed.
+
 ## E1 authorized exact-source acquisition — 2026-12-12
 
 Run `acquisition patient-centric-batch` from Core for offline resume. The optional `--fetch` uses the cumulative remaining initial manifest budget, respects source rights/access holds and does not follow redirects automatically. Offline mode refuses uncached publisher requests. Exact government and separately approved Wayne routes are in `data/registry/patient-government-batch.json` and `patient-wayne-batch.json`. Do not remove local receipts to reset budgets. [Actual results and tested PowerShell commands](PATIENT_CENTRIC_ACQUISITION_RESULTS.md)

@@ -13,6 +13,7 @@ from urllib.parse import urljoin, urlsplit
 
 from ..documents import ParsedText, digest, html_sections
 from ..registry import KnowledgeError, safe_path
+from .licenses import identify
 
 PUBLISHERS = {
     "sa_health": ("www.sahealth.sa.gov.au", "Government of South Australia — SA Health", "AU"),
@@ -84,6 +85,7 @@ class Page(HTMLParser):
             raise KnowledgeError("The HTML exceeds the government response cap.")
         self.text = raw.decode("utf-8-sig", errors="strict")
         self.source, self.meta, self.links = source, {}, []
+        self.rights_declarations = []
         self.language = None
         self.stack, self.starts, self.scopes = [], [], []
         self.tags_seen = 0
@@ -104,9 +106,15 @@ class Page(HTMLParser):
         if tag == "html":
             self.language = attrs.get("lang")
         if tag == "meta":
-            self.meta[attrs.get("name", attrs.get("property", "")).lower()] = attrs.get(
-                "content", ""
-            )
+            key = attrs.get("name", attrs.get("property", "")).lower()
+            self.meta[key] = attrs.get("content", "")
+            if key in {"dcterms.rights", "dc.rights", "copyright", "license"}:
+                self.rights_declarations.append(attrs.get("content", ""))
+        if tag in {"a", "link"} and (
+            "license" in attrs.get("rel", "").split()
+            or attrs.get("href", "").startswith("https://creativecommons.org/licenses/")
+        ):
+            self.rights_declarations.append(attrs.get("href", ""))
         if tag in {"a", "link"} and attrs.get("href"):
             self.links.append((attrs.get("rel", ""), attrs["href"]))
         if tag not in VOID:
@@ -154,18 +162,17 @@ def describe(raw, source, url, policy):
         official(source, value)
     declaration = page.meta.get("dcterms.rights", "")
     holder = page.meta.get("dcterms.rightsholder", "")
-    conflict = bool(re.search(r"by.nc|by.nd|all rights reserved", declaration, re.I))
+    item_license, identity_state = identify(page.rights_declarations)
+    conflict = (
+        item_license not in {None, "cc_by_4_0"} or identity_state == "conflicting_item_declarations"
+    )
     owners = (
         ("south australia",)
         if source == "sa_health"
         else ("health new zealand", "new zealand crown")
     )
     third_party = bool(holder and not any(name in holder.casefold() for name in owners))
-    unknown_terms = bool(
-        declaration
-        and not conflict
-        and not re.search(r"(?:cc\s*by|attribution)\s*4\.0", declaration, re.I)
-    )
+    unknown_terms = identity_state == "unrecognized_item_terms"
     valid_policy = (
         policy.get("verified_first_party_cc_by_4_0") is True
         and policy.get("sha256")
@@ -189,6 +196,9 @@ def describe(raw, source, url, policy):
         "raw_sha256": digest(raw),
         "rights": rights,
         "item_rights_declaration": declaration,
+        "item_rights_declarations": page.rights_declarations,
+        "item_license_identity": item_license,
+        "item_license_identity_state": identity_state,
         "rights_holder": holder,
         "policy_evidence": policy,
         "publisher": PUBLISHERS[source][1],

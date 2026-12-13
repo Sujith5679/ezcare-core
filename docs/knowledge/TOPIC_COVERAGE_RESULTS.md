@@ -1,5 +1,11 @@
 # E1 topic coverage results
 
+## E1.2 source-span recovery — separate from patient education
+
+The actual eligible reference selection contains 396 source spans from 124 documents across 20 focused engineering views. All 180 focus/aspect cells have automatic source-text candidates, including 43 unique warning and 68 precaution candidates; **independently reviewed coverage remains zero**. The cohort comprises 65 professional references and 59 biomedical reviews, with no patient education. Dengue and heat-illness views currently rely entirely on research reviews. [Full document counts, exact source references and nine-aspect matrix](EXISTING_CORPUS_RECOVERY_RESULTS.md)
+
+An exact-name scan over permitted body text found candidates for 99 of the unchanged 100 catalogue topics. This lexical measure does not establish clinical coverage. Bell palsy lacked an exact-name match; alternate terminology remains unassessed. Only the 20 focused views have selected evidence-span records. Related views for vomiting/dehydration/anaemia/allergies/skin infection are not new or redefined catalogue topics. The earlier patient-education source-link measure remains 93/100 and **eligible patient-education coverage remains zero**. No Hindi/Tamil or India-applicable clinical coverage was independently verified.
+
 ## Approved batch delta — 2026-12-12
 
 Three new restricted SA candidates link to existing topics `topic-001` (common cold), `topic-002` (influenza) and `topic-021` (gastroenteritis). These topics already had source-linked candidates, so total topics with a verified source association remain **93/100**. Normalized patient-education records remain **4,280**, eligible patient topics **0/100**, and independently reviewed evidence aspects **zero**. No automatic medical aspect extraction was run past the three item-rights holds. Warning, precaution, population and India-applicability evidence therefore remains unassessed, rather than absent or verified. Hindi and Tamil verified aspects remain zero.

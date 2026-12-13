@@ -137,6 +137,7 @@ class Corpus:
         db_path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = FileLock(safe_path(self.root, "registry", "corpus.lock"), timeout=0)
         self.db_path = db_path
+        self.artifact_guard = None
 
     def __enter__(self):
         self.lock.acquire()
@@ -252,16 +253,21 @@ class Corpus:
         relative = "/".join(parts)
         existing = self.db.execute("SELECT 1 FROM artifacts WHERE path=?", (relative,)).fetchone()
         if existing is None:
-            self.check_space(len(data))
-            if path.exists():
-                if digest(_bounded(path, ARTIFACT_LIMIT)) != hash_value:
-                    raise KnowledgeError("An interrupted acquisition left an invalid artifact.")
-            else:
-                _write(path, data)
-            with self._transaction():
-                self.db.execute(
-                    "INSERT INTO artifacts VALUES(?,?,?,?)", (relative, hash_value, len(data), kind)
-                )
+            guard = (
+                self.artifact_guard(relative, len(data)) if self.artifact_guard else nullcontext()
+            )
+            with guard:
+                self.check_space(len(data))
+                if path.exists():
+                    if digest(_bounded(path, ARTIFACT_LIMIT)) != hash_value:
+                        raise KnowledgeError("An interrupted acquisition left an invalid artifact.")
+                else:
+                    _write(path, data)
+                with self._transaction():
+                    self.db.execute(
+                        "INSERT INTO artifacts VALUES(?,?,?,?)",
+                        (relative, hash_value, len(data), kind),
+                    )
             self.stored_bytes += len(data)
         return relative
 

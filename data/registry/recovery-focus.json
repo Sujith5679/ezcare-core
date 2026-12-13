@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "id": "e1.2-focused-recovery-v1",
+  "scope": "Engineering priorities; no clinical prevalence validation or synonym review.",
+  "focuses": [
+    {
+      "id": "fever",
+      "catalogue_links": [
+        "topic-003"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "fever",
+        "febrile"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "common-cold",
+      "catalogue_links": [
+        "topic-001"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "common cold",
+        "common colds",
+        "rhinovirus"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "influenza",
+      "catalogue_links": [
+        "topic-002"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "influenza"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "cough",
+      "catalogue_links": [
+        "topic-016"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "cough",
+        "coughing"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "headache",
+      "catalogue_links": [
+        "topic-004"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "headache",
+        "headaches"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "migraine",
+      "catalogue_links": [
+        "topic-005"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "migraine",
+        "migraines"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "diarrhoea",
+      "catalogue_links": [
+        "topic-017"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "diarrhoea",
+        "diarrhea",
+        "diarrhoeal",
+        "diarrheal"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "vomiting",
+      "catalogue_links": [
+        "topic-021"
+      ],
+      "link_relation": "related_catalogue_scope_not_equivalent",
+      "terms": [
+        "vomiting",
+        "emesis"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "dehydration",
+      "catalogue_links": [
+        "topic-079"
+      ],
+      "link_relation": "related_catalogue_scope_not_equivalent",
+      "terms": [
+        "dehydration",
+        "dehydrated"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "dengue",
+      "catalogue_links": [
+        "topic-025"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "dengue"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "malaria",
+      "catalogue_links": [
+        "topic-026"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "malaria"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "asthma",
+      "catalogue_links": [
+        "topic-009"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "asthma"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "diabetes",
+      "catalogue_links": [
+        "topic-040"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "diabetes",
+        "diabetic"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "hypertension",
+      "catalogue_links": [
+        "topic-033"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "hypertension",
+        "high blood pressure"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "anaemia",
+      "catalogue_links": [
+        "topic-075"
+      ],
+      "link_relation": "related_catalogue_scope_not_equivalent",
+      "terms": [
+        "anaemia",
+        "anemia",
+        "anaemic",
+        "anemic"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "allergies",
+      "catalogue_links": [
+        "topic-015",
+        "topic-052"
+      ],
+      "link_relation": "related_catalogue_scope_not_equivalent",
+      "terms": [
+        "allergy",
+        "allergies",
+        "allergic rhinitis",
+        "hay fever"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "constipation",
+      "catalogue_links": [
+        "topic-018"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "constipation"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "urinary-tract-infections",
+      "catalogue_links": [
+        "topic-032"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "urinary tract infection",
+        "urinary tract infections"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "heat-illness",
+      "catalogue_links": [
+        "topic-086"
+      ],
+      "link_relation": "engineering_label_equivalence",
+      "terms": [
+        "heat illness",
+        "heat-related illness",
+        "heat stroke",
+        "heatstroke",
+        "heat exhaustion"
+      ],
+      "clinical_review": "pending"
+    },
+    {
+      "id": "skin-infections",
+      "catalogue_links": [
+        "topic-050"
+      ],
+      "link_relation": "related_catalogue_scope_not_equivalent",
+      "terms": [
+        "skin infection",
+        "skin infections",
+        "cutaneous infection",
+        "cutaneous infections",
+        "cellulitis",
+        "impetigo",
+        "tinea"
+      ],
+      "clinical_review": "pending"
+    }
+  ],
+  "constraints": {
+    "documents_per_focus": 10,
+    "candidates_per_aspect": 6,
+    "pool_per_aspect": 24,
+    "span_characters": 12000,
+    "generated_storage_bytes": 67108864
+  }
+}

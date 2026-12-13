@@ -1,5 +1,11 @@
 # Medical sources and reuse
 
+## E1.2 reference recovery
+
+No live acquisition was performed. Existing permitted local artifacts supplied 124 selected references (119 PubMed Central, five Bookshelf), comprising 60 guidelines, five textbook records and 59 reviews. Source versions, CC BY 4.0/3.0 licences, attribution and original publication types remain intact. They were not reclassified as patient education. The original corpus and all source holds are preserved. [Exact spans and measured results](EXISTING_CORPUS_RECOVERY_RESULTS.md)
+
+India affiliation, population/location wording, guideline-jurisdiction candidates and clinical applicability are separate fields. The existing metadata supplied no Hindi/Tamil signal or verified translation. ICMR, Clinical Establishments/MoHFW, NHM, NCVBDC and NCDC [proposals](INDIA_SOURCE_PROPOSALS.md) require separate authorization before publisher access. Three NLM drafts are superseded by [one unsent request](NLM_PERMISSION_REQUEST.md).
+
 ## E1 bounded government and Wayne intake — 2026-12-12
 
 The owner-approved initial acquisition executed through exact URL manifests and E's existing journal/review workflow. Three SA medical bodies were retained with conflicting item BY-NC-ND declarations; the global CC BY 4.0 notice did not clear them. Health New Zealand's robots policy disallows EzCare; its medical pages remained unrequested. Wayne's individually approved PDF destination returned 403. All three new source registry entries are disabled, and no existing source permission changed. [Rights, actual URLs, checksums and source outcomes](PATIENT_CENTRIC_ACQUISITION_RESULTS.md)

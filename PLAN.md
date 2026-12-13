@@ -1,5 +1,13 @@
 # Core development plan
 
+## V0.2.2-E1.2 implementation scope
+
+Verified for owner review: all 25,595 metadata candidates rechecked; 124 selected documents and 396 eligible source-span candidates across 20 focused views, with zero reviewed aspects or patient-education documents. The five acquisition review findings are addressed; 575 backend and 26 frontend tests and repository checks passed. The 200-document pilot and A4 authority are unchanged. [Results, exclusions, timings and proposed cohort](docs/knowledge/EXISTING_CORPUS_RECOVERY_RESULTS.md). Selective indexing, live Indian acquisition and E2 remain disabled pending separate owner review.
+
+Owner-authorized offline recovery starts from committed E1 results at `f1016fd`. Recheck the complete 25,595-record metadata pool against current A4/current-source authority, then select actual permitted source spans for 20 engineering-priority views of the unchanged 100-topic catalogue. Preserve professional-reference, research and patient-education classifications, all clinical qualifications and pending review. Separate India affiliation, study population/location, guideline jurisdiction and reviewed applicability. Generate only local ignored manifests, aspect candidates, exclusions, India inventory and a proposed selective-indexing cohort.
+
+Address exact licence recognition/conflicts, one staging/canonical storage cap, interruption-safe transfer accounting, cancellable bounded DNS/socket/reading execution and immutable manifest authorization. Targeted synthetic regressions must prove these fixes. Re-run backend/frontend regressions and verify unchanged B2 authority, data and vector fingerprints. Prepare exact Indian-source authorization proposals and one consolidated NLM draft; no correspondence, publisher access, embeddings, indexing, clinical approval, E2, commits or pushes. F06 and all release gates remain open.
+
 ## E1 approved acquisition continuation — 2026-12-12
 
 The owner accepted investigation and authorized bounded government acquisition plus separately confirmed exact Wayne PDF routes. The initial batch executed: three SA medical raw objects were retained with conflicting item rights; zero new documents passed normalization or offline-index eligibility. NZ automated access and Wayne PDF access are blocked. The usable patient-education objective remains open. [Results and tested commands](docs/knowledge/PATIENT_CENTRIC_ACQUISITION_RESULTS.md)

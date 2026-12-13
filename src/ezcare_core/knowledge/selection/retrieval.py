@@ -15,7 +15,7 @@ from ..structured.contracts import ASPECTS, Aspect, Contract, Lookup
 from ..structured.importer import validate_inputs
 from ..structured.service import Service, resolve_topic
 from ..structured.store import Store
-from . import index
+from . import execution_db as index
 
 
 class OfflineRequest(Contract):
@@ -48,6 +48,7 @@ class OfflineRetrieval:
         embedding=None,
         read=None,
         generation=None,
+        approved_manifest=None,
     ):
         self.root, self.store, self.authority, self.verify_inputs = (
             root,
@@ -58,6 +59,7 @@ class OfflineRetrieval:
         self.synthetic, self.embedding = synthetic, embedding
         self.read = read or (lambda p: index.call("hybrid", [p])[0])
         self.generation = generation or (lambda: review_generation(root))
+        self.approved_manifest = approved_manifest
 
     def run(self, request):
         q = (
@@ -101,7 +103,29 @@ class OfflineRetrieval:
             ).lookup(Lookup(**kwargs)) | {"path": "structured", "review_mode": q.mode}
         # No query encoder, real DB staging or activation is wired for medical data in E3.
         docs = [row[0] for row in self.store.db.execute("select distinct document from evidence")]
-        if not self.synthetic or any(not doc.startswith("synthetic:e3-") for doc in docs):
+        generation = self.generation
+        embedding_space = "e3-synthetic-384"
+        if self.approved_manifest:
+            from .execution import require_approval
+            from .execution_manifest import validate
+            from .execution_staging import authority, config_id
+
+            require_approval(self.root, self.approved_manifest, "retrieval_smoke")
+            require_approval(self.root, self.approved_manifest, "activate")
+            executable, _ = validate(self.root, self.approved_manifest)
+            if not any(
+                q.query == case["query"]
+                and q.topic == case["focus"]
+                and list(q.aspects) == case["aspects"]
+                for case in executable["smoke_queries"]
+            ):
+                return empty | {"outcome": "query_outside_approved_smoke_scope"}
+            embedding_space = config_id(self.approved_manifest)
+
+            def generation():
+                current, _ = validate(self.root, self.approved_manifest, check_runtime=False)
+                return authority(current, self.approved_manifest)
+        elif not self.synthetic or any(not doc.startswith("synthetic:e3-") for doc in docs):
             return empty | {"outcome": "medical_index_and_real_embeddings_not_authorized"}
         if q.path != "lexical" and self.embedding is None:
             return empty | {"outcome": "synthetic_embedding_unavailable"}
@@ -113,15 +137,31 @@ class OfflineRetrieval:
         associations = self.store.associations(focus["id"], q.aspects)
         context_pool = {}
         bound_records = {}
-        original_generation = self.generation()
+        original_generation = generation()
         try:
             with self.authority(self.root, meta["inputs"]["a4"]) as access:
                 scope = Scope(mode=q.mode, collections=q.collections)
+                eligible = []
+                for association, decision in associations:
+                    record, lifecycle, _ = self.store.evidence(association.evidence)
+                    try:
+                        Eligibility(access).check(
+                            record, decision, lifecycle, scope=scope, budget=q.context_characters
+                        )
+                    except Unavailable:
+                        continue
+                    eligible.append((association, decision))
+                associations = eligible
+                permitted_ids = {a.id for a, _ in associations}
+                if not permitted_ids:
+                    raise Unavailable("current_aspect_pool_or_review_denied")
 
                 def metadata(row):
                     matched = []
                     matched_record = None
                     for association, decision in associations:
+                        if association.id not in row.get("association_ids", []):
+                            continue
                         r, lifecycle, _ = self.store.evidence(association.evidence)
                         if (
                             r.source.document_id != row["doc"]
@@ -175,7 +215,20 @@ class OfflineRetrieval:
                     }
 
                 def read(payload):
-                    response = self.read(payload | {"mode": q.mode, "aspects": q.aspects})
+                    response = self.read(
+                        payload
+                        | {
+                            "mode": q.mode,
+                            "aspects": q.aspects,
+                            "focus": focus["id"],
+                            "associations": sorted(permitted_ids),
+                        }
+                    )
+                    if payload["action"] in {"exact", "ann", "lexical", "context"}:
+                        for row in response["result"]:
+                            bindings = set(row.get("association_ids", []))
+                            if not bindings or not bindings.issubset(permitted_ids):
+                                raise Unavailable("pre_ranking_association_scope_violation")
                     if payload["action"] == "context":
                         # C caches publication metadata per version; validate every slice here.
                         for row in response["result"]:
@@ -183,7 +236,7 @@ class OfflineRetrieval:
                     return response
 
                 config = Config(
-                    embedding_space="e3-synthetic-384",
+                    embedding_space=embedding_space,
                     dense="off" if q.path == "lexical" else "exact",
                     lexical="off" if q.path == "dense" else "weighted",
                     top_k=q.limit,
@@ -198,13 +251,13 @@ class OfflineRetrieval:
                     self.root,
                     embedding=self.embedding,
                     db_read=read,
-                    authority=self.generation,
+                    authority=generation,
                     metadata=metadata,
                 ).run(Request(q.query, q.collections, filters), config)
             with self.authority(self.root, meta["inputs"]["a4"]) as final:
                 for r, decision, lifecycle in bound_records.values():
                     Eligibility(final).check(r, decision, lifecycle, scope=scope)
-            if self.generation() != original_generation:
+            if generation() != original_generation:
                 raise Unavailable("review_or_lifecycle_generation_changed")
             payload = asdict(result)
             for row in payload["passages"]:

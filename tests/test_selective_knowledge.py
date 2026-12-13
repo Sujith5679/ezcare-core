@@ -399,6 +399,7 @@ def indexed_fixture(tmp_path):
         "heading": "Marker",
         "jurisdiction": "international",
         "collections": ["clinical_guidelines"],
+        "association_ids": [association.id],
     }
     calls = []
 

@@ -1,5 +1,7 @@
 # EzCare Core
 
+E3.1 implements the bounded offline executor, approval-bound experiment database, pre-ranking scopes and association-specific context checks. **766 backend and 26 frontend tests passed; final executable validation and B2 fingerprint comparison remain pending.** No medical embeddings or activation were performed or approved. [Executor results, outstanding checks and commands](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)
+
 E3 preparation adds shared offline eligibility and a selective-index proposal over the accepted 124-document cohort. The recommended C layout has **595 proposed child embeddings**, recorded context dependencies and explicit protected-unit gaps. **No real vectors or medical activation are authorized or performed.** From Core, run `.\.venv\Scripts\ezcare-knowledge.exe selection investigate`, `selection prepare`, `selection validate` or `selection lookup fever --aspect precautions`. [Architecture](docs/knowledge/SELECTIVE_INDEXING_ARCHITECTURE.md) · [Results, exact authorization proposal and commands](docs/knowledge/SELECTIVE_INDEXING_RESULTS.md)
 
 E3 passed **713 backend tests (71 new)**, **26 frontend tests**, 30 actual PostgreSQL fixture scenarios, lint, formatting, TypeScript and build. All 808 owner technical decisions and clinical reviews remain pending. The separate synthetic database exercises retrieval/lifecycle behavior; real medical dense/hybrid lookup reports not authorized. E4, chatbot integration, publisher/provider calls and F06/authentication/release acceptance remain separate gates.

@@ -1,5 +1,11 @@
 # Core V0.1 implementation
 
+## V0.2.2-E3.1 executor — final verification pending
+
+`knowledge/selection/execution*.py`, `scripts/run_selective_execution.py` and the E3.1 SQL overlay implement exact approval scopes, model/runtime/source pins, bounded workers, finite normalized float32 checks, interruption-safe checkpoints and candidate-only staging/activation in `ezcare_e3_experiment`. Retrieval forwards explicit topic/aspect/association scope before ranking, and SQL context dependencies are association-specific. The historical E3 artifact and fixture database remain separate.
+
+766 backend tests, 26 frontend tests, 27 new PostgreSQL scenarios and the 30 existing scenarios passed, with lint/format/type/build. Final manifest validation and the final B2 fingerprint comparison are outstanding following a usage-limit failure in automatic approval review. No real medical execution approval, medical embeddings, clinical retrieval, chatbot integration, commits or pushes occurred. [Current execution report](knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md). F06 and all release gates remain open.
+
 ## V0.2.2-E3 selection and selective indexing preparation
 
 `knowledge/eligibility.py` supplies the shared operation/review/collection policy used by E2 lookup and `knowledge/selection/retrieval.py`, which wraps C's existing retrieval service. E2 remains the reference path; vector execution is synthetic-only. `selection/{investigation,planning,evaluation,cli}.py` supplies review aids, pinned-tokenizer A/B/C comparisons, exact bounded manifests and null-label source-family evaluation preparation.

@@ -19,6 +19,7 @@ from .medlineplus import MedlinePlus
 from .pipeline import Pipeline
 from .registry import APPROVED_ID, CATALOG, PROJECT_ROOT, KnowledgeError, load_registry, safe_path
 from .selection import cli as selection_cli
+from .selection import execution_cli
 from .structured import cli as structured_cli
 
 
@@ -117,10 +118,13 @@ def _parser() -> argparse.ArgumentParser:
     controlled_cli.add_command(commands)
     structured_cli.add_command(commands)
     selection_cli.add_command(commands)
+    execution_cli.add_command(commands)
     return parser
 
 
 def _run(args: argparse.Namespace) -> dict | str:
+    if args.command == "execution":
+        return execution_cli.run(args)
     if args.command == "selection":
         return selection_cli.run(args)
     if args.command == "structured":

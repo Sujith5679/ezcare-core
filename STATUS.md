@@ -1,5 +1,13 @@
 # Core status
 
+## V0.2.2-E3.1 implemented; final verification pending — 2026-12-13
+
+The executor and GitHub-review remediations are implemented. Verification passed **766 backend tests (53 new E3.1 cases)**, **26 frontend tests**, lint/format/type/build, 30 existing PostgreSQL scenarios and 27 new scope/context/approval scenarios. Fixed nonclinical inputs exercised the existing pinned BGE runtime; no recovered medical text was embedded. [Actual results and outstanding checks](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)
+
+Preparation generated executable checksum `41d2844bc41069b72897cc43c59ec48a6574d058ba58fda005e38546b96491f5`, with 595 proposed children and 1,422 association bindings. **Final executable validation and the final B2 fingerprint comparison are pending**, so this milestone is not finalized and the checksum is not yet presented as a finalized authorization request. Automatic approval review failed on a runtime-inspection command because of the account usage limit. The historical E3 preparation artifact is preserved; no real owner execution approval exists.
+
+The separate `ezcare_e3_experiment` schema supports approval-bound candidate staging/activation, pre-ranking topic/aspect/collection/review scope and association-specific context. Synthetic SQL writes are rolled back. All 808 real owner decisions remain pending; clinical retrieval is disabled. No medical embeddings, activation, downloads, publisher/provider calls, source-rights changes, chatbot integration, E4, commits or pushes occurred. F06 and all security/release gates remain open.
+
 ## V0.2.2-E3 preparation ready for owner review — 2026-12-13
 
 The owner accepted E2 at `11b2135`. E3 investigated all **808 associations**, prioritizing **124 safety mappings / 106 spans**. Automated findings remain separate from the retained 20 and additional 12 source-inspection proposals: **15 proposed rejections / 17 context-required proposals**, with zero applied owner decisions or clinical approvals. [Findings and measured proposal](docs/knowledge/SELECTIVE_INDEXING_RESULTS.md)

@@ -1,5 +1,13 @@
 # Core development plan
 
+## V0.2.2-E3.1 executor implementation authorization
+
+Implementation and synthetic verification passed: 766 backend / 26 frontend tests, 53 new Python cases and 27 new actual PostgreSQL scenarios alongside the 30 existing scenarios. Final executable-manifest validation and the final B2 fingerprint comparison are outstanding after a usage-limit failure in automatic approval review. [Current results and required finalization](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md). No real execution approval is inferred; the milestone remains unfinished until those checks and the final authorization handoff are complete.
+
+E3 revision `c97be79` is accepted. Implement and synthetically verify the bounded offline executor, pre-ranking topic/aspect/collection/review scope, association-specific context dependencies, complete dependency pins, resumable exact vector checkpoints and the separate `ezcare_e3_experiment` database. Preserve preparation SHA `7bc8fa30b54d30b6b96b97aac81781bdd1e659941e2c8ed11803f46a09bba327` as historical evidence; it grants no real execution approval.
+
+Create a new executable manifest binding all code/runtime/model/source/review dependencies and resource limits. Before real embeddings or activation, print its exact checksum, counts, caps and changed dependencies, then require separate explicit owner approval. Current authorization stops after synthetic verification and preparation of that review artifact. Preserve all 808 pending owner decisions, the 320-question suite, all recorded coverage gaps, F06 and release gates. No publisher/provider calls, downloads, source-rights changes, real embeddings, clinical approval, chatbot integration, E4, commits or pushes.
+
 ## V0.2.2-E3 approved preparation
 
 Implemented for owner review: shared eligibility, all-association investigation, 12 additional unapplied safety proposals, measured A/B/C layouts, exact C manifest/model configurations, source-family-separated E4 question preparation, common E2/C retrieval adapter, and a separate synthetic-only PostgreSQL schema reusing B2 migrations. Verification passed 713 backend and 26 frontend tests, 30 actual SQL scenarios and repository checks. [Exact results and remaining gates](docs/knowledge/SELECTIVE_INDEXING_RESULTS.md). Real medical indexing and E4 remain disabled pending separate approval.

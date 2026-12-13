@@ -4,6 +4,7 @@ import json
 import time
 
 from ..documents import digest
+from ..eligibility import Eligibility, collections
 from ..registry import KnowledgeError
 from .authority import Authority, Unavailable
 from .contracts import Lookup
@@ -49,16 +50,6 @@ def resolve_topic(store, query):
             [json.loads(terms[0][1])],
         )
     return None, "unknown_or_unverified_terminology", []
-
-
-def collections(record):
-    values = {record.collection}
-    if record.source_type == "guidelines":
-        values.add("clinical_guidelines")
-    if record.source_type in {"nursing_textbook", "textbook"}:
-        values.add("medical_references")
-    # Author affiliation and unreviewed country cues grant no Indian applicability.
-    return values
 
 
 class Service:
@@ -178,7 +169,7 @@ class Service:
                         try:
                             context = resolved.get(record.id)
                             if context is None:
-                                context = access.inspect(record, 100000)
+                                context = Eligibility(access).check(record, decision, lifecycle)
                                 resolved[record.id] = context
                             if context["outcome"] != "source_context_verified":
                                 rejected.append("required_context_unavailable_or_oversize")

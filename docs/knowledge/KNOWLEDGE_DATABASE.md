@@ -1,5 +1,7 @@
 # V0.2.2-B2 medical knowledge database
 
+E3 preparation reuses this implementation in a separate synthetic-only database with namespace/role adaptation and a review/context/checksum overlay. Active B2 data, original migrations, cohort, manifest and retrieval algorithms are unchanged. This is not authorization for medical selective indexing. [E3 architecture](SELECTIVE_INDEXING_ARCHITECTURE.md) · [Measured proposal](SELECTIVE_INDEXING_RESULTS.md)
+
 The owner approved only the pinned 200-document B1.1 cohort. The B2 registry contains the exact source IDs, and a database allowlist independently restricts accepted document identities. The offline CLI runs against the existing pinned Supabase PostgreSQL 17.12 image and pgvector 0.8.2 on a separate local volume with Docker networking disabled and PostgreSQL TCP listeners disabled. It uses the Docker-controlled Unix socket and the image's migration role only in the isolated pilot. The Supabase Data API configuration continues to expose only `app_api`. This pilot shares no application database, Auth state, patient data or application credentials. F06 remains open.
 
 ## Entities and collection scope

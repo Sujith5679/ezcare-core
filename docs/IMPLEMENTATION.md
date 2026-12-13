@@ -1,5 +1,13 @@
 # Core V0.1 implementation
 
+## V0.2.2-E3 selection and selective indexing preparation
+
+`knowledge/eligibility.py` supplies the shared operation/review/collection policy used by E2 lookup and `knowledge/selection/retrieval.py`, which wraps C's existing retrieval service. E2 remains the reference path; vector execution is synthetic-only. `selection/{investigation,planning,evaluation,cli}.py` supplies review aids, pinned-tokenizer A/B/C comparisons, exact bounded manifests and null-label source-family evaluation preparation.
+
+`selection/index.py` reuses the existing socket transport and B2 migration templates in a separate database. `supabase/experiments/e3_selection.sql` adds synthetic-only manifests, review/context scope and vector checksums; `supabase/tests/e3_selection.sql` exercises actual PostgreSQL lifecycle/roles with rollback-only fixtures. Original B2 migrations, active data and C/D algorithms are unchanged. No application route, runtime dependency, weight download, real vector uploader or medical activation command is added.
+
+Verification passed 713 backend tests, including 71 E3 cases, 26 frontend tests, 30 actual SQL fixture scenarios and lint/format/type/build checks. The C proposal has 595 children / 391 local parents. No relevance decision or clinical approval is automatic. [Architecture](knowledge/SELECTIVE_INDEXING_ARCHITECTURE.md) · [Eligibility](knowledge/UNIFIED_EVIDENCE_ELIGIBILITY.md) · [Results and commands](knowledge/SELECTIVE_INDEXING_RESULTS.md). F06 and all release gates remain open; E4 is not started.
+
 ## V0.2.2-E2 structured medical evidence — 2026-12-13
 
 The accepted E1.2 cohort now has a versioned pointer-only SQLite registry under `data/corpus/structured-e2/`. The `knowledge/structured` package implements typed contracts, idempotent bounded import, technical review/lifecycle receipts, exact topic and reviewed-synonym routing, multiple aspects, source/version/collection filters, aspect-aware ranking and current-source/context resolution. It is a local CLI/library and adds no application route, service, dependency, graph database or vector index.

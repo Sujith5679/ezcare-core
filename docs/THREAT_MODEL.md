@@ -1,5 +1,11 @@
 # EzCare Core V0.1 threat model
 
+## E3 preparation and experimental retrieval boundary
+
+Shared operation-specific eligibility rejects unapproved operations, unknown/conflicting/held rights, rejected mappings, non-current lifecycle, wrong collections and unavailable clinical mode. Existing source permissions are not expanded. Current A4/source hashes, section/privacy gates, attribution and required context remain mandatory. The E3 adapter validates every returned slice before exposure, pools recorded context within budget and discards output on final source/review-generation failure. No persistent authority cache is added.
+
+The separate E3 PostgreSQL database reuses B2 migrations with NOLOGIN roles, forced RLS and checked synthetic-only staging. Request roles have no schema access; reader/indexer roles have no table grants or internal-function access. Context dependencies, vector checksums and review/lifecycle snapshots restrict historical indexes and rollback. Thirty actual SQL fixture scenarios pass. These checks do not establish database-owner isolation or close F06/Auth/release acceptance. No real medical encoder, activation command, public retrieval endpoint or chatbot integration exists. [Eligibility](knowledge/UNIFIED_EVIDENCE_ELIGIBILITY.md) · [Architecture](knowledge/SELECTIVE_INDEXING_ARCHITECTURE.md)
+
 ## E2 structured reference boundary
 
 The owner-operated structured registry stores source pointers and review metadata, not medical excerpt bodies. Initial and fresh final lookup authority revalidate current A4/source versions, permissions, file/content hashes, metadata, section gates and required ancestor/qualification context. Lost authority or context fails closed; cached recovery excerpts cannot reopen a held section. Aggregate context limits withhold incomplete evidence rather than truncating medical context. Technical review receipts bind exact revisions and never confer clinical approval. Local lifecycle flags can deny a pointer but cannot reopen A4-denied material.

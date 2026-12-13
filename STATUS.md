@@ -1,5 +1,17 @@
 # Core status
 
+## V0.2.2-E3 preparation ready for owner review — 2026-12-13
+
+The owner accepted E2 at `11b2135`. E3 investigated all **808 associations**, prioritizing **124 safety mappings / 106 spans**. Automated findings remain separate from the retained 20 and additional 12 source-inspection proposals: **15 proposed rejections / 17 context-required proposals**, with zero applied owner decisions or clinical approvals. [Findings and measured proposal](docs/knowledge/SELECTIVE_INDEXING_RESULTS.md)
+
+Shared operation-specific eligibility protects structured lookup and the E3 adapter over the existing C retrieval service. Candidate, technical and unavailable clinical modes remain distinct. Current A4, exact source/rights/section/context checks and fresh final revalidation are retained. Patient education, verified Indian knowledge, real verified synonyms and Hindi/Tamil coverage remain unavailable.
+
+The A/B/C dry runs produced **6,112 / 735 / 595 children**. C is proposed for offline research with complete recorded context dependencies and explicit oversized-unit gaps. Manifest SHA-256: `7bc8fa30b54d30b6b96b97aac81781bdd1e659941e2c8ed11803f46a09bba327`. All real execution flags remain false. The separate `ezcare_e3_fixture` database reuses B2 migrations and scoped roles; 30 rollback-only SQL scenarios passed. No fixture vector/index is retained.
+
+Verification passed **713 backend tests (71 new E3 cases)**, **26 frontend tests**, Ruff lint/format, ESLint, TypeScript and build. Common structured lookup across 20 topics measured P50 3,968.888 ms / P95 4,274.131 ms on this run; checks remain uncached across requests. The question suite contains 320 unadjudicated questions, 72 development / 52 frozen source documents, and independent leakage/relevance review gates before E4 scoring or tuning.
+
+No publisher/provider calls, real vectors, medical activation, chatbot integration, E4, commits or pushes occurred. F06, authentication and all clinical/security/release gates remain open. The five India proposals and NLM draft are unchanged and unsent. Stop after E3 preparation for owner review.
+
 ## V0.2.2-E2 ready for owner review — 2026-12-13
 
 The owner accepted E1.2 at `a5a3f9d` and authorized the local structured engine. E2 imported **396 source-pointer records from 124 documents and 808 focus/aspect associations**, with 100 catalogue topics, 20 populated focus views, 180 automated candidate cells and zero verified medical aspects/synonyms. Related, non-equivalent catalogue links remain distinct. No patient-education or Hindi/Tamil coverage was claimed. [Actual results](docs/knowledge/STRUCTURED_KNOWLEDGE_RESULTS.md)

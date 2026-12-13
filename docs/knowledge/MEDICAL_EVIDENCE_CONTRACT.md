@@ -26,6 +26,8 @@ Publication/revision dates describe publisher metadata, not verified medical cur
 
 ## Operation eligibility and lookup outcomes
 
+E3 shares the operation/review/collection policy with its adapter over vector retrieval. The v1 evidence records and their operation grants remain unchanged. Offline `index_plan` is bounded source-context/layout analysis and grants no real embedding or activation permission. Candidate, technical and unavailable clinical modes remain distinct. [Unified E3 eligibility](UNIFIED_EVIDENCE_ELIGIBILITY.md)
+
 The E2 scope permits only `offline_lookup` and `source_context_inspection`, conditional on fresh authority and permissions. It grants no embedding, public redistribution, answer-generation or clinical-use operation. A permissive source licence does not expand the owner's current workflow authorization. Existing NLM, NIH, Indian/WHO and publisher-access holds remain unchanged.
 
 Lookups return `candidate_evidence`, explicit unknown/ambiguous/unpopulated scope, unavailable evidence, insufficient context, or current-authority/source denial. Returned rows remain visibly unreviewed candidates even after technical acceptance; `verified_medical_knowledge` remains false. Rejected associations and withdrawn/superseded pointers are withheld. `accepted_only` currently returns no actual evidence because the owner has applied no technical acceptances.

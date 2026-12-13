@@ -1,5 +1,13 @@
 # Core development plan
 
+## V0.2.2-E3 approved preparation
+
+Implemented for owner review: shared eligibility, all-association investigation, 12 additional unapplied safety proposals, measured A/B/C layouts, exact C manifest/model configurations, source-family-separated E4 question preparation, common E2/C retrieval adapter, and a separate synthetic-only PostgreSQL schema reusing B2 migrations. Verification passed 713 backend and 26 frontend tests, 30 actual SQL scenarios and repository checks. [Exact results and remaining gates](docs/knowledge/SELECTIVE_INDEXING_RESULTS.md). Real medical indexing and E4 remain disabled pending separate approval.
+
+The owner accepted E2 at `11b2135` and authorized E3 preparation: investigate all 808 associations with safety first; share operation-specific eligibility across structured and vector lookup; compare three layouts over at most the accepted 124 documents; prepare exact model/cohort/resource manifests; reuse the B2/C retrieval implementation in an isolated experimental database with synthetic vectors only. No technical decisions or clinical approvals are applied automatically.
+
+Acceptance requires current-source/context and rights checks, distinct candidate/technical/future-clinical modes, collection boundaries, versioned manifests, actual synthetic PostgreSQL role/lifecycle tests, source-separated development/frozen evaluation preparation, backend/frontend regressions, and unchanged active B2 fingerprints. Real embeddings, medical index activation, downloads, publisher/provider calls, chatbot integration, E4, commits and pushes remain disabled. F06 and all prior security/clinical/release gates remain open. Record actual results and an exact authorization proposal before stopping for owner review.
+
 ## V0.2.2-E2 approved implementation
 
 Implemented and verified for owner review: 396 pointer records, 808 associations, 100 catalogue topics and 20 focus views; all technical/clinical decisions pending. All 396 contexts validated; 179/180 cells resolved within the evaluation budget. Source-linked proposals expose semantic false positives without automatic approval. The 642 backend/26 frontend regressions and repository checks passed, with unchanged B2 fingerprints and no model/embedding/provider activity. [Results and remaining acceptance gates](docs/knowledge/STRUCTURED_KNOWLEDGE_RESULTS.md). E3 is not authorized by this completion.

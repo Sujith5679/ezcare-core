@@ -1,0 +1,223 @@
+"""Common offline adapter: E2 remains the reference path; C supplies vector/FTS/RRF."""
+
+from dataclasses import asdict
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+from ..documents import canonical, digest
+from ..eligibility import Eligibility, Scope
+from ..registry import KnowledgeError
+from ..retrieval.contracts import COLLECTIONS, Config, Request
+from ..retrieval.service import RetrievalService
+from ..structured.authority import Authority, Unavailable
+from ..structured.contracts import ASPECTS, Aspect, Contract, Lookup
+from ..structured.importer import validate_inputs
+from ..structured.service import Service, resolve_topic
+from ..structured.store import Store
+from . import index
+
+
+class OfflineRequest(Contract):
+    topic: Annotated[str, Field(min_length=1, max_length=120)]
+    query: Annotated[str, Field(min_length=1, max_length=1000)] = "source-linked evidence"
+    path: Literal["structured", "dense", "lexical", "hybrid"] = "structured"
+    mode: Literal["offline_candidate", "technical", "clinical"] = "offline_candidate"
+    aspects: tuple[Aspect, ...] = ASPECTS
+    collections: tuple[str, ...] = ()
+    source: str | None = None
+    version: str | None = None
+    context_characters: Annotated[int, Field(strict=True, ge=0, le=100000)] = 32000
+    limit: Annotated[int, Field(strict=True, ge=1, le=20)] = 3
+
+
+def review_generation(root):
+    with Store(root) as current:
+        return digest(canonical(current.queue()))
+
+
+class OfflineRetrieval:
+    def __init__(
+        self,
+        root,
+        store,
+        *,
+        authority=Authority,
+        verify_inputs=validate_inputs,
+        synthetic=False,
+        embedding=None,
+        read=None,
+        generation=None,
+    ):
+        self.root, self.store, self.authority, self.verify_inputs = (
+            root,
+            store,
+            authority,
+            verify_inputs,
+        )
+        self.synthetic, self.embedding = synthetic, embedding
+        self.read = read or (lambda p: index.call("hybrid", [p])[0])
+        self.generation = generation or (lambda: review_generation(root))
+
+    def run(self, request):
+        q = (
+            request
+            if isinstance(request, OfflineRequest)
+            else OfflineRequest.model_validate(request)
+        )
+        empty = {
+            "contract": "ezcare.offline-evidence.e3.1",
+            "path": q.path,
+            "mode": q.mode,
+            "results": {},
+            "source_context": [],
+            "clinical_review": "pending",
+            "answers_generated": 0,
+        }
+        if (
+            set(q.collections) - set(COLLECTIONS)
+            or not q.aspects
+            or len(set(q.aspects)) != len(q.aspects)
+        ):
+            return empty | {"outcome": "invalid_scope"}
+        if q.mode == "clinical":
+            return empty | {"outcome": "clinical_authorization_unavailable"}
+        if q.path == "structured":
+            kwargs = dict(
+                topic=q.topic,
+                aspects=q.aspects,
+                collections=q.collections,
+                sources=(q.source,) if q.source else (),
+                versions=(q.version,) if q.version else (),
+                limit=q.limit,
+                context_characters=q.context_characters,
+                accepted_only=q.mode == "technical",
+            )
+            # A terminology-only request is explicit unavailable rather than clinical evidence.
+            if "medical_terminology" in q.collections:
+                return empty | {"outcome": "verified_topic_terminology_unavailable"}
+            return Service(
+                self.root, self.store, authority=self.authority, verify_inputs=self.verify_inputs
+            ).lookup(Lookup(**kwargs)) | {"path": "structured", "review_mode": q.mode}
+        # No query encoder, real DB staging or activation is wired for medical data in E3.
+        docs = [row[0] for row in self.store.db.execute("select distinct document from evidence")]
+        if not self.synthetic or any(not doc.startswith("synthetic:e3-") for doc in docs):
+            return empty | {"outcome": "medical_index_and_real_embeddings_not_authorized"}
+        if q.path != "lexical" and self.embedding is None:
+            return empty | {"outcome": "synthetic_embedding_unavailable"}
+        meta = self.store.metadata()
+        self.verify_inputs(self.root, meta)
+        focus, route, _ = resolve_topic(self.store, q.topic)
+        if focus is None:
+            return empty | {"outcome": route}
+        associations = self.store.associations(focus["id"], q.aspects)
+        context_pool = {}
+        bound_records = {}
+        original_generation = self.generation()
+        try:
+            with self.authority(self.root, meta["inputs"]["a4"]) as access:
+                scope = Scope(mode=q.mode, collections=q.collections)
+
+                def metadata(row):
+                    matched = []
+                    matched_record = None
+                    for association, decision in associations:
+                        r, lifecycle, _ = self.store.evidence(association.evidence)
+                        if (
+                            r.source.document_id != row["doc"]
+                            or r.source.source_version != row["version"]
+                            or r.section != row["ordinal"]
+                            or r.start >= row["end_at"]
+                            or r.end <= row["start_at"]
+                        ):
+                            continue
+                        try:
+                            Eligibility(access).check(r, decision, lifecycle, scope=scope)
+                        except Unavailable:
+                            continue
+                        _, _, allowed, safe = access.load(r.source, r.quality_hash)
+                        text = safe.get(row["ordinal"], "")
+                        if (
+                            row["ordinal"] not in allowed
+                            or not 0
+                            <= row["pstart"]
+                            <= row["start_at"]
+                            < row["end_at"]
+                            <= row["pend"]
+                            <= len(text)
+                            or text[row["start_at"] : row["end_at"]] != row["body"]
+                            or text[row["pstart"] : row["pend"]] != row["parent_text"]
+                        ):
+                            raise Unavailable("vector_source_slice_mismatch")
+                        resolution = access.inspect(r, 100000, include_text=True)
+                        for part in resolution["context"]:
+                            key = (
+                                r.source.document_id,
+                                r.source.source_version,
+                                part["section"],
+                                part["sha256"],
+                            )
+                            context_pool[key] = {
+                                "document": r.source.document_id,
+                                "version": r.source.source_version,
+                                **part,
+                            }
+                        bound_records[r.id] = (r, decision, lifecycle)
+                        matched_record = r
+                        matched.append(association.id)
+                    if not matched:
+                        raise Unavailable("current_aspect_pool_or_review_denied")
+                    if sum(len(p["text"]) for p in context_pool.values()) > q.context_characters:
+                        raise Unavailable("required_context_budget_insufficient")
+                    return matched_record.source_url, {
+                        "associations": matched,
+                        "clinical_review": "pending",
+                    }
+
+                def read(payload):
+                    response = self.read(payload | {"mode": q.mode, "aspects": q.aspects})
+                    if payload["action"] == "context":
+                        # C caches publication metadata per version; validate every slice here.
+                        for row in response["result"]:
+                            metadata(row)
+                    return response
+
+                config = Config(
+                    embedding_space="e3-synthetic-384",
+                    dense="off" if q.path == "lexical" else "exact",
+                    lexical="off" if q.path == "dense" else "weighted",
+                    top_k=q.limit,
+                    parent_budget=32000,
+                )
+                filters = {
+                    key: value
+                    for key, value in {"source": q.source, "version": q.version}.items()
+                    if value
+                }
+                result = RetrievalService(
+                    self.root,
+                    embedding=self.embedding,
+                    db_read=read,
+                    authority=self.generation,
+                    metadata=metadata,
+                ).run(Request(q.query, q.collections, filters), config)
+            with self.authority(self.root, meta["inputs"]["a4"]) as final:
+                for r, decision, lifecycle in bound_records.values():
+                    Eligibility(final).check(r, decision, lifecycle, scope=scope)
+            if self.generation() != original_generation:
+                raise Unavailable("review_or_lifecycle_generation_changed")
+            payload = asdict(result)
+            for row in payload["passages"]:
+                row.pop("child_text")
+            for row in payload["parents"]:
+                row.pop("text")
+            return empty | {
+                "outcome": "candidate_evidence"
+                if result.passages
+                else "unavailable_or_insufficient_evidence",
+                "results": payload,
+                "source_context": list(context_pool.values()),
+                "context_characters": sum(len(p["text"]) for p in context_pool.values()),
+            }
+        except (KnowledgeError, OSError, ValueError):
+            return empty | {"outcome": "current_source_review_or_context_unavailable"}

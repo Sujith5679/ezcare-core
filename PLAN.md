@@ -1,5 +1,15 @@
 # Core development plan
 
+## V0.2.2-E4 authorized preparation — 2026-12-14
+
+The owner accepted E3.1 execution at `93c17ad` and authorized Core-only E4 evaluation framework implementation, deterministic/synthetic verification, independent adjudication preparation and exact experiment proposals. Preserve all completed E3.1/B2 data, implementation provenance, manifest/approval/checkpoint/deadline/results and 808 pending decisions. Do not inherit the expired execution authority.
+
+Acceptance: immutable dataset and source-family partition checks; blinded review materials for all 124 safety associations first; genuine pinned-runtime query encoding with separate scope/count/deadline guards; equivalent pre-ranking source/association/collection scope; metric arithmetic with no null/proposed ground truth; all nine synthetic retrieval comparisons; profiling of integrity versus retrieval stages; unchanged database/vector fingerprints; four E4 documents and an exact phased resource/authorization proposal. Review the 320 inherited questions, duplication/leakage, hard negatives, missing evidence, negation, population/jurisdiction and language limitations. Source and model bytes remain locally pinned; no downloads, publisher/provider calls, medical answers, real patient data, technical/clinical promotion, application integration, commits or pushes.
+
+The initial separate execution proposal is `baseline20`: 20 BGE-small natural-query vectors / 362 tokens / zero passage vectors, then 100 read-only comparisons under distinct approvals. Independent labels and publication-family clearance remain prerequisites for medical evaluation. Optional ablations and M3/Qwen model-specific indexing remain separately gated, with exact preparation budgets. Stop at owner review; do not begin E5. [Architecture](docs/knowledge/RETRIEVAL_EVALUATION_ARCHITECTURE.md) · [Verification, limitations and exact proposal](docs/knowledge/E4_EVALUATION_RESULTS.md).
+
+Preparation verification passed: 920 backend tests, 81 isolated synthetic SQL scenarios, Ruff and whitespace checks; unchanged B2/E3.1 database/vector and protected-file fingerprints; 156 preserved historical pins and fresh validation of 180 E4 implementation pins. No execution approval was created. The exact final checksum and remaining independent-review gates are in the results report.
+
 ## E3.1 execution completed for owner review - 2026-12-14
 
 Approved executable `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96` completed embeddings, staging, isolated activation and retrieval smoke in 2,654.577 seconds / 44.243 minutes, with no deadline reset or manifest/code change. Generated 595 vectors / 138,230 input tokens; all 1,422 context bindings and 595 database/checkpoint identities verified; 8/8 actual smoke outcomes returned candidate evidence. All resource caps and B2 fingerprints are preserved. All 808 technical decisions remain pending. [Measured runtime, throughput, memory, storage, latency and limitations](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md).

@@ -1,5 +1,9 @@
 # EzCare — Development Roadmap
-**Version:** 1.1 draft | **Updated:** 2026-12-07
+**Version:** 1.1 draft | **Updated:** 2026-12-14
+
+## E4 evaluation preparation update — 2026-12-14
+
+E3.1 execution at `93c17ad` is accepted. E4 prepares reproducible retrieval evaluation over the preserved Layout C index, independent safety/source-family adjudication, guarded metrics, natural-query encoding support and exact phased experiment budgets. Real query/passages embeddings, model-specific indexing and medical evaluation require distinct operation approvals; independent judgments and leakage clearance remain prerequisites for scoring. No application/clinical integration or automatic E5 continuation is authorized. [E4 results and exit boundary](knowledge/E4_EVALUATION_RESULTS.md).
 
 ## Delivery objective
 V1.0 is a fully functional, reproducible open-source reference implementation with live, read-only hospital and doctor discovery and strictly sandbox-only clinical execution. Milestones are dependency-based, not calendar commitments. Development target INR 0.

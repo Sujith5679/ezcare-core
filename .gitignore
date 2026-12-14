@@ -73,4 +73,7 @@ test-results/
 !/data/evaluation/structured/e2-proposed-judgments.json
 !/data/evaluation/selection/e3-proposed-judgments.json
 !/data/evaluation/selection/e3-suite.json
+!/data/evaluation/e4/e31-reference.json
+!/data/evaluation/e4/dataset-audit.json
+!/data/evaluation/e4/query-candidates.json
 /data/evaluation/ingestion_fixture/

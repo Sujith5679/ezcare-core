@@ -1,5 +1,15 @@
 # Core status
 
+## V0.2.2-E4 preparation completed for owner review — 2026-12-14
+
+The owner accepted E3.1 execution at `93c17ad`. E4 adds an evaluation layer over existing E2/C/D components: strict relevance metrics, partition/source-version isolation, independent review forms, three pinned-model query profiles, read-only E4 authorization and twelve-stage latency instrumentation. All nine retrieval comparisons have deterministic synthetic verification; optional real ablation/model-index executors remain separately gated. [Results and exact authorization boundary](docs/knowledge/E4_EVALUATION_RESULTS.md).
+
+The inherited 320 questions remain unchanged and null-labeled. Their 16 templates, 63 source families, eight unavailable frozen cells and lack of independent relevance/leakage adjudication limit medical accuracy claims. The new blinded packet covers all 808 associations, with all 124 safety associations first; 40 supplemental query proposals are separate and excluded from the initial experiment. No independent or clinical labels were assigned and no technical decisions were applied.
+
+The initial proposal generates at most 20 new BGE-small query vectors / 362 tokens, zero passage vectors, followed only under separate approval and independent adjudication by 100 read-only comparisons. Original E3.1 implementation bytes/pins, executable, approval, expired deadline, vectors, bindings, checkpoint, database and results are preserved. E4 intentionally invalidates E3.1 current-tree pin equality; the old validator remains fail-closed, with separate historical archive/Git verification. [Historical reference](data/evaluation/e4/e31-reference.json).
+
+**920 backend tests (102 new E4 cases), 81 disposable PostgreSQL scenarios, Ruff lint/format and Git whitespace checks passed.** B2 and fourteen E3.1 table fingerprints match before/after; all 595 database/checkpoint vectors, 60 protected files and 156 historical implementation pins are unchanged. Final proposal SHA-256: `4923f7eb55ec2a3a440dcad8651276e5b12f6a93c38369bff8260a6922918549`. No E4 medical evaluation queries or real embeddings, model downloads, publisher/Groq/provider calls, generated medical answers/facts, real patient data, application integration, automatic approval, E5, commits or pushes occurred. Frontend is unchanged. F06, authentication and every clinical/security/release gate remain open. Stop for owner review.
+
 ## V0.2.2-E3.1 owner-approved execution completed - 2026-12-14
 
 All four explicitly authorized scopes for executable `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96` completed from pinned implementation `e7d9788` in **44.243 minutes / 2,654.577 seconds**, under the original shared 90-minute deadline. Actual run: 2026-12-13 23:29:32 to 2026-12-14 00:13:47 IST; unchanged deadline 2026-12-14 00:59:32 IST. No manifest/source/runtime changes, deadline reset/extension, downloads, provider calls, repeated vector generation, commits or pushes. [Actual execution report and receipts](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)

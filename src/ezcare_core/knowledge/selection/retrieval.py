@@ -27,6 +27,7 @@ class OfflineRequest(Contract):
     collections: tuple[str, ...] = ()
     source: str | None = None
     version: str | None = None
+    allowed_sources: tuple[str, ...] = ()
     context_characters: Annotated[int, Field(strict=True, ge=0, le=100000)] = 32000
     limit: Annotated[int, Field(strict=True, ge=1, le=20)] = 3
 
@@ -49,6 +50,10 @@ class OfflineRetrieval:
         read=None,
         generation=None,
         approved_manifest=None,
+        evaluation_access=None,
+        retrieval_config=None,
+        scorer=None,
+        fusion=None,
     ):
         self.root, self.store, self.authority, self.verify_inputs = (
             root,
@@ -60,6 +65,8 @@ class OfflineRetrieval:
         self.read = read or (lambda p: index.call("hybrid", [p])[0])
         self.generation = generation or (lambda: review_generation(root))
         self.approved_manifest = approved_manifest
+        self.evaluation_access = evaluation_access
+        self.retrieval_config, self.scorer, self.fusion = retrieval_config, scorer, fusion
 
     def run(self, request):
         q = (
@@ -84,12 +91,18 @@ class OfflineRetrieval:
             return empty | {"outcome": "invalid_scope"}
         if q.mode == "clinical":
             return empty | {"outcome": "clinical_authorization_unavailable"}
+        evaluated = None
+        if self.evaluation_access is not None:
+            # E4 has its own checksum, partition, query and read-only scope approval.
+            # This never calls E3.1 require_approval or changes its historical pins.
+            evaluated = self.evaluation_access.verify_request(q)
+            self.store = self.evaluation_access.scope_store(self.store, q)
         if q.path == "structured":
             kwargs = dict(
                 topic=q.topic,
                 aspects=q.aspects,
                 collections=q.collections,
-                sources=(q.source,) if q.source else (),
+                sources=q.allowed_sources or ((q.source,) if q.source else ()),
                 versions=(q.version,) if q.version else (),
                 limit=q.limit,
                 context_characters=q.context_characters,
@@ -105,7 +118,10 @@ class OfflineRetrieval:
         docs = [row[0] for row in self.store.db.execute("select distinct document from evidence")]
         generation = self.generation
         embedding_space = "e3-synthetic-384"
-        if self.approved_manifest:
+        if evaluated is not None:
+            embedding_space = self.evaluation_access.embedding_space
+            generation = self.evaluation_access.generation
+        elif self.approved_manifest:
             from .execution import require_approval
             from .execution_manifest import validate
             from .execution_staging import authority, config_id
@@ -144,6 +160,8 @@ class OfflineRetrieval:
                 eligible = []
                 for association, decision in associations:
                     record, lifecycle, _ = self.store.evidence(association.evidence)
+                    if q.allowed_sources and record.source.document_id not in q.allowed_sources:
+                        continue
                     try:
                         Eligibility(access).check(
                             record, decision, lifecycle, scope=scope, budget=q.context_characters
@@ -235,7 +253,7 @@ class OfflineRetrieval:
                             metadata(row)
                     return response
 
-                config = Config(
+                config = self.retrieval_config or Config(
                     embedding_space=embedding_space,
                     dense="off" if q.path == "lexical" else "exact",
                     lexical="off" if q.path == "dense" else "weighted",
@@ -253,6 +271,8 @@ class OfflineRetrieval:
                     db_read=read,
                     authority=generation,
                     metadata=metadata,
+                    scorer=self.scorer,
+                    fusion=self.fusion,
                 ).run(Request(q.query, q.collections, filters), config)
             with self.authority(self.root, meta["inputs"]["a4"]) as final:
                 for r, decision, lifecycle in bound_records.values():

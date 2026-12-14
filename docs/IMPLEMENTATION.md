@@ -1,5 +1,13 @@
 # Core V0.1 implementation
 
+## V0.2.2-E4 retrieval evaluation preparation — 2026-12-14
+
+`knowledge/evaluation` adds strict judgment/span/assessment contracts, guarded metric arithmetic, immutable partition/publication audits, blinded source-context review forms, request-local profiling, E4-only operation receipts and bounded natural-query encoding. Existing E2/C/D code supplies retrieval and deterministic query planning. The common adapter adds exact allowed-source scope and a separately authorized E4 path; C's new optional fusion callback preserves RRF by default. No new retrieval framework, dependency, schema migration or patient endpoint is introduced.
+
+E4 reads the completed E3.1 index only through an independently approved read-only path, with exact query/source/version/association/collection conditions before ranking and fresh final authority checks. Its baseline executor handles five controlled comparisons. Optional methods have synthetic orchestration and exact planning budgets; real optional/model-index executors remain separately gated. [Architecture](knowledge/RETRIEVAL_EVALUATION_ARCHITECTURE.md) · [Metric/benchmark protocol](knowledge/MEDICAL_RETRIEVAL_BENCHMARK.md) · [Assessment](knowledge/EVIDENCE_RELEVANCE_ASSESSMENT.md) · [Actual verification and authorization proposal](knowledge/E4_EVALUATION_RESULTS.md).
+
+The original E3.1 implementation is preserved through 156 checkout pins, historical Git blob identities and a checksum-verified local archive. E4 deliberately invalidates the old current-tree equality; its validator still rejects the evolved tree, while historical bytes remain verifiable. The old deadline/approval/checkpoint/data are unchanged and grant no E4 permission. Generated source pointers, checkpoints, manifests and receipts remain ignored; only nonmedical evaluation metadata/proposals and the historical reference are eligible for Git. No commits or pushes are authorized.
+
 ## V0.2.2-E3.1 owner-approved execution - 2026-12-14
 
 The immutable `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96` executable from `e7d9788` completed all four owner-approved scopes in **44.243 minutes**, under its original 90-minute deadline. No pinned implementation, model/runtime, manifest or resource limit changed. Local ignored observer/audit drivers called the existing APIs and collected metadata only; they did not replace functions, change results/filters or generate extra query embeddings.

@@ -150,13 +150,24 @@ def assemble(rows, ranking, budget, metadata):
 class RetrievalService:
     """Injectable, versioned pilot reader with eligibility checks around every output."""
 
-    def __init__(self, root, *, embedding, scorer=None, db_read=_db, authority=None, metadata=None):
+    def __init__(
+        self,
+        root,
+        *,
+        embedding,
+        scorer=None,
+        db_read=_db,
+        authority=None,
+        metadata=None,
+        fusion=None,
+    ):
         self.root = root
         self.embedding = embedding
         self.scorer = scorer
         self.read = db_read
         self.authority = authority or (lambda: pilot_plan.authority(root))
         self.metadata = metadata or (lambda row: _publication(root, row))
+        self.fusion = fusion or fuse
 
     def run(self, request, config=None):
         config = config or Config()
@@ -226,7 +237,7 @@ class RetrievalService:
             diagnostics.extend(search_diagnostics)
 
         tick = time.perf_counter()
-        rank = fuse(
+        rank = self.fusion(
             paths,
             rank_constant=config.rank_constant,
             weights={

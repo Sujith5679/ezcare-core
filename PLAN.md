@@ -1,5 +1,11 @@
 # Core development plan
 
+## Current scope — minimal E4 continuation preparation — 2026-12-14
+
+From `ed69d2e`, add only versioned manifest selection, historical input/provisional-result validation and inherited-result seeding in the existing E4 runner. Preserve original manifests, receipts, deadlines and checkpoints; reuse all ten query vectors and the two result payloads unchanged. Propose evaluation only: 52 remaining records, at most 44 additional requests / 80 MiniLM pairs, zero embeddings, 1,582 seconds of new execution allowance, unchanged four threads / 2 GiB tree memory / 64 MiB working storage / zero existing database writes / offline INR 0 limits. The new allowance plus the recorded 217.755-second interrupted run stays below the original 1,800-second budget; the old absolute deadline is never extended or reused as permission.
+
+Acceptance: focused synthetic checks prove no re-encoding/replay, inherited provenance and fresh source validation, new receipt requirement, and separate accounting for the remaining work. Prepare the exact new checksum without executing it or creating an owner receipt. No exhaustive regression, new evaluation framework or review-only milestone. After separately authorized successful E4 completion, the next milestones remain E5, then F and G; none starts in this preparation task. Historical entries follow.
+
 ## Current owner scope — implementation-first PoC — 2026-12-14
 
 Continue from `518bfe7`. Preserve the roadmap, modular architecture, constitution v1.1.0, INR 0 budget and historical records. Use concise specifications and focused functional/safety checks while building the integrated V0.2 PoC; defer exhaustive regression, accuracy benchmarking, model comparisons and extensive optimization. Constitutional release acceptance and critical safety/authorization failures remain binding.

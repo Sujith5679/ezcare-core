@@ -46,7 +46,18 @@ def query_payload(payload, item, manifest, checksum, phase):
         ) from None
 
 
-def load_queries(root, manifest, checksum, phase, *, receipt=None):
+def load_queries(root, manifest, checksum, phase, *, receipt=None, provenance_only=False):
+    if "continuation" in manifest:
+        from .continuation import verify_origin
+
+        parent, _ = verify_origin(root, manifest)
+        return load_queries(
+            root,
+            parent,
+            manifest["continuation"]["parent_sha256"],
+            parent["phases"][0],
+            provenance_only=True,
+        )
     path = home(root) / ("queries-" + checksum + "-" + phase["id"]) / "queries.sqlite3"
     if not path.is_file():
         raise KnowledgeError("Complete approved query checkpoint is required.")
@@ -56,7 +67,15 @@ def load_queries(root, manifest, checksum, phase, *, receipt=None):
         if len(metas) != 1:
             raise KnowledgeError("Query checkpoint authorization is invalid.")
         source = json.loads(metas[0][0])
-        current, _ = require_receipt(root, manifest, checksum, phase["id"], "query_embeddings")
+        # Historical validation establishes origin, never current execution permission.
+        current, _ = require_receipt(
+            root,
+            manifest,
+            checksum,
+            phase["id"],
+            "query_embeddings",
+            now=source.get("started_at_epoch") if provenance_only else None,
+        )
         if source != current:
             raise KnowledgeError("Query checkpoint receipt changed.")
         if (

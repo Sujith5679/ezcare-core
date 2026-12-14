@@ -20,7 +20,7 @@ from ..structured.authority import Authority
 from ..structured.importer import validate_inputs
 from ..structured.store import Store
 from .adapter import EvaluationAccess, aspects
-from .authorization import home, require_receipt, validate
+from .authorization import home, proposal, require_receipt, validate
 from .comparisons import configuration, planned_queries, weighted_hybrid
 from .contracts import Hit, Span
 from .dataset import preflight_judgments
@@ -243,8 +243,15 @@ def evaluate_phase(root, checksum, phase_id, adjudication=None, *, scorer_factor
     else:
         raise KnowledgeError("Experiment purpose or adjudication is invalid.")
     queries = load_queries(root, manifest, checksum, phase, receipt=receipt)
-    query_path = home(root) / ("queries-" + checksum + "-" + phase_id) / "queries.sqlite3"
+    origin = manifest.get("continuation", {})
+    query_checksum = origin.get("parent_sha256", checksum)
+    query_path = home(root) / ("queries-" + query_checksum + "-" + phase_id) / "queries.sqlite3"
     query_sha = file_hash(query_path)
+    inherited = {}
+    if origin:
+        from .continuation import inherited_results
+
+        inherited = inherited_results(root, manifest)
     suite = json.loads((PROJECT_ROOT / manifest["suite_file"]).read_bytes())
     target = home(root) / ("results-" + checksum + "-" + phase_id)
     target.mkdir(parents=True, exist_ok=True)
@@ -283,7 +290,18 @@ def evaluate_phase(root, checksum, phase_id, adjudication=None, *, scorer_factor
                 raise KnowledgeError("Cannot replace a run's approval/deadline.")
             if not old:
                 db.execute("insert into meta values(?)", (identity,))
+                if db.execute("select count(*) from results").fetchone()[0]:
+                    raise KnowledgeError("Results exist without an immutable run receipt.")
+                db.executemany("insert into results values(?,?,?,?)", inherited.values())
                 db.commit()
+            for key, source_row in inherited.items():
+                saved_row = db.execute(
+                    "select id,state,payload,sha from results where id=?", (key,)
+                ).fetchone()
+                if saved_row != source_row:
+                    raise KnowledgeError(
+                        "Inherited result changed or disappeared; replay is forbidden."
+                    )
             expected = {
                 q["id"] + ":" + m for q in phase["evaluation_questions"] for m in phase["methods"]
             }
@@ -310,7 +328,8 @@ def evaluate_phase(root, checksum, phase_id, adjudication=None, *, scorer_factor
                         if (
                             payload["question"] != case["id"]
                             or payload["method"] != method
-                            or payload["manifest_sha256"] != checksum
+                            or payload["manifest_sha256"]
+                            != (query_checksum if key in inherited else checksum)
                             or payload["purpose"] != purpose
                             or (state == "complete") != (payload["outcome"] in SUCCESS)
                             or (
@@ -325,7 +344,7 @@ def evaluate_phase(root, checksum, phase_id, adjudication=None, *, scorer_factor
                             type(n) is not int or n < 0 for n in payload["work"].values()
                         ):
                             raise KnowledgeError("Resumed work accounting is invalid.")
-                        for k, n in payload["work"].items():
+                        for k, n in ({} if key in inherited else payload["work"]).items():
                             counts[k] += n
                             if counts[k] > phase["maximum_" + k]:
                                 raise KnowledgeError("Resumed work exceeds its approved budget.")
@@ -469,6 +488,7 @@ def evaluate_phase(root, checksum, phase_id, adjudication=None, *, scorer_factor
         "semantic_accuracy": None if judgments is None else "independently_adjudicated",
         "answers_generated": 0,
         "checkpoint_sha256": file_hash(target / "results.sqlite3"),
+        "inherited_results": len(inherited),
     }
     _write(target / "completion.json", canonical(report))
     require_receipt(root, manifest, checksum, phase_id, "evaluate")
@@ -479,7 +499,7 @@ def launch(root, checksum, phase_id, operation, adjudication=None):
     """Only cheap identity/approval reads precede hard process containment."""
     from ..selection.execution_resources import run_worker
 
-    manifest = json.loads((home(root) / "proposal.json").read_bytes())
+    manifest = proposal(root, checksum)
     receipt, phase = require_receipt(root, manifest, checksum, phase_id, operation)
     target = home(root) / ("queries-" if operation == "query_embeddings" else "results-")
     target = target.with_name(target.name + checksum + "-" + phase_id)

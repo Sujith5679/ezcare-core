@@ -30,6 +30,19 @@ def implementation():
     return dict(sorted(files.items()))
 
 
+def proposal(root, checksum):
+    if (
+        not isinstance(checksum, str)
+        or len(checksum) != 64
+        or any(c not in "0123456789abcdef" for c in checksum)
+    ):
+        raise KnowledgeError("Invalid E4 proposal checksum.")
+    versioned = home(root) / ("proposal-" + checksum + ".json")
+    return json.loads(
+        (versioned if versioned.is_file() else home(root) / "proposal.json").read_bytes()
+    )
+
+
 def validate(root, expected, *, check_runtime=True, profile=None):
     from ..benchmark_artifacts import pins, reranker_pin, verify_model
     from ..benchmark_dense import PROFILES
@@ -40,7 +53,7 @@ def validate(root, expected, *, check_runtime=True, profile=None):
             profile.call(name, function, *args, **kwargs) if profile else function(*args, **kwargs)
         )
 
-    value = json.loads((home(root) / "proposal.json").read_bytes())
+    value = proposal(root, expected)
     if (
         digest(canonical(value)) != expected
         or value.get("contract") != CONTRACT
@@ -97,6 +110,10 @@ def validate(root, expected, *, check_runtime=True, profile=None):
         value["reranker"],
         weights=True,
     )
+    if "continuation" in value:
+        from .continuation import verify_origin
+
+        verify_origin(root, value)
     return value
 
 

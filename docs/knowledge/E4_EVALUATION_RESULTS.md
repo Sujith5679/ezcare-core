@@ -1,5 +1,25 @@
 # E4 implementation and functional experiment — 2026-12-14
 
+## Minimal continuation proposal — not executed — 2026-12-14
+
+From committed `ed69d2e`, the existing E4 runner now resolves an additive versioned proposal and can seed a new result ledger with the two exact historical payloads. It reads all ten original query vectors from their original read-only checkpoint. Original manifests, receipts, checkpoints, result provenance and deadlines remain unchanged. Historical receipts are checked at their original start solely to establish provenance; a new receipt is required for any continuation execution.
+
+**Exact continuation SHA-256:** `c49407f6bee79b71e4ed77cf69b6343db08426c84c7cd930f65ccc81af0c3a62`.
+
+Local immutable manifest: `data/corpus/evaluation-e4/proposal-c49407f6bee79b71e4ed77cf69b6343db08426c84c7cd930f65ccc81af0c3a62.json`. Preparation/validation receipt: `continuation-preparation-<checksum>.json` in the same directory. `proposal.json` still contains the original interrupted proposal.
+
+| Continuation scope | Proposed bound |
+| --- | --- |
+| Inherited work | **10 completed query embeddings / 203 original tokens; two validated provisional result records**, preserved byte-for-byte. No regeneration or replay. Their source/query/runtime/context/receipt bindings are checked before reuse; source/permission/index freshness is checked at execution boundaries. |
+| Remaining work | **52 records:** 34 search-method results plus 18 known index-gap controls issuing no query. At most **44 additional retrieval requests / 80 MiniLM pairs**; inherited requests do not consume this additional allowance. Successful completion combines two inherited and 52 new records, with explicit inherited provenance. |
+| New embeddings/index work | **Zero query or passage embeddings**, zero rebuilding/staging/activation; reuse the unchanged **595-vector** E3.1 index. Encoding operations are excluded from this proposal. |
+| Execution budget | One new **1,582-second / 26m22s** immutable window, starting only after owner authorization. Recorded prior elapsed time is 217.755263 seconds; combined allowances stay below the original 1,800 seconds. Original start/deadline remain fixed historical facts. Four model/hash threads, 2 GiB executor-tree memory, 64 MiB new evaluation working storage. |
+| Safety/cost | Existing source/version/association/collection scope, licensing, integrity and freshness checks, read-only isolated database, zero existing database writes, offline execution and **INR 0**. Semantic scores remain null; no human judgments, clinical approvals or patient/application exposure. |
+
+**153 focused tests passed**, including 11 new continuation cases for expired historical receipts, content-addressed selection, encoding/evaluation denial, changed input hashes, current source/context validation, inherited result copying, no replay and remaining-budget accounting. Changed-file Ruff lint/format and Git whitespace checks passed; no exhaustive regression was run. Final proposal validation passed all **187 current implementation pins**. Read-only verification matched B2, fourteen E3.1 table fingerprints, all 595 passage vectors and 60 protected files. Original query/result checkpoint hashes remain `92da77b637ca75058f2231764be9db52f2f9757975717d171316b0b681df5cce` / `11438d92acb1cf2d1272d936311eea2d664bc8c4faa321e44bb00777e137fc41`; the two original payload hashes are also bound in the new manifest.
+
+**Await owner authorization** for the exact new checksum, phase **`engineering6`**, operation **`evaluate`**, and the proposed 1,582-second window. No new execution receipt, query/result run directory, embedding, retrieval request, clinical judgment, commit or push was created. After authorization, use the existing `python scripts/run_e4.py experiment --manifest-sha <checksum>`; its worker uses the corrected storage helper, preserves imported payloads and enforces the additional work cap. No query-encoding operation is needed or permitted. Successful E4 completion precedes E5, then F and G; none is begun by this preparation.
+
 ## Authorized functional execution — incomplete — 2026-12-14
 
 The owner authorized the exact `engineering6` checksum `37bd51e96117f64ae35b43b00dec1ef12891d57d6822a5d638845ebeb7411bf0` from revision `518bfe7`. Its two separate receipts use **21:09:01.519–21:39:01.519 IST**, one immutable 30-minute window. A launch-wrapper timezone-data error occurred before invoking either operation; continuation retained those exact receipts/start/deadline. No model input or retrieval was repeated.

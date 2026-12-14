@@ -1,5 +1,13 @@
 # Core status
 
+## E4 versioned continuation prepared — authorization pending — 2026-12-14
+
+Continued clean revision `ed69d2ea589aac12d6744cf0eb3ea2a494abf5df`. Added content-addressed manifest selection and minimal inheritance support in the existing E4 runner. The original ten query embeddings and two provisional result payloads remain byte-identical; preparation validated their historical receipts, hashes, runtime/input identities and current permitted source/context. Old receipts prove provenance only and cannot grant new execution permission. Original manifests, checkpoints, receipts and absolute deadlines are unchanged.
+
+**Continuation SHA-256: `c49407f6bee79b71e4ed77cf69b6343db08426c84c7cd930f65ccc81af0c3a62`.** Phase `engineering6`, operation **`evaluate` only**: 52 remaining records (34 search results and 18 index-gap controls), at most **44 additional retrieval requests / 80 MiniLM pairs**, **zero new embeddings**. Proposed new execution window **1,582 seconds / 26m22s**; plus the recorded 217.755-second interrupted run this stays below 1,800 seconds. The old deadline is neither extended nor replayed. Retain four model/hash threads, 2 GiB executor-tree memory, 64 MiB new evaluation storage, existing 595-vector index, zero existing database writes, offline execution and INR 0.
+
+**153 focused tests passed**, including 11 continuation checks; changed-file Ruff lint/format and Git whitespace checks passed. Final validation verified 187 current pins, unchanged B2/fourteen E3.1 table fingerprints/595 passage vectors/60 protected files, and unchanged inherited payload/checkpoint hashes. No exhaustive suite, embeddings, retrieval requests or new owner receipt were produced. [Exact proposal and authorization boundary](docs/knowledge/E4_EVALUATION_RESULTS.md). Await owner authorization for this checksum/phase/operation and a fresh immutable start/deadline; no continuation run directory exists. After successful authorized E4 completion, E5 remains next, followed by F and G. No clinical exposure, commit or push.
+
 ## Implementation-first PoC — E4 interrupted; E5 blocked — 2026-12-14
 
 Continued clean revision `518bfe7e7670dacfce019c679fbc39ac1ebf62c6`. Updated workspace/Core AGENTS.md and PLAN.md for focused implementation-first checks and a short deferred backlog, retaining constitution v1.1.0, the original roadmap, modular architecture, INR 0 and all safety/release gates. Historical entries remain below.

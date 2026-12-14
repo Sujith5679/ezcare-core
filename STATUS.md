@@ -1,5 +1,11 @@
 # Core status
 
+## V0.2.2-E4 independent technical review — HOLD — 2026-12-14
+
+Reviewed committed revision `3980b805ca14582752cb67793613e88396011c8e` without changing its implementation or proposal. [Independent technical review](docs/knowledge/E4_INDEPENDENT_REVIEW.md) records findings, method readiness, resource-budget assessment and the recommended execution sequence. **Do not authorize the current baseline20 accuracy experiment.** Its twenty single-template questions have at most four indexed evidence units each, with two empty scopes; independent judgments are absent. Additional output/projection, judgment preflight, structural-failure scoring, checkpoint and execution-isolation gaps require remediation review. Optional real ablation/model-index executors remain incomplete.
+
+Fresh review verification passed 194 existing E4/C/E3 tests. All 180 current implementation pins, 156 preserved historical pins and 60 protected files match. A fresh read-only audit matched B2, fourteen E3.1 table fingerprints and all 595 database/checkpoint vectors; historical receipts were not rewritten and the container was restored to stopped. Synthetic probes exposed cases absent from the passing tests. No implementation fixes, real embeddings, medical evaluation queries, human/clinical adjudication, external calls, downloads, index changes, E5/F/G, commits or pushes occurred. F06 and all prior gates remain open. Stop for owner authorization of any next scope.
+
 ## V0.2.2-E4 preparation completed for owner review — 2026-12-14
 
 The owner accepted E3.1 execution at `93c17ad`. E4 adds an evaluation layer over existing E2/C/D components: strict relevance metrics, partition/source-version isolation, independent review forms, three pinned-model query profiles, read-only E4 authorization and twelve-stage latency instrumentation. All nine retrieval comparisons have deterministic synthetic verification; optional real ablation/model-index executors remain separately gated. [Results and exact authorization boundary](docs/knowledge/E4_EVALUATION_RESULTS.md).

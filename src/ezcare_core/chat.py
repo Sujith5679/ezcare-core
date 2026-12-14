@@ -177,6 +177,12 @@ def _expected_reply(state: SupervisorState) -> ChatReply | None:
     return None
 
 
+def emergency_reply(text: str) -> ChatReply | None:
+    """Reuse the application's deterministic interruption without calling any model."""
+    state = _signals(text, ())
+    return _expected_reply(state) if state["urgent"] else None
+
+
 class Supervisor:
     def __init__(self, ai: AIService | None = None) -> None:
         ai = ai if ai is not None else AIService(OfflineChatProvider())

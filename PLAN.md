@@ -1,5 +1,13 @@
 # Core development plan
 
+## Current scope — F grounded medical answers — 2026-12-14
+
+From latest E5 (`3ec6702`), implement a private, typed LangGraph knowledge agent using E5 and Gateway Contract 0.1. Reuse account/session/MFA, profile/consent and deterministic emergency policies. Keep patient/clinical answer delivery disabled; staff gain no patient-record privileges. Bound context, one model call, tokens, deadlines and cancellation; reject fabricated references, unsafe instructions and unsupported treatment requests. The initial grounded renderer uses model-selected complete source statements with exact citation/context bindings and explicit candidate-evidence limitations; free medical paraphrasing is deferred rather than certified by citation IDs alone.
+
+Acceptance: synthetic end-to-end question → authorized E5-compatible retrieval → mocked Gateway → validated structured answer; focused checks for scope/consent revocation, emergency interruption, injection, irrelevant/contradictory/insufficient evidence, invalid citations and provider failures. Default feature/real-retrieval/live-provider gates remain closed. No actual corpus retrieval, embeddings, provider execution, infrastructure rebuild, historical artifact mutation, exhaustive regression, G integration, commit or push. Stop after F implementation and report G readiness.
+
+Outcome: F's finite graph, application authorization/profile/consent guard, request-scoped E5 bridge, configurable Gateway path and source-bound renderer are implemented. **102 focused checks passed**, including 39 F cases and existing chat/Gateway checks. Answers are model-selected source-attributed extracts with complete qualifiers and validated references; arbitrary medical paraphrasing is deferred. [Contract, boundaries and G handoff](docs/knowledge/F_GROUNDED_ANSWERS.md). Stop after F; G is next. Real-corpus/provider execution, patient/clinical enablement and independent accuracy/clinical evaluation remain outside this authorization.
+
 ## Current owner scope — E4 execution, then E5 service — 2026-12-14
 
 From `d4534bb`, execute only continuation `c49407f6bee79b71e4ed77cf69b6343db08426c84c7cd930f65ccc81af0c3a62`, `engineering6` / `evaluate`, under one new immutable 1,582-second receipt: inherit ten query vectors and two results, finish 52 records, at most 44 additional requests / 80 MiniLM pairs, zero embeddings, four threads / 2 GiB / 64 MiB, offline INR 0 and no existing database writes. Preserve all historical artifacts/deadlines and record actual outcomes/timing.

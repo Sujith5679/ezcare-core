@@ -22,13 +22,21 @@ def main():
     try:
         from ezcare_core.knowledge.evaluation.authorization import home
         from ezcare_core.knowledge.evaluation.encoding import encode_batch
+        from ezcare_core.knowledge.evaluation.profiling import Profile
 
         payload = json.load(sys.stdin)
         data_root = Path(payload["data_root"])
         manifest = json.loads((home(data_root) / "proposal.json").read_bytes())
+        profile = Profile()
         result = encode_batch(
-            data_root, manifest, payload["manifest_sha256"], payload["phase"], payload["inputs"]
+            data_root,
+            manifest,
+            payload["manifest_sha256"],
+            payload["phase"],
+            payload["inputs"],
+            profile=profile,
         )
+        result["timings"] = profile.report()
         print(json.dumps(result, allow_nan=False))
     finally:
         if handle:

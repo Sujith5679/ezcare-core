@@ -113,7 +113,11 @@ class OfflineRetrieval:
                 return empty | {"outcome": "verified_topic_terminology_unavailable"}
             return Service(
                 self.root, self.store, authority=self.authority, verify_inputs=self.verify_inputs
-            ).lookup(Lookup(**kwargs)) | {"path": "structured", "review_mode": q.mode}
+            ).lookup(
+                Lookup(**kwargs),
+                include_text=evaluated is not None,
+                evidence_limit=q.limit if evaluated is not None else None,
+            ) | {"path": "structured", "review_mode": q.mode}
         # No query encoder, real DB staging or activation is wired for medical data in E3.
         docs = [row[0] for row in self.store.db.execute("select distinct document from evidence")]
         generation = self.generation
@@ -153,6 +157,8 @@ class OfflineRetrieval:
         associations = self.store.associations(focus["id"], q.aspects)
         context_pool = {}
         bound_records = {}
+        resolved_rows = {}
+        context_skips = set()
         original_generation = generation()
         try:
             with self.authority(self.root, meta["inputs"]["a4"]) as access:
@@ -166,18 +172,35 @@ class OfflineRetrieval:
                         Eligibility(access).check(
                             record, decision, lifecycle, scope=scope, budget=q.context_characters
                         )
-                    except Unavailable:
+                    except Unavailable as error:
+                        if (
+                            evaluated is not None
+                            and error.code == "required_context_unavailable_or_oversize"
+                        ):
+                            # Distinguish a valid whole context that exceeds this request's budget
+                            # from an unavailable or corrupt source.
+                            Eligibility(access).check(record, decision, lifecycle, scope=scope)
+                            context_skips.add(record.id)
                         continue
                     eligible.append((association, decision))
                 associations = eligible
                 permitted_ids = {a.id for a, _ in associations}
                 if not permitted_ids:
+                    if context_skips:
+                        return empty | {
+                            "outcome": "context_limited",
+                            "context_skipped_units": sorted(context_skips),
+                        }
                     raise Unavailable("current_aspect_pool_or_review_denied")
 
-                def metadata(row):
+                def metadata(row, *, admitting=False):
+                    if row["id"] in resolved_rows:
+                        return resolved_rows[row["id"]]
                     matched = []
                     matched_record = None
-                    for association, decision in associations:
+                    for association, decision in sorted(
+                        associations, key=lambda a: (a[0].evidence, a[0].id)
+                    ):
                         if association.id not in row.get("association_ids", []):
                             continue
                         r, lifecycle, _ = self.store.evidence(association.evidence)
@@ -208,6 +231,7 @@ class OfflineRetrieval:
                         ):
                             raise Unavailable("vector_source_slice_mismatch")
                         resolution = access.inspect(r, 100000, include_text=True)
+                        parts = {}
                         for part in resolution["context"]:
                             key = (
                                 r.source.document_id,
@@ -215,22 +239,51 @@ class OfflineRetrieval:
                                 part["section"],
                                 part["sha256"],
                             )
-                            context_pool[key] = {
+                            parts[key] = {
                                 "document": r.source.document_id,
                                 "version": r.source.source_version,
                                 **part,
                             }
-                        bound_records[r.id] = (r, decision, lifecycle)
+                        if r.id not in bound_records:
+                            if evaluated is not None and len(bound_records) >= q.limit:
+                                continue
+                            cost = sum(
+                                len(p["text"]) for k, p in parts.items() if k not in context_pool
+                            )
+                            if (
+                                sum(len(p["text"]) for p in context_pool.values()) + cost
+                                > q.context_characters
+                            ):
+                                if evaluated is None:
+                                    raise Unavailable("required_context_budget_insufficient")
+                                context_skips.add(r.id)
+                                continue
+                            context_pool.update(parts)
+                            bound_records[r.id] = (r, decision, lifecycle)
                         matched_record = r
                         matched.append(association.id)
                     if not matched:
+                        if admitting:
+                            return None
                         raise Unavailable("current_aspect_pool_or_review_denied")
-                    if sum(len(p["text"]) for p in context_pool.values()) > q.context_characters:
-                        raise Unavailable("required_context_budget_insufficient")
-                    return matched_record.source_url, {
-                        "associations": matched,
-                        "clinical_review": "pending",
-                    }
+                    resolved_rows[row["id"]] = (
+                        matched_record.source_url,
+                        {
+                            "associations": matched,
+                            "clinical_review": "pending",
+                        },
+                    )
+                    return resolved_rows[row["id"]]
+
+                def admit(rows, ranking):
+                    if [r["id"] for r in rows] != [r.id for r in ranking]:
+                        raise Unavailable("ranked_context_identity_changed")
+                    selected, order = [], []
+                    for row, candidate in zip(rows, ranking, strict=True):
+                        if metadata(row, admitting=True) is not None:
+                            selected.append(row)
+                            order.append(candidate)
+                    return selected, order
 
                 def read(payload):
                     response = self.read(
@@ -247,8 +300,8 @@ class OfflineRetrieval:
                             bindings = set(row.get("association_ids", []))
                             if not bindings or not bindings.issubset(permitted_ids):
                                 raise Unavailable("pre_ranking_association_scope_violation")
-                    if payload["action"] == "context":
-                        # C caches publication metadata per version; validate every slice here.
+                    if payload["action"] == "context" and evaluated is None:
+                        # Validate every slice before assembly on the legacy path.
                         for row in response["result"]:
                             metadata(row)
                     return response
@@ -273,6 +326,7 @@ class OfflineRetrieval:
                     metadata=metadata,
                     scorer=self.scorer,
                     fusion=self.fusion,
+                    admit=admit if evaluated is not None else None,
                 ).run(Request(q.query, q.collections, filters), config)
             with self.authority(self.root, meta["inputs"]["a4"]) as final:
                 for r, decision, lifecycle in bound_records.values():
@@ -291,6 +345,12 @@ class OfflineRetrieval:
                 "results": payload,
                 "source_context": list(context_pool.values()),
                 "context_characters": sum(len(p["text"]) for p in context_pool.values()),
+                "context_skipped_units": sorted(context_skips),
             }
-        except (KnowledgeError, OSError, ValueError):
-            return empty | {"outcome": "current_source_review_or_context_unavailable"}
+        except (KnowledgeError, OSError, ValueError) as error:
+            return empty | {
+                "outcome": "current_source_review_or_context_unavailable",
+                "failure_code": error.code
+                if isinstance(error, Unavailable)
+                else "retrieval_integrity_or_runtime_failure",
+            }

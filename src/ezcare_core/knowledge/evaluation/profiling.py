@@ -9,6 +9,7 @@ STAGES = (
     "global_authority",
     "review_generation",
     "query_encoding",
+    "query_checkpoint_read",
     "database_communication",
     "dense_ranking",
     "lexical_ranking",
@@ -16,6 +17,7 @@ STAGES = (
     "reranking",
     "source_context",
     "final_validation",
+    "metric_scoring",
 )
 
 

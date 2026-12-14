@@ -180,7 +180,11 @@ def test_synthetic_judgments_cannot_score_medical_documents():
 )
 def test_absence_requires_independent_review_and_explicit_correct_outcome(outcome, expected):
     value = labels(missing_evidence="absent", items=())
-    result = metric(value, [], outcome=outcome)["semantic"]
+    scored = metric(value, [], outcome=outcome)
+    if outcome != "missing_evidence":
+        assert scored["semantic"] is None and scored["not_scored"] == "structural_failure"
+        return
+    result = scored["semantic"]
     assert result["correct_missing_evidence"] == expected
     assert result["recall@5"] is None and result["ndcg@10"] is None
     assert result["warning_sign_recall"] is None
@@ -541,7 +545,7 @@ def test_corrective_retrieval_is_selective_and_decomposition_preserves_qualifier
         scope={"synthetic:source"},
         correction_needed=False,
     )
-    assert len(result["calls"]) == 1
+    assert len(result["calls"]) == 2  # One wording, dense plus lexical hybrid reads.
     assert (
         len(planned_queries("Find evidence in children; also locate green folder", "decomposition"))
         == 1

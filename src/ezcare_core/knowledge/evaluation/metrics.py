@@ -14,18 +14,18 @@ def union_length(intervals):
     return total
 
 
-def span_coverage(expected, hits):
+def span_coverage(expected, hits, *, delivered=True):
     intervals = []
     for hit in hits:
-        span = hit.span
-        if (span.document, span.version, span.section) == (
-            expected.document,
-            expected.version,
-            expected.section,
-        ):
-            left, right = max(span.start, expected.start), min(span.end, expected.end)
-            if left < right:
-                intervals.append((left, right))
+        for span in (hit.context_spans or (hit.span,)) if delivered else (hit.span,):
+            if (span.document, span.version, span.section) == (
+                expected.document,
+                expected.version,
+                expected.section,
+            ):
+                left, right = max(span.start, expected.start), min(span.end, expected.end)
+                if left < right:
+                    intervals.append((left, right))
     return union_length(intervals) / (expected.end - expected.start)
 
 
@@ -48,7 +48,9 @@ def score(judgments, hits, *, dataset_sha256, generation, outcome="evidence", sy
         "clinical_validity": None,
     }
     reason = None
-    if labels is None or labels.origin in {"pending", "agent_proposal"}:
+    if outcome not in {"evidence", "candidate_evidence", "missing_evidence"}:
+        reason = "structural_failure"
+    elif labels is None or labels.origin in {"pending", "agent_proposal"}:
         reason = "independent_judgments_missing"
     elif labels.origin == "synthetic" and (
         not synthetic
@@ -62,6 +64,13 @@ def score(judgments, hits, *, dataset_sha256, generation, outcome="evidence", sy
         reason = "incomplete_pool_or_availability_review"
     elif any(row.grade is None or row.hard_negative is None for row in labels.items):
         reason = "unadjudicated_relevance_or_negative"
+    elif labels.origin == "independent" and any(
+        not row.aspects_reviewed
+        or not row.context_reviewed
+        or any(value is None for value in row.assessment.model_dump().values())
+        for row in labels.items
+    ):
+        reason = "incomplete_independent_assessment"
     if reason:
         return {"structural": structural, "semantic": None, "not_scored": reason}
     by_id = {row.evidence: row for row in labels.items}
@@ -90,6 +99,12 @@ def score(judgments, hits, *, dataset_sha256, generation, outcome="evidence", sy
         for i, grade in enumerate(sorted((row.grade for row in labels.items), reverse=True)[:10])
     )
     values["ndcg@10"] = dcg / ideal if ideal else None
+    positive = [row for row in labels.items if row.grade > 0]
+    values["representation_span_recall"] = (
+        sum(span_coverage(row.span, hits, delivered=False) for row in positive) / len(positive)
+        if positive
+        else None
+    )
     for name, aspect in (
         ("evidence_span_recall", None),
         ("warning_sign_recall", "warning_signs"),

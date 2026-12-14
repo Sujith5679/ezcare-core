@@ -197,3 +197,68 @@ def load_inputs(root):
         safe_path(root, "corpus", "selection-e3", "investigation.json").read_bytes()
     )
     return suite, investigation
+
+
+def preflight_judgments(root, manifest, phase, adjudication, receipt, *, authority=Authority):
+    """Validate every medical label and locator before opening a retrieval reader."""
+    from .authorization import medical_evaluation_gate
+    from .contracts import Judgments
+
+    medical_evaluation_gate(adjudication)
+    if (
+        receipt.get("adjudication_sha256") != digest(canonical(adjudication))
+        or adjudication.get("dataset_sha256") != manifest["suite_payload_sha256"]
+        or adjudication.get("generation") != manifest["review_generation"]
+    ):
+        raise KnowledgeError("Medical judgments do not match the approved dataset/generation.")
+    rows = [Judgments.model_validate(row) for row in adjudication.get("judgments", [])]
+    expected = {q["id"]: q for q in phase["evaluation_questions"]}
+    if len(rows) != len(expected) or {r.question for r in rows} != set(expected):
+        raise KnowledgeError("Medical judgments have duplicate, missing or extra questions.")
+    sources = {s["source"]["document_id"]: s for s in manifest["source_identities"]}
+    with authority(root, manifest["source_authority"]["a4"]) as access:
+        for row in rows:
+            if (
+                row.origin != "independent"
+                or not row.reviewer
+                or not row.receipt_sha256
+                or row.dataset_sha256 != manifest["suite_payload_sha256"]
+                or row.generation != manifest["review_generation"]
+                or not row.exhaustive_pool_reviewed
+                or row.missing_evidence == "unresolved"
+            ):
+                raise KnowledgeError("Independent medical adjudication is incomplete.")
+            q = expected[row.question]
+            for item in row.items:
+                if (
+                    item.grade is None
+                    or item.hard_negative is None
+                    or not item.context_reviewed
+                    or not item.aspects_reviewed
+                    or any(v is None for v in item.assessment.model_dump().values())
+                ):
+                    raise KnowledgeError(
+                        "Medical assessment dimensions or applicability are unreviewed."
+                    )
+                span = item.span
+                if (
+                    q["source_versions"].get(span.document) != span.version
+                    or span.document not in q["allowed_sources"]
+                ):
+                    raise KnowledgeError(
+                        "Gold evidence crosses its allowed source/version partition."
+                    )
+                source = sources[span.document]
+                _, _, allowed, safe = access.load(source["source"], source["quality_hash"])
+                text = safe.get(span.section)
+                if (
+                    span.section not in allowed
+                    or text is None
+                    or span.end > len(text)
+                    or digest(text[span.start : span.end].encode()) != span.sha256
+                ):
+                    raise KnowledgeError("Gold source span/hash is not currently permitted.")
+                valid_hashes = {digest(text.encode()) for text in safe.values()}
+                if not set(item.required_context).issubset(valid_hashes):
+                    raise KnowledgeError("Gold required context is outside the permitted source.")
+    return {row.question: row for row in rows}

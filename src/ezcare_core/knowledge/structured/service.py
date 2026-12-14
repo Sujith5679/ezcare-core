@@ -61,7 +61,7 @@ class Service:
             verify_inputs,
         )
 
-    def lookup(self, request, *, include_text=False):
+    def lookup(self, request, *, include_text=False, evidence_limit=None):
         request = request if isinstance(request, Lookup) else Lookup.model_validate(request)
         start = time.perf_counter()
         meta = self.store.metadata()
@@ -167,6 +167,10 @@ class Service:
                     ):
                         tick = time.perf_counter()
                         try:
+                            if evidence_limit is not None and (
+                                record.id in emitted or len(emitted) >= evidence_limit
+                            ):
+                                continue
                             context = resolved.get(record.id)
                             if context is None:
                                 context = Eligibility(access).check(record, decision, lifecycle)

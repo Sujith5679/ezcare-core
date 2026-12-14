@@ -13,7 +13,7 @@ from ..registry import PROJECT_ROOT, KnowledgeError, safe_path
 from ..selection.execution_manifest import file_hash, implementation_pins
 from .history import original, verify
 
-CONTRACT = "ezcare.retrieval-evaluation.e4.1"
+CONTRACT = "ezcare.retrieval-evaluation.e4.2"
 OPERATIONS = {"query_embeddings", "evaluate", "passage_embeddings", "model_index"}
 
 
@@ -31,7 +31,7 @@ def implementation():
 
 
 def validate(root, expected, *, check_runtime=True, profile=None):
-    from ..benchmark_artifacts import pins, verify_model
+    from ..benchmark_artifacts import pins, reranker_pin, verify_model
     from ..benchmark_dense import PROFILES
     from ..selection.execution_manifest import runtime_identity, source_inputs
 
@@ -68,12 +68,11 @@ def validate(root, expected, *, check_runtime=True, profile=None):
         or value["context_bindings_sha256"] != digest(canonical(old["bindings"]))
     ):
         raise KnowledgeError("E4 index/source/context identity changed.")
-    if (
-        file_hash(home(root) / "independent-adjudication.json")
-        != value["adjudication_packet_sha256"]
-        or file_hash(home(root) / "token-counts.json") != value["token_counts_sha256"]
-    ):
+    if file_hash(home(root) / value["token_counts_file"]) != value["token_counts_sha256"]:
         raise KnowledgeError("E4 review packet or exact token budget changed.")
+    historical = home(root) / ("proposal-" + value["historical_proposal_sha256"] + ".json")
+    if file_hash(historical) != value["historical_proposal_sha256"]:
+        raise KnowledgeError("Historical E4 proposal changed.")
     for artifact in value["dataset_files"]:
         if file_hash(PROJECT_ROOT / artifact["path"]) != artifact["sha256"]:
             raise KnowledgeError("Evaluation dataset changed.")
@@ -88,6 +87,16 @@ def validate(root, expected, *, check_runtime=True, profile=None):
             raise KnowledgeError("Model registry changed.")
         # Fresh full bytes, local-only; no downloads or optional runtime substitution.
         measured("manifest_validation", verify_model, root, name, model["artifact"], weights=True)
+    if value["reranker"] != reranker_pin():
+        raise KnowledgeError("Reranker pin changed.")
+    measured(
+        "manifest_validation",
+        verify_model,
+        root,
+        "minilm_reranker",
+        value["reranker"],
+        weights=True,
+    )
     return value
 
 

@@ -1,5 +1,9 @@
 # Core development plan
 
+## E4 functional PoC remediation — authorized 2026-12-14
+
+From `d445788`, fix F01–F09 in place with focused regressions and one final full suite. Reuse E2/C/D, the existing 595-vector index and pinned local runtimes. Replace the accuracy pilot with a small nonclinical functional experiment, retaining the exact historical proposal. Correct mappings, evidence-unit selection, whole-context admission, structural failure handling, judgment preflight, checkpoint integrity and execution isolation. Remove redundant whole-cohort validation inside requests while keeping fresh source/rights/review checks and complete execution boundary verification. No real embeddings or corpus query execution is authorized by this implementation task. Stop at the actual execution approval boundary; no extra review milestone, patient exposure, E5/F/G, commits or pushes.
+
 ## V0.2.2-E4 authorized preparation — 2026-12-14
 
 The owner accepted E3.1 execution at `93c17ad` and authorized Core-only E4 evaluation framework implementation, deterministic/synthetic verification, independent adjudication preparation and exact experiment proposals. Preserve all completed E3.1/B2 data, implementation provenance, manifest/approval/checkpoint/deadline/results and 808 pending decisions. Do not inherit the expired execution authority.

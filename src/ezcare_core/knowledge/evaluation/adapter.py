@@ -50,28 +50,46 @@ class EvaluationAccess:
     SQL function. There is no authorizer, staging, activation or migration path.
     """
 
-    def __init__(self, root, checksum, phase, question, suite, adjudication, *, method, profile):
+    def __init__(
+        self,
+        root,
+        checksum,
+        phase,
+        question,
+        suite,
+        adjudication,
+        *,
+        method,
+        profile,
+        validated_manifest=None,
+        queries=None,
+    ):
         self.root, self.checksum, self.phase_id = root, checksum, phase
         self.question_id, self.suite, self.adjudication = question, suite, adjudication
         self.method, self.profile = method, profile
         self.embedding_space = config_id(E31)
-        self.manifest, self.receipt, self.phase = None, None, None
+        self.manifest, self.receipt, self.phase = validated_manifest, None, None
+        self.queries = queries
         self.read_scope = None
 
     def verify_request(self, request):
-        self.manifest = self.profile.call(
-            "manifest_validation", validate, self.root, self.checksum, profile=self.profile
-        )
+        if self.manifest is None:
+            self.manifest = self.profile.call(
+                "manifest_validation", validate, self.root, self.checksum, profile=self.profile
+            )
         self.receipt, self.phase = require_receipt(
             self.root, self.manifest, self.checksum, self.phase_id, "evaluate"
         )
-        medical_evaluation_gate(self.adjudication)
-        if (
-            self.receipt.get("adjudication_sha256") != digest(canonical(self.adjudication))
-            or self.adjudication.get("dataset_sha256") != self.manifest["suite_payload_sha256"]
-            or self.adjudication.get("generation") != self.manifest["review_generation"]
-        ):
-            raise KnowledgeError("Independent review is not bound to this E4 evaluation approval.")
+        if self.phase.get("purpose", "medical_accuracy") == "medical_accuracy":
+            medical_evaluation_gate(self.adjudication)
+            if (
+                self.receipt.get("adjudication_sha256") != digest(canonical(self.adjudication))
+                or self.adjudication.get("dataset_sha256") != self.manifest["suite_payload_sha256"]
+                or self.adjudication.get("generation") != self.manifest["review_generation"]
+            ):
+                raise KnowledgeError(
+                    "Independent review is not bound to this E4 evaluation approval."
+                )
         if self.phase["model"] != "bge_small":
             raise KnowledgeError(
                 "Model-specific indexing requires its separate reviewed executor and authorization."
@@ -80,22 +98,28 @@ class EvaluationAccess:
         planned = {q["id"]: q for q in self.phase["evaluation_questions"]}
         if self.question_id not in planned or planned[self.question_id] != question:
             raise KnowledgeError("Question is outside the exact phase dataset.")
-        expected_path = {"dense_exact": "dense", "weighted_hybrid": "hybrid", "rrf": "hybrid"}.get(
-            self.method, self.method
-        )
+        expected_path = {
+            "dense_exact": "dense",
+            "weighted_hybrid": "hybrid",
+            "rrf": "hybrid",
+            "minilm": "hybrid",
+            "multi_query": "hybrid",
+            "corrective": "hybrid",
+            "decomposition": "hybrid",
+        }.get(self.method, self.method)
         if (
-            request.query != question["query"]
+            request.query not in question.get("variants", [question["query"]])
             or request.topic != "focus:" + question["focus"]
             or request.path != expected_path
             or request.mode != "offline_candidate"
             or list(request.allowed_sources) != question["allowed_sources"]
             or not request.allowed_sources
-            or request.aspects != aspects(question["kind"])
+            or request.aspects != tuple(question.get("aspects", aspects(question["kind"])))
             or request.collections != COMPARISON_COLLECTIONS
             or request.source
             or request.version
-            or request.context_characters != 32000
-            or request.limit != 20
+            or request.context_characters != self.phase.get("context_characters", 32000)
+            or request.limit != self.phase.get("top_k", 20)
             or self.method not in self.phase["methods"]
         ):
             raise KnowledgeError("E4 query, partition, candidate scope or condition changed.")
@@ -124,14 +148,17 @@ class EvaluationAccess:
     def generation(self):
         # Fresh checks each time; no cached approval or persistent authority lease.
         require_receipt(self.root, self.manifest, self.checksum, self.phase_id, "evaluate")
-        self.profile.call(
-            "final_validation",
-            validate,
-            self.root,
-            self.checksum,
-            check_runtime=False,
-            profile=self.profile,
-        )
+        from ..selection.retrieval import review_generation
+        from ..structured.importer import validate_inputs
+        from ..structured.store import Store
+
+        with Store(self.root) as store:
+            self.profile.call("global_authority", validate_inputs, self.root, store.metadata())
+        if (
+            self.profile.call("review_generation", review_generation, self.root)
+            != self.manifest["review_generation"]
+        ):
+            raise KnowledgeError("Current review or lifecycle generation changed.")
         return self.profile.call("review_generation", authority, original(self.root), E31)
 
     def scope_store(self, store, request):
@@ -210,46 +237,15 @@ class EvaluationAccess:
 
     def query_vector(self, query, space):
         """Read only E4 natural-query receipts; never E3.1 passage vectors."""
-        import sqlite3
-
-        from .authorization import home
-        from .encoding import checked
+        from .encoding import checked, load_queries
 
         if self.manifest is None or space != self.embedding_space:
             raise KnowledgeError("Natural-query embedding space changed.")
-        phase = self.phase["query_vector_phase"]
-        folder = home(self.root) / ("queries-" + self.checksum + "-" + phase)
-        with sqlite3.connect((folder / "queries.sqlite3").as_uri() + "?mode=ro", uri=True) as db:
-            db.execute("pragma query_only=on")
-            metadata = db.execute("select payload from meta").fetchall()
-            if len(metadata) != 1:
-                raise KnowledgeError("Natural-query approval metadata is missing.")
-            approved = json.loads(metadata[0][0])
-            if (
-                approved.get("manifest_sha256") != self.checksum
-                or approved.get("phase") != phase
-                or approved.get("operation") != "query_embeddings"
-            ):
-                raise KnowledgeError("Natural-query checkpoint belongs to another approval.")
-            row = db.execute(
-                "select state,payload from queries where id=?", (self.question_id,)
-            ).fetchone()
-            if row is None or row[0] != "complete":
-                raise KnowledgeError("Approved natural-language query vector is missing.")
-            result = json.loads(row[1])
-        planned = next(p for p in self.manifest["phases"] if p["id"] == phase)
-        item = next((q for q in planned["query_inputs"] if q["id"] == self.question_id), None)
-        if (
-            not item
-            or item["query"] != query
-            or result["kind"] != "natural_query"
-            or result["identity"] != digest(canonical(item))
-            or result["model"] != "bge_small"
-            or result.get("vector_sha256") != digest(canonical(result["vector"]))
-            or result.get("manifest_sha256") != self.checksum
-            or result.get("runtime_sha256") != digest(canonical(self.manifest["runtime"]))
-        ):
-            raise KnowledgeError(
-                "Passage, foreign or stale vector cannot serve as a query embedding."
+        if self.queries is None:
+            self.queries = load_queries(
+                self.root, self.manifest, self.checksum, self.phase, receipt=self.receipt
             )
-        return checked(result["vector"], 384)
+        item = next((q for q in self.phase["query_inputs"] if q["query"] == query), None)
+        if item is None or item["id"] not in self.queries:
+            raise KnowledgeError("Approved query vector is unavailable.")
+        return checked(self.queries[item["id"]], 384)

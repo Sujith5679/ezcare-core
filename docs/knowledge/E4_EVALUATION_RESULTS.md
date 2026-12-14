@@ -1,4 +1,56 @@
-# E4 evaluation preparation results — 2026-12-14
+# E4 implementation and functional experiment — 2026-12-14
+
+Remediation from `d44578825be676c8a64923cdb8c96481f4739a13` is implemented. **No real E4 embedding or corpus retrieval/evaluation query has run.** The next boundary is owner authorization of the concrete functional experiment below. The [independent review](E4_INDEPENDENT_REVIEW.md) remains the historical record; no additional review-only milestone is introduced.
+
+## F01–F09 implementation
+
+| Finding | Implemented change |
+| --- | --- |
+| F01 — ineffective accuracy pilot | Replaced the executable baseline20 plan with six explicit engineering cases in `data/evaluation/e4/engineering-cases.json`. Four distinct prompts use all nine mapped aspects and have 17/16/18/19 indexed evidence units, rather than singleton warning pools. Two empty warning scopes are index-gap controls that issue no query and establish no medical absence. All labels remain null; no accuracy claim is made. |
+| F02 — wrong association projection | `retrieval/service.py` keys emitted metadata by publication **and child**; `selection/retrieval.py` retains only that child's validated, admitted associations. Multiple bindings on one child use stable evidence-ID/association-ID order. |
+| F03 — ranking/deduplication/coverage | `evaluation/execution.py` groups evidence units before the final cutoff and retains their admitted child spans. Vector candidates are bounded at 100 per path; the top five unique units are selected in ranked order. Structured uses its existing aspect order and evidence ranking with the same global five-unit limit. Multi-query unit rankings use RRF. `metrics.py` measures delivered permitted context across methods and reports representation-span recall separately. |
+| F04 — incomplete medical judgments | `dataset.py` preflights the whole payload before retrieval: duplicate/missing questions, provenance, exact dataset/generation, all eight assessment fields, explicit aspect/context review, allowed source/version, span bytes/hash and permitted context hashes. Reviewed empty aspect/context sets mean not applicable; blank/unreviewed sets do not. This validates supplied judgments and creates none. |
+| F05 — isolation not enforced at entry | `preflight.py` runs the existing pinned-container verifier and checks installed SQL receipt, database function digest, fourteen historical table fingerprints, B2 identity and passage-checkpoint identity at evaluation boundaries. SQL remains read-only through the fixed database/read role and scoped function; no migration, initialization, staging or activation is called. |
+| F06 — failures scored as zeros | Explicit outcome/diagnostic allowlists distinguish valid empty retrieval, index gaps and context limits from integrity and reranking failures. Structural failures get no semantic metrics and failed result rows; a phase with failed rows reports failed. Engineering rows always have null semantic scores. |
+| F07 — trusted completed checkpoints | Completed query rows are checked before skipping/reuse: exact input, model/runtime/manifest, vector hash, dimension, finite values, normalization, tokens, row set and original owner receipt. Interrupted reservations stay consumed. Result resumes verify payload hash/schema/identity, state and cumulative work budgets. Query and evaluation receipts must share their original start/deadline. Completion binds the final result-checkpoint hash. |
+| F08 — inconsistent context handling | Both paths admit complete required context in rank order, share identical context only once, skip units that exceed the aggregate budget and continue to fitting units. Required qualifications are never truncated. Source/context corruption remains an integrity failure. |
+| F09 — containment/overhead/profiling | Expensive validation executes inside the existing hard-bounded worker; final deadline/memory/storage checks run after worker communication and before accepting completion. Exact token/resource receipts and request/C timings are saved. Actual encoder inference and query-checkpoint reads have separate timing names. Full runtime, selected model and cohort closure run at phase boundaries; per-request fresh authority, slice, rights, review-generation, SQL scope/snapshot/final checks remain. Unused M3/Qwen artifacts are no longer repeatedly hashed. No persistent authority cache or E5 work was added. |
+
+Structured, dense exact, lexical, weighted hybrid and RRF reuse E2/C. MiniLM now uses the existing local scorer with a 20-pair depth and explicit failure reporting; multi-query uses at most two deterministic wordings, corrective retrieval tries the second only when fewer than five unique units were found, and decomposition uses D's conservative maximum-three wording plan. All nine are wired through the same E4 executor and covered with synthetic dependencies. Real model performance remains unmeasured. BGE-M3/Qwen require different passage indexes and are excluded; their generic encoding support does not imply index readiness.
+
+## Verified outcome
+
+**337 affected tests passed. One final full backend regression passed 956 tests in 41.06 seconds**, including 36 focused remediation cases. Regressions cover shared-publication associations, duplicate-heavy rankings, delivered versus representation spans, context admission, complete adjudication preflight, corrupted/resumed query and result checkpoints, shared deadlines, all nine runner paths, and final worker budget checks. Ruff lint and format passed for 169 Python files; Git whitespace checks passed. SQL and frontend code did not change; their historical integration results below are not reported as rerun.
+
+Fresh final validation passed all **184 current implementation pins**. Read-only verification matched B2, all fourteen E3.1 table fingerprints, **595/595 database vectors against original checkpoint bytes**, **60 protected files** and **156 historical implementation pins**. Existing audit receipts were captured in memory instead of overwritten; the database container was restored to its initially stopped state. Local receipt: `data/corpus/evaluation-e4/remediation-verification.json`. No publisher/provider calls, downloads, actual embeddings, corpus queries, independent judgments, technical/clinical approvals, commits or pushes occurred.
+
+## Simplified execution proposal
+
+Canonical manifest: `data/corpus/evaluation-e4/proposal.json`, contract `ezcare.retrieval-evaluation.e4.2`, phase **`engineering6`**, purpose **`engineering_functional`**. SHA-256:
+
+`37bd51e96117f64ae35b43b00dec1ef12891d57d6822a5d638845ebeb7411bf0`
+
+| Scope | Bound |
+| --- | --- |
+| Inputs | Four development searches: fever, asthma, headache, diabetes; two known empty warning-scope controls: constipation, dehydration. Identical exact source-version, mapped-association and three-collection scope across methods; frozen partition unused. |
+| Query encoding | **10 BGE-small query embeddings / 203 exact tokens**, one batch of at most 16; existing pinned query-role encoder, no passage-vector substitution. Tokenizer-only counts are already verified without loading weights. |
+| Existing data | Reuse all **595** BGE-small passage vectors and the existing E3.1 index in `ezcare_e3_experiment`; zero corpus rebuilds, existing-vector/index writes, staging or activation. |
+| Retrieval | Nine methods × six cases = **54 result records**, including 18 control records without retrieval; maximum **46 retrieval requests** (each may make several scoped SQL calls), **80 MiniLM query/passage pairs**, 100 candidates per path, five unique evidence units and 32,000 whole-context characters per request/merged result. |
+| Time/CPU/memory | **One shared 1,800-second / 30-minute absolute deadline across encoding and evaluation**, including validation. Four model/hash threads (not an OS-wide CPU quota); 2 GiB executor-process-tree memory. Existing database container limits remain unchanged. Caps are limits, not measured completion promises. |
+| Storage/access | 64 MiB new working storage per operation (128 MiB combined maximum); zero authorized database growth/writes and zero new passage-vector payload. Offline local models only; no network, download, provider, patient/application or clinical action. |
+| Output | Unique-unit ordering, source associations/context, candidate counts, typed outcomes, attempts, work counters, component/end-to-end timings and resource/checkpoint receipts. **No semantic accuracy score, generated medical answer, human judgment or clinical validation.** |
+
+The original baseline20 proposal is preserved exactly at `data/corpus/evaluation-e4/proposal-4923f7eb55ec2a3a440dcad8651276e5b12f6a93c38369bff8260a6922918549.json`. Its original token counts, audit/adjudication packets and historical reports remain intact. Its e4.1 contract cannot authorize the new e4.2 executor.
+
+## Next execution boundary
+
+**Await owner authorization for this checksum and the two `engineering6` operations, `query_embeddings` and `evaluate`.** They require separate existing-format receipts with the same start and absolute deadline; approval can cover both operations together. No receipt has been created. Following authorization, `python scripts/run_e4.py queries --manifest-sha <checksum>` generates only the ten planned query vectors, then `python scripts/run_e4.py experiment --manifest-sha <checksum>` runs the bounded functional experiment using that checkpoint. Both entry points deny execution without their matching approval.
+
+Use the functional results to select the next small development experiment or correct concrete failures. Independently adjudicated medical accuracy evaluation remains a distinct later scope requiring real external reviewers, publication-family/leakage clearance, full exact-source relevance/safety/context judgments and an approved dataset. This experiment supplies none of those judgments. M3/Qwen indexing, patient integration and E5/F/G are outside this proposal. F06, authentication, clinical, privacy/security and release gates remain open.
+
+## Historical preparation record — superseded proposal
+
+The remainder records the original preparation and baseline20 proposal for provenance. Its readiness statements, budgets and checksum are superseded by the remediation and functional proposal above.
 
 E3.1 execution at `93c17ad` is accepted. E4 delivers the evaluation framework, deterministic/synthetic verification, blinded independent-adjudication preparation and a separate exact experiment proposal. **No E4 medical evaluation query, real query/passage embedding, clinical approval or model-assisted assessment was executed.** No E5 work, publisher request, live Groq/provider call, model download, generated medical answer/fact, commit or push occurred.
 

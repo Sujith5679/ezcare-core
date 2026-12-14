@@ -45,6 +45,8 @@ class Judgment(Contract):
     hard_negative: bool | None = None
     required_context: tuple[Hex, ...] = ()
     assessment: Assessment = Assessment()
+    aspects_reviewed: bool = False
+    context_reviewed: bool = False
 
 
 class Judgments(Contract):
@@ -75,6 +77,7 @@ class Hit(Contract):
     evidence: str
     span: Span
     context_hashes: tuple[Hex, ...] = ()
+    context_spans: tuple[Span, ...] = ()
 
 
 def assessment_checks(assessment):

@@ -76,4 +76,5 @@ test-results/
 !/data/evaluation/e4/e31-reference.json
 !/data/evaluation/e4/dataset-audit.json
 !/data/evaluation/e4/query-candidates.json
+!/data/evaluation/e4/engineering-cases.json
 /data/evaluation/ingestion_fixture/

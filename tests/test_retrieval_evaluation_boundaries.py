@@ -275,14 +275,13 @@ def test_current_tree_does_not_silently_revalidate_historical_e31_pins():
     ["insufficient_context_budget", "permission_denied", "source_withdrawn", "held_context"],
 )
 def test_withheld_evidence_is_not_normalized_to_successful_missing_evidence(reason):
-    assert (
-        retrieval_outcome(
-            {
-                "outcome": "unavailable_or_insufficient_evidence",
-                "missing_aspects": {"warning_signs": [reason]},
-            }
-        )
-        == "evidence_withheld"
+    assert retrieval_outcome(
+        {
+            "outcome": "unavailable_or_insufficient_evidence",
+            "missing_aspects": {"warning_signs": [reason]},
+        }
+    ) == (
+        "context_limited" if reason == "insufficient_context_budget" else "source_integrity_failure"
     )
 
 
@@ -292,5 +291,5 @@ def test_validated_empty_search_can_be_scored_as_absence_but_authority_failure_c
     )
     assert (
         retrieval_outcome({"outcome": "authority_or_source_unavailable"})
-        == "authority_or_source_unavailable"
+        == "source_integrity_failure"
     )

@@ -49,7 +49,9 @@ def configuration(method, embedding_space):
     return Config(
         embedding_space=embedding_space,
         dense="off" if method == "lexical" else "exact",
-        lexical="weighted" if method in {"lexical", "rrf", "weighted_hybrid", "minilm"} else "off",
+        lexical="weighted"
+        if method in {"lexical", "rrf", "weighted_hybrid", *ABLATIONS}
+        else "off",
         dense_depth=20,
         lexical_depth=20,
         top_k=20,

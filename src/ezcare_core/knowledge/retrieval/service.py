@@ -160,6 +160,7 @@ class RetrievalService:
         authority=None,
         metadata=None,
         fusion=None,
+        admit=None,
     ):
         self.root = root
         self.embedding = embedding
@@ -168,6 +169,7 @@ class RetrievalService:
         self.authority = authority or (lambda: pilot_plan.authority(root))
         self.metadata = metadata or (lambda row: _publication(root, row))
         self.fusion = fusion or fuse
+        self.admit = admit
 
     def run(self, request, config=None):
         config = config or Config()
@@ -273,12 +275,15 @@ class RetrievalService:
         rows = (
             read("context", ids=[candidate.id for candidate in window])["result"] if window else []
         )
+        if self.admit:
+            rows, window = self.admit(rows, window)
         metadata = {}
 
         def source(row):
-            if row["version_id"] not in metadata:
-                metadata[row["version_id"]] = self.metadata(row)
-            return metadata[row["version_id"]]
+            key = (row["version_id"], row["id"])
+            if key not in metadata:
+                metadata[key] = self.metadata(row)
+            return metadata[key]
 
         passages, parents, skipped = assemble(rows, window, config.parent_budget or None, source)
         timing["context"] = elapsed(tick)

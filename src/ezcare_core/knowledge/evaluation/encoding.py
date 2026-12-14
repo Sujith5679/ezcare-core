@@ -4,6 +4,7 @@ import json
 import math
 import sqlite3
 import time
+from contextlib import closing
 
 from filelock import FileLock
 
@@ -24,12 +25,74 @@ def checked(values, dimension):
     return values
 
 
+def query_payload(payload, item, manifest, checksum, phase):
+    try:
+        value = json.loads(payload)
+        if (
+            value["kind"] != "natural_query"
+            or value["identity"] != digest(canonical(item))
+            or value["model"] != phase["model"]
+            or value["manifest_sha256"] != checksum
+            or value["runtime_sha256"] != digest(canonical(manifest["runtime"]))
+            or value["vector_sha256"] != digest(canonical(value["vector"]))
+        ):
+            raise ValueError()
+        if "tokens" in item and value.get("tokens") != item["tokens"]:
+            raise ValueError()
+        return checked(value["vector"], manifest["models"][phase["model"]]["profile"]["dimension"])
+    except (ValueError, KeyError, TypeError):
+        raise KnowledgeError(
+            "Query checkpoint payload is corrupt or belongs to another input."
+        ) from None
+
+
+def load_queries(root, manifest, checksum, phase, *, receipt=None):
+    path = home(root) / ("queries-" + checksum + "-" + phase["id"]) / "queries.sqlite3"
+    if not path.is_file():
+        raise KnowledgeError("Complete approved query checkpoint is required.")
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        db.execute("pragma query_only=on")
+        metas = db.execute("select payload from meta").fetchall()
+        if len(metas) != 1:
+            raise KnowledgeError("Query checkpoint authorization is invalid.")
+        source = json.loads(metas[0][0])
+        current, _ = require_receipt(root, manifest, checksum, phase["id"], "query_embeddings")
+        if source != current:
+            raise KnowledgeError("Query checkpoint receipt changed.")
+        if (
+            source.get("manifest_sha256") != checksum
+            or source.get("phase") != phase["id"]
+            or source.get("operation") != "query_embeddings"
+            or source.get("actor") != "local_owner"
+            or source.get("owner_confirmed") is not True
+        ):
+            raise KnowledgeError("Query checkpoint has no matching owner authorization.")
+        if receipt and any(
+            source.get(k) != receipt.get(k) for k in ("started_at_epoch", "deadline_epoch")
+        ):
+            raise KnowledgeError(
+                "Encoding and retrieval must share the same immutable run deadline."
+            )
+        rows = {
+            key: (state, payload)
+            for key, state, payload in db.execute("select id,state,payload from queries")
+        }
+        if set(rows) != {q["id"] for q in phase["query_inputs"]} or any(
+            state != "complete" for state, _ in rows.values()
+        ):
+            raise KnowledgeError("Query checkpoint is incomplete or contains unexpected rows.")
+        return {
+            q["id"]: query_payload(rows[q["id"]][1], q, manifest, checksum, phase)
+            for q in phase["query_inputs"]
+        }
+
+
 def claim_inputs(root, checksum, phase_id, receipt, inputs):
     """Claim each reserved query once, before any model is opened."""
     path = home(root) / ("queries-" + checksum + "-" + phase_id) / "queries.sqlite3"
     if not path.is_file():
         raise KnowledgeError("Query inputs have no bounded parent reservation.")
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("begin immediate")
         if db.execute("select payload from meta").fetchall() != [(canonical(receipt).decode(),)]:
             raise KnowledgeError("Query reservation approval/deadline changed.")
@@ -76,12 +139,20 @@ def encode_batch(
     try:
         pairs = [(row["query"], "") for row in inputs]
         lengths = encoder.lengths(pairs, "query")
+        if len(lengths) != len(inputs) or any(
+            "tokens" in row and row["tokens"] != n for row, n in zip(inputs, lengths, strict=True)
+        ):
+            raise KnowledgeError("Exact approved query token counts changed.")
         if (
             max(lengths) > model["profile"]["query_limit"]
             or sum(lengths) > phase["maximum_query_tokens"]
         ):
             raise KnowledgeError("Query token budget exceeded; no truncation permitted.")
-        vectors = encoder.encode(pairs, "query").tolist()
+        vectors = (
+            profile.call("query_encoding", encoder.encode, pairs, "query")
+            if profile
+            else encoder.encode(pairs, "query")
+        ).tolist()
         if len(vectors) != len(inputs):
             raise KnowledgeError("Query encoder returned an incomplete batch.")
         for vector in vectors:
@@ -120,7 +191,7 @@ def generate_queries(root, checksum, phase_id, *, profile=None):
     target = home(root) / ("queries-" + checksum + "-" + phase_id)
     target.mkdir(parents=True, exist_ok=True)
     with FileLock(target / "run.lock", timeout=0):
-        with sqlite3.connect(target / "queries.sqlite3") as checkpoint:
+        with closing(sqlite3.connect(target / "queries.sqlite3")) as checkpoint, checkpoint:
             checkpoint.execute("create table if not exists meta(payload text not null)")
             checkpoint.execute(
                 "create table if not exists queries(id text primary key, state text, payload text)"
@@ -134,6 +205,11 @@ def generate_queries(root, checksum, phase_id, *, profile=None):
             if not saved:
                 checkpoint.execute("insert into meta values(?)", (meta,))
                 checkpoint.commit()
+            planned_ids = {q["id"] for q in phase["query_inputs"]}
+            if any(
+                key not in planned_ids for (key,) in checkpoint.execute("select id from queries")
+            ):
+                raise KnowledgeError("Query checkpoint contains unexpected inputs.")
             for offset in range(0, len(phase["query_inputs"]), phase["batch_size"]):
                 batch = phase["query_inputs"][offset : offset + phase["batch_size"]]
                 states = dict(checkpoint.execute("select id,state from queries"))
@@ -142,6 +218,12 @@ def generate_queries(root, checksum, phase_id, *, profile=None):
                     raise KnowledgeError(
                         "Interrupted query reservations require new explicit approval; no repeat encoding."
                     )
+                for row in batch:
+                    if states.get(row["id"]) == "complete":
+                        saved = checkpoint.execute(
+                            "select payload from queries where id=?", (row["id"],)
+                        ).fetchone()
+                        query_payload(saved[0], row, manifest, checksum, phase)
                 if not todo:
                     continue
                 require_receipt(root, manifest, checksum, phase_id, "query_embeddings")
@@ -149,7 +231,7 @@ def generate_queries(root, checksum, phase_id, *, profile=None):
                     "insert into queries values(?,'reserved',null)", [(row["id"],) for row in todo]
                 )
                 checkpoint.commit()
-                result, _ = run_worker(
+                result, resources = run_worker(
                     [str(python()), "-I", "-B", str(PROJECT_ROOT / "scripts/run_e4_encoding.py")],
                     {
                         "data_root": str(root),
@@ -169,6 +251,13 @@ def generate_queries(root, checksum, phase_id, *, profile=None):
                     or result.get("runtime") != manifest["runtime"]
                     or result.get("runtime_verified_before_after") is not True
                     or len(result.get("vectors", [])) != len(todo)
+                    or result.get("model") != phase["model"]
+                    or result.get("profile") != manifest["models"][phase["model"]]["profile"]
+                    or len(result.get("tokens", [])) != len(todo)
+                    or any(
+                        "tokens" in q and q["tokens"] != n
+                        for q, n in zip(todo, result.get("tokens", []), strict=True)
+                    )
                 ):
                     raise KnowledgeError("Natural-query worker receipt mismatch.")
                 validate(root, checksum, profile=profile)
@@ -187,6 +276,9 @@ def generate_queries(root, checksum, phase_id, *, profile=None):
                                     "vector_sha256": digest(canonical(vector)),
                                     "manifest_sha256": checksum,
                                     "runtime_sha256": digest(canonical(manifest["runtime"])),
+                                    "tokens": result["tokens"][todo.index(row)],
+                                    "resources": resources,
+                                    "timings": result.get("timings", {}),
                                 }
                             ),
                             row["id"],
@@ -199,4 +291,8 @@ def generate_queries(root, checksum, phase_id, *, profile=None):
                     checkpoint.rollback()
                     raise KnowledgeError("E4 budget exhausted before query-vector commit.")
                 checkpoint.commit()
-    return {"query_vectors": len(phase["query_inputs"]), "passage_vectors": 0, "phase": phase_id}
+                require_receipt(root, manifest, checksum, phase_id, "query_embeddings")
+    require_receipt(root, manifest, checksum, phase_id, "query_embeddings")
+    verified = load_queries(root, manifest, checksum, phase, receipt=receipt)
+    require_receipt(root, manifest, checksum, phase_id, "query_embeddings")
+    return {"query_vectors": len(verified), "passage_vectors": 0, "phase": phase_id}

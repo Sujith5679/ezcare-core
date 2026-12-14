@@ -239,6 +239,14 @@ def run_worker(
         except (ValueError, UnicodeError):
             raise KnowledgeError("Invalid offline worker output.") from None
         peak = max(peak, memory_bytes() + job.peak_memory())
+        if (
+            time.time() >= deadline
+            or directory_bytes(storage_path) > storage_limit
+            or peak > memory_limit
+        ):
+            raise KnowledgeError(
+                "Execution completed outside its deadline, memory or storage limit."
+            )
         return result, {"seconds": time.monotonic() - started, "peak_tree_bytes": peak}
     finally:
         if process.poll() is None:

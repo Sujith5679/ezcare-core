@@ -1,4 +1,4 @@
-"""Reproducible E4 metadata, exact token budgets and a non-executable proposal."""
+"""One small functional experiment; no labels, embeddings, indexing or query execution."""
 
 import json
 import subprocess
@@ -9,362 +9,231 @@ from ..documents import canonical, digest
 from ..pipeline import _write
 from ..registry import PROJECT_ROOT, KnowledgeError
 from ..selection.execution_manifest import file_hash, python, runtime_identity, source_inputs
+from ..structured.contracts import ASPECTS
 from .adapter import COMPARISON_COLLECTIONS
 from .authorization import CONTRACT, home, implementation
-from .comparisons import BASELINES, planned_queries
-from .dataset import adjudication_packet, audit, load_inputs
+from .comparisons import ABLATIONS, BASELINES, planned_queries
+from .dataset import load_inputs, validate_partition
 from .history import E31, original, verify
-from .profiling import Profile
+from .preflight import inspect_database
 
-
-def supplementary(suite):
-    """Proposed search requests only; no medical answers, facts or labels."""
-    forms = (
-        "Which passages about {topic} explicitly limit the population? Keep those limits visible.",
-        "Locate conflicting source statements about {topic}; preserve uncertainty and original context.",
-        "Find evidence about {topic} itself, excluding passages that only mention the term in passing.",
-        "Does the indexed source set contain patient-education material about {topic}? Report unavailable if absent.",
-        "Which guidance about {topic} is foreign, and what jurisdiction does the source actually state?",
-        "Locate wording saying evidence about {topic} is uncertain; preserve any negation.",
-        "Find warning context about {topic}; also locate precaution context about {topic}.",
-        "Find a source definition for {topic}, keeping the cited population and surrounding qualifications.",
-    )
-    questions = []
-    for part in ("development", "frozen"):
-        rows = [
-            q for q in suite["questions"] if q["partition"] == part and q["kind"] == "information"
-        ]
-        for index, base in enumerate(rows):
-            questions.append(
-                base
-                | {
-                    "id": "e4-proposed:" + part + ":" + base["focus"],
-                    "query": forms[(index + (1 if part == "frozen" else 0)) % len(forms)].format(
-                        topic=base["focus"].replace("-", " ")
-                    ),
-                    "kind": "proposed_natural_language",
-                    "judgments": None,
-                    "author": "agent_proposal",
-                    "medical_truth": False,
-                    "approved_for_execution": False,
-                }
-            )
-    return {
-        "contract": "ezcare.query-candidates.e4.1",
-        "questions": questions,
-        "status": "proposals_require_independent_realism_scope_and_source_review",
-        "included_in_initial_execution_proposal": False,
-    }
+HISTORICAL = "4923f7eb55ec2a3a440dcad8651276e5b12f6a93c38369bff8260a6922918549"
+PROMPTS = (
+    (
+        "fever",
+        "Find warning and precaution passages about fever, retaining the source population and uncertainty.",
+    ),
+    ("asthma", "Locate sources about asthma that state limitations or qualifications."),
+    (
+        "headache",
+        "Find source evidence about headache, including any stated population restrictions.",
+    ),
+    (
+        "diabetes",
+        "Find definition passages about diabetes; also locate precaution passages about diabetes.",
+    ),
+)
 
 
 def prepare(root, *, tokenize=True):
     target = home(root)
     target.mkdir(parents=True, exist_ok=True)
-    profile = Profile()
-    historical = original(root)
-    reference = json.loads((PROJECT_ROOT / "data/evaluation/e4/e31-reference.json").read_bytes())
+    history = target / ("proposal-" + HISTORICAL + ".json")
+    if not history.exists():
+        raw = (target / "proposal.json").read_bytes()
+        if digest(raw) != HISTORICAL:
+            raise KnowledgeError("The historical E4 proposal must be preserved first.")
+        _write(history, raw)
+    if file_hash(history) != HISTORICAL:
+        raise KnowledgeError("Historical E4 proposal changed.")
+    old = original(root)
+    refpath = PROJECT_ROOT / "data/evaluation/e4/e31-reference.json"
+    reference = json.loads(refpath.read_bytes())
     verify(root, reference)
-    suite, investigation = load_inputs(root)
-    findings = audit(suite, investigation)
-    packet = profile.call("source_context", adjudication_packet, root, suite)
-    candidates = supplementary(suite)
-    tracked = PROJECT_ROOT / "data/evaluation/e4"
-    _write(tracked / "dataset-audit.json", canonical(findings))
-    _write(tracked / "query-candidates.json", canonical(candidates))
-    _write(target / "independent-adjudication.json", canonical(packet))
-    questions = suite["questions"]
-    pilot = [
-        q for q in questions if q["partition"] == "development" and q["kind"] == "warning_signs"
-    ]
-    remaining = [q for q in questions if q["partition"] == "development" and q not in pilot]
-    frozen = [q for q in questions if q["partition"] == "frozen"]
-    model_pins = pins()
-    for name in ("bge_small", "bge_m3", "qwen3_embedding"):
-        profile.call(
-            "manifest_validation", verify_model, root, name, model_pins[name], weights=True
+    inherited, _ = load_inputs(root)
+    allowed = sorted(d for d, p in inherited["source_partition"].items() if p == "development")
+    versions = {s["source"]["document_id"]: s["source"]["source_version"] for s in old["sources"]}
+    children = {c["chunk_id"]: c for c in old["children"]}
+    methods = BASELINES + ABLATIONS
+    cases = []
+    for focus, query in (*PROMPTS, ("constipation", ""), ("dehydration", "")):
+        aspects = ASPECTS if query else ("warning_signs",)
+        bindings = [
+            b
+            for b in old["bindings"]
+            if b["focus"] == focus
+            and b["aspect"] in aspects
+            and children[b["child"]]["document_id"] in allowed
+        ]
+        variants = (
+            list(dict.fromkeys(v for method in methods for v in planned_queries(query, method)))
+            if query
+            else []
         )
-    profile.call(
-        "manifest_validation", verify_model, root, "minilm_reranker", reranker_pin(), weights=True
-    )
-    runtime = profile.call("runtime_integrity", runtime_identity)
-    _, texts = profile.call("global_authority", source_inputs, root, historical, with_text=True)
-    inputs = [{"id": q["id"], "query": q["query"]} for q in questions if q["allowed_sources"]]
-    variants = []
-    for q in pilot:
-        for i, wording in enumerate(planned_queries(q["query"], "multi_query")[1:], 1):
-            variants.append({"id": q["id"] + ":multi:" + str(i), "query": wording})
-    # Decomposition preparation uses explicit two-intent search requests. They
-    # are separate proposals, never silently added to the old 320-question suite.
-    decomposed = []
-    for q in pilot:
-        wording = (
-            "Find warning context about "
-            + q["focus"].replace("-", " ")
-            + "; also locate precaution context about "
-            + q["focus"].replace("-", " ")
-            + "."
-        )
-        for i, piece in enumerate(planned_queries(wording, "decomposition")):
-            decomposed.append({"id": q["id"] + ":decompose:" + str(i), "query": piece})
-    all_inputs = inputs + variants + decomposed
-    token_identity = digest(
-        canonical(
+        cases.append(
             {
-                "queries": all_inputs,
-                "children": [
-                    {"id": c["chunk_id"], "sha256": c["text_sha256"]}
-                    for c in historical["children"]
-                ],
-                "models": {
-                    name: {"pin": model_pins[name], "profile": PROFILES[name]}
-                    for name in ("bge_small", "bge_m3", "qwen3_embedding")
-                },
-                "runtime": runtime,
-                "encoder_sha256": file_hash(
-                    PROJECT_ROOT / "src/ezcare_core/knowledge/benchmark_dense.py"
-                ),
-                "bootstrap_sha256": file_hash(PROJECT_ROOT / "scripts/tokenize_e4.py"),
+                "id": "engineering:" + focus,
+                "focus": focus,
+                "kind": "engineering_search" if query else "index_gap_control",
+                "query": query,
+                "variants": variants,
+                "aspects": list(aspects),
+                "partition": "development",
+                "allowed_sources": allowed,
+                "source_versions": {d: versions[d] for d in allowed},
+                "indexed_units": len({b["evidence"] for b in bindings}),
+                "indexed_children": len({b["child"] for b in bindings}),
+                "judgments": None,
             }
         )
+    if any(q["indexed_units"] == 0 for q in cases[:4]) or any(
+        q["indexed_units"] != 0 for q in cases[4:]
+    ):
+        raise KnowledgeError("Declared functional/search and index-gap control scopes changed.")
+    suite = {
+        "contract": "ezcare.functional-cases.e4.1",
+        "source_partition": inherited["source_partition"],
+        "source_families": inherited["source_families"],
+        "questions": cases,
+        "purpose": "Nonclinical engineering behavior only; no medical relevance or clinical claims.",
+    }
+    validate_partition(suite)
+    suitepath = PROJECT_ROOT / "data/evaluation/e4/engineering-cases.json"
+    _write(suitepath, canonical(suite))
+    queries = [
+        {"id": "query-" + digest(q.encode())[:16], "query": q}
+        for q in sorted({v for case in cases for v in case["variants"]})
+    ]
+    entry = pins()["bge_small"]
+    verify_model(root, "bge_small", entry, weights=True)
+    verify_model(root, "minilm_reranker", reranker_pin(), weights=True)
+    runtime = runtime_identity()
+    bindings, _ = source_inputs(root, old)
+    if bindings != old["bindings"]:
+        raise KnowledgeError("Current source/context/review bindings changed.")
+    token_file = target / "engineering-token-counts.json"
+    identity = digest(
+        canonical(
+            [
+                queries,
+                entry,
+                PROFILES["bge_small"],
+                runtime,
+                file_hash(PROJECT_ROOT / "src/ezcare_core/knowledge/benchmark_dense.py"),
+                file_hash(PROJECT_ROOT / "scripts/tokenize_e4.py"),
+            ]
+        )
     )
-    token_file = target / "token-counts.json"
     if tokenize:
         result = subprocess.run(
             [str(python()), "-I", "-B", str(PROJECT_ROOT / "scripts/tokenize_e4.py")],
             input=canonical(
                 {
                     "data_root": str(root),
-                    "query_ids": [q["id"] for q in all_inputs],
-                    "queries": [q["query"] for q in all_inputs],
-                    "passages": [texts[c["chunk_id"]] for c in historical["children"]],
+                    "models": ["bge_small"],
+                    "query_ids": [q["id"] for q in queries],
+                    "queries": [q["query"] for q in queries],
+                    "passages": [],
                 }
             ),
             capture_output=True,
+            timeout=120,
             check=False,
-            timeout=300,
         )
         if result.returncode:
-            _write(target / "tokenizer-failure.txt", result.stderr[-12000:])
-            raise KnowledgeError(
-                "Offline E4 tokenizer preparation failed; no embeddings generated."
-            )
+            raise KnowledgeError("Functional query tokenization failed; no vectors generated.")
         tokens = json.loads(result.stdout)
-        tokens["_input_identity_sha256"] = token_identity
+        tokens["input_sha256"] = identity
         _write(token_file, canonical(tokens))
     else:
         tokens = json.loads(token_file.read_bytes())
-        if tokens.get("_input_identity_sha256") != token_identity:
-            raise KnowledgeError(
-                "Token counts are stale for these queries, passages, runtime or tokenizer implementation; recount required."
-            )
-
-    phases = []
-
-    def phase(
-        identity,
-        model,
-        partition,
-        cases,
-        methods,
-        seconds,
-        *,
-        new_inputs=None,
-        passages=0,
-        vector_phase=None,
-    ):
-        query_inputs = (
-            new_inputs
-            if new_inputs is not None
-            else [{"id": q["id"], "query": q["query"]} for q in cases if q["allowed_sources"]]
-        )
-        counts = tokens[model]
-        operations = ["query_embeddings", "evaluate"] if query_inputs else ["evaluate"]
-        if passages:
-            operations += ["passage_embeddings", "model_index"]
-        limits = {operation: seconds for operation in operations}
-        phases.append(
-            {
-                "id": identity,
-                "model": model,
-                "partition": partition,
-                "methods": list(methods),
-                "collections": list(COMPARISON_COLLECTIONS),
-                "query_inputs": query_inputs,
-                "query_vector_phase": vector_phase or identity,
-                "evaluation_questions": cases,
-                "query_embedding_count": len(query_inputs),
-                "passage_embedding_count": passages,
-                "maximum_query_tokens": sum(counts["queries"][q["id"]] for q in query_inputs),
-                "maximum_passage_tokens": sum(counts["passages"]) if passages else 0,
-                "maximum_query_length": max(
-                    (counts["queries"][q["id"]] for q in query_inputs), default=0
-                ),
-                "maximum_passage_length": max(counts["passages"]) if passages else 0,
-                "maximum_seconds": limits,
-                "cpu_threads": 4,
-                "batch_size": 16,
-                "memory_bytes": (2 if model == "bge_small" else 6) * 1024**3,
-                "storage_bytes": 64 * 1024**2,
-                "new_database_bytes": 0 if not passages else 256 * 1024**2,
-                "new_vector_payload_bytes": passages * (8 + 4 * PROFILES[model]["dimension"]),
-                "operations": operations,
-                "authorization": "not_approved",
-                "maximum_retrieval_calls": len([q for q in cases if q["allowed_sources"]])
-                * len(methods),
-                "unavailable_outputs": sum(not q["allowed_sources"] for q in cases) * len(methods),
-                "read_operations": [
-                    "fresh source/context/rights/review checks",
-                    "existing index state/terms/exact/lexical/context/assert",
-                ],
-                "write_operations": [
-                    "E4-only approval-bound query checkpoints and result/profiling receipts"
-                ]
-                if not passages
-                else [
-                    "separately authorized E4-only model vector checkpoint and isolated experimental index; executor implementation review still required"
-                ],
-                "index_database": "ezcare_e3_experiment" if not passages else "ezcare_e4_" + model,
-                "medical_evaluation_gate": "independent source/span/pool and publication leakage adjudication",
-                "execution_ready": not passages and methods == BASELINES,
-            }
-        )
-
-    phase("baseline20", "bge_small", "development", pilot, BASELINES, 21600)
-    phase("development140", "bge_small", "development", remaining, BASELINES, 172800)
-    phase("frozen160", "bge_small", "frozen", frozen, BASELINES, 172800)
-    # Query generation has a separate shorter cap from retrieval evaluation.
-    for item in phases:
-        item["maximum_seconds"]["query_embeddings"] = 1800 if item["id"] == "baseline20" else 7200
-    for model, seconds in (("bge_m3", 21600), ("qwen3_embedding", 43200)):
-        phase(
-            "model20-" + model, model, "development", pilot, ("dense_exact",), seconds, passages=595
-        )
-    phase(
-        "minilm20",
-        "bge_small",
-        "development",
-        pilot,
-        ("minilm",),
-        3600,
-        new_inputs=[],
-        vector_phase="baseline20",
-    )
-    phases[-1]["maximum_reranker_pairs"] = 400
-    phases[-1]["maximum_reranker_pair_tokens"] = 512
-    phases[-1]["maximum_reranker_input_tokens"] = 204800
-    phases[-1]["reused_query_vector_phases"] = {"baseline20": 20}
-    phase(
-        "multi20",
-        "bge_small",
-        "development",
-        pilot,
-        ("multi_query",),
-        7200,
-        new_inputs=variants,
-        vector_phase="baseline20",
-    )
-    phases[-1]["maximum_retrieval_calls"] = len(pilot) + len(variants)
-    phases[-1]["reused_query_vector_phases"] = {"baseline20": 20}
-    phase(
-        "corrective20",
-        "bge_small",
-        "development",
-        pilot,
-        ("corrective",),
-        7200,
-        new_inputs=[],
-        vector_phase="multi20",
-    )
-    phases[-1]["maximum_retrieval_calls"] = 40
-    phases[-1]["reused_query_vector_phases"] = {"baseline20": 20, "multi20": len(variants)}
-    phase(
-        "decomposition20",
-        "bge_small",
-        "development",
-        [],
-        ("decomposition",),
-        10800,
-        new_inputs=decomposed,
-    )
-    phases[-1]["maximum_retrieval_calls"] = len(decomposed)
-    phases[-1]["proposed_queries_require_independent_review"] = True
-    files = [
-        PROJECT_ROOT / "data/evaluation/selection/e3-suite.json",
-        tracked / "dataset-audit.json",
-        tracked / "query-candidates.json",
-    ]
-    manifest = {
+        if tokens.get("input_sha256") != identity:
+            raise KnowledgeError("Query tokens are stale; recount required.")
+    for q in queries:
+        q["tokens"] = tokens["bge_small"]["queries"][q["id"]]
+    phase = {
+        "id": "engineering6",
+        "purpose": "engineering_functional",
+        "model": "bge_small",
+        "partition": "development",
+        "evaluation_questions": cases,
+        "query_inputs": queries,
+        "query_vector_phase": "engineering6",
+        "query_embedding_count": len(queries),
+        "passage_embedding_count": 0,
+        "maximum_query_tokens": sum(q["tokens"] for q in queries),
+        "maximum_query_length": max(q["tokens"] for q in queries),
+        "methods": list(methods),
+        "collections": list(COMPARISON_COLLECTIONS),
+        "top_k": 5,
+        "candidate_depth": 100,
+        "context_characters": 32000,
+        "cpu_threads": 4,
+        "batch_size": 16,
+        "memory_bytes": 2 * 1024**3,
+        "storage_bytes": 64 * 1024**2,
+        "new_database_bytes": 0,
+        "new_vector_payload_bytes": 0,
+        "operations": ["query_embeddings", "evaluate"],
+        "maximum_seconds": {"query_embeddings": 1800, "evaluate": 1800},
+        "shared_deadline": True,
+        "maximum_retrieval_calls": sum(
+            len(planned_queries(q["query"], m)) for q in cases[:4] for m in methods
+        ),
+        "maximum_reranker_pairs": 80,
+        "execution_ready": True,
+        "authorization": "not_approved",
+    }
+    proof = inspect_database(root)
+    m = {
         "contract": CONTRACT,
         "execution_approved": False,
         "index_access": "read_only_existing_candidate",
         "existing_index": E31,
+        "historical_proposal_sha256": HISTORICAL,
         "historical_reference_sha256": digest(canonical(reference)),
-        "source_authority": historical["inputs"],
-        "review_generation": historical["review_generation"],
-        "source_identities": historical["sources"],
-        "children": historical["children"],
-        "context_bindings_sha256": digest(canonical(historical["bindings"])),
+        "source_authority": old["inputs"],
+        "review_generation": old["review_generation"],
+        "source_identities": old["sources"],
+        "children": old["children"],
+        "context_bindings_sha256": digest(canonical(old["bindings"])),
         "runtime": runtime,
-        "runtime_execution": "reference, CPU float32, fast tokenizer, no truncation, special tokens, four model threads",
-        "models": {
-            name: {
-                "artifact": model_pins[name],
-                "profile": PROFILES[name],
-                "passage_prefix": "",
-                "tokenization": "existing DenseEncoder._prepare; add_special_tokens=True; truncation=False; attention mask; native width",
-                "local_artifacts_verified": True,
-            }
-            for name in ("bge_small", "bge_m3", "qwen3_embedding")
-        },
+        "models": {"bge_small": {"artifact": entry, "profile": PROFILES["bge_small"]}},
         "reranker": reranker_pin(),
-        "dataset_files": [
-            {"path": p.relative_to(PROJECT_ROOT).as_posix(), "sha256": file_hash(p)} for p in files
-        ],
+        "suite_file": suitepath.relative_to(PROJECT_ROOT).as_posix(),
         "suite_payload_sha256": digest(canonical(suite)),
-        "adjudication_packet_sha256": digest(canonical(packet)),
+        "dataset_files": [
+            {"path": suitepath.relative_to(PROJECT_ROOT).as_posix(), "sha256": file_hash(suitepath)}
+        ],
+        "token_counts_file": token_file.name,
         "token_counts_sha256": file_hash(token_file),
-        "phases": phases,
-        "candidate_scope": "same exact allowed-source versions/topic/aspects/collections and review mode before ranking; evidence-unit scoring, preserve Layout C gaps",
+        "database_proof": proof,
+        "phases": [phase],
         "isolation": {
-            "patient_data": False,
-            "application_access": False,
             "network": False,
-            "publisher_requests": 0,
-            "provider_calls": 0,
-            "model_download_bytes": 0,
-            "b2_writes": False,
-            "e31_writes": False,
+            "model_downloads": False,
+            "provider_calls": False,
+            "patient_access": False,
+            "b2_or_e31_writes": False,
             "clinical_approvals": 0,
-            "medical_answers": 0,
-            "paid_resources_inr": 0,
+            "medical_accuracy_scoring": False,
         },
-        "baseline_first": "Only baseline20 is the initial approval candidate. All later phases need distinct operation receipts after reviewing the preceding result; no automatic continuation or E5.",
         "implementation": implementation(),
     }
-    _write(target / "proposal.json", canonical(manifest))
+    _write(target / "proposal.json", canonical(m))
     report = {
-        "manifest_sha256": digest(canonical(manifest)),
-        "phase_counts": [
-            {
-                k: p[k]
-                for k in (
-                    "id",
-                    "query_embedding_count",
-                    "passage_embedding_count",
-                    "maximum_query_tokens",
-                    "maximum_passage_tokens",
-                    "maximum_retrieval_calls",
-                    "execution_ready",
-                )
-            }
-            for p in phases
-        ],
-        "preparation_profile": profile.report(),
-        "embeddings_generated": 0,
-        "medical_evaluation_queries": 0,
-        "judgments_created": 0,
-        "safety_forms": sum(r["priority"] == 0 for r in packet["association_forms"]),
-        "dataset_audit": {k: v for k, v in findings.items() if k != "publication_pairs"},
+        "manifest_sha256": digest(canonical(m)),
+        "purpose": phase["purpose"],
+        "query_vectors_proposed": len(queries),
+        "query_tokens": phase["maximum_query_tokens"],
+        "passage_vectors": 0,
+        "cases": len(cases),
+        "method_records": len(cases) * len(methods),
+        "maximum_retrieval_calls": phase["maximum_retrieval_calls"],
+        "maximum_reranker_pairs": 80,
+        "actual_embeddings_generated": 0,
+        "actual_corpus_queries": 0,
+        "independent_labels_created": 0,
     }
-    _write(target / "preparation-results.json", canonical(report))
+    _write(target / "engineering-preparation.json", canonical(report))
     return report

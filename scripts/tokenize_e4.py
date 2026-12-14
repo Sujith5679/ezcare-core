@@ -24,7 +24,7 @@ def main():
 
         payload = json.load(sys.stdin)
         output = {}
-        for name in ("bge_small", "bge_m3", "qwen3_embedding"):
+        for name in payload.get("models", ("bge_small", "bge_m3", "qwen3_embedding")):
             encoder = DenseEncoder(Path(payload["data_root"]), name, 4)
             try:
                 output[name] = {
@@ -35,7 +35,9 @@ def main():
                             strict=True,
                         )
                     ),
-                    "passages": encoder.lengths([(p, "") for p in payload["passages"]], "passage"),
+                    "passages": encoder.lengths([(p, "") for p in payload["passages"]], "passage")
+                    if payload["passages"]
+                    else [],
                     "model_loaded": encoder.model is not None,
                     "tokenizer_identity": encoder.identity,
                 }

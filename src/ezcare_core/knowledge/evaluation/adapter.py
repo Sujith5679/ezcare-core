@@ -145,9 +145,12 @@ class EvaluationAccess:
         }
         return old
 
+    def permission(self):
+        require_receipt(self.root, self.manifest, self.checksum, self.phase_id, "evaluate")
+
     def generation(self):
         # Fresh checks each time; no cached approval or persistent authority lease.
-        require_receipt(self.root, self.manifest, self.checksum, self.phase_id, "evaluate")
+        self.permission()
         from ..selection.retrieval import review_generation
         from ..structured.importer import validate_inputs
         from ..structured.store import Store
@@ -176,7 +179,7 @@ class EvaluationAccess:
     def read(self, payload):
         if self.manifest is None or payload.get("action") not in ACTIONS:
             raise KnowledgeError("Only separately authorized E4 index reads are supported.")
-        require_receipt(self.root, self.manifest, self.checksum, self.phase_id, "evaluate")
+        self.permission()
         encoded = base64.b64encode(canonical(payload)).decode()
         if (
             self.read_scope is None
@@ -232,7 +235,7 @@ class EvaluationAccess:
         response = receipt["response"]
         if response.get("manifest") != E31:
             raise KnowledgeError("Read-only E4 index identity changed.")
-        require_receipt(self.root, self.manifest, self.checksum, self.phase_id, "evaluate")
+        self.permission()
         return response
 
     def query_vector(self, query, space):

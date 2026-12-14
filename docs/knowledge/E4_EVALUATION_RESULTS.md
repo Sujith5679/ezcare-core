@@ -1,5 +1,27 @@
 # E4 implementation and functional experiment — 2026-12-14
 
+## Authorized continuation completed — 2026-12-14
+
+Executed committed `d4534bb` with exact proposal `c49407f6bee79b71e4ed77cf69b6343db08426c84c7cd930f65ccc81af0c3a62`, `engineering6` / `evaluate`. Its new immutable window was **21:49:14.268–22:15:36.268 IST**; completion was **21:52:33.585 IST**. Actual wall time **199.317 seconds**, accepted worker time **195.820 seconds**. **54/54 records passed**: two inherited payloads preserved exactly, 52 new records, **40/44 additional retrieval requests**, **80/80 MiniLM pairs**, **zero embeddings**. The dataset produced 36 candidate-evidence results and 18 known index-gap controls. All semantic scores remain null; no medical accuracy, independent judgments or clinical validation is claimed.
+
+| Method | Four search-case latencies, seconds: min / median / max |
+| --- | --- |
+| Structured | 1.436 / 1.549 / 1.852 |
+| Dense exact | 3.061 / 3.206 / 3.464 |
+| Lexical | 2.965 / 3.112 / 5.186 |
+| Weighted hybrid | 3.377 / 3.603 / 4.521 |
+| RRF hybrid | 3.196 / 3.409 / 3.680 |
+| MiniLM | 4.215 / 4.364 / 10.921 |
+| Multi-query | 6.436 / 6.747 / 6.982 |
+| Corrective | 3.256 / 3.410 / 3.528 |
+| Decomposition | 3.371 / 3.684 / 9.470 |
+
+These request times include source/eligibility checks and any method-specific attempts; the two inherited request timings are retained. Controls issue no retrieval and are excluded from this table. Corrective retrieval stopped after the first sufficient result in each search case, consuming four fewer requests than its maximum. Profile totals include global authority **74.754 s**, database communication wall **43.116 s** (client residual **22.323 s**), source/context **21.325 s**, runtime integrity **21.582 s** and reranking **10.326 s**. Nested inclusive spans must not be summed as independent wall time.
+
+Peak observed executor tree **918,675,456 bytes**; result working storage **556,987 bytes**. All caps passed. The runner's fresh source/runtime/index/database checks completed successfully, comparing all fourteen E3.1 tables and B2. The 595 passage vectors, 60 protected files, ten historical lineage inputs, old deadlines/receipts/checkpoints and two inherited result payloads are unchanged; container restored to stopped. Completion and resource receipts are in `data/corpus/evaluation-e4/results-<checksum>-engineering6/`. Final checkpoint SHA-256: `8d9e459252618c52ff78a870575ec37244013785b18158e8de614502d678d288`. All 187 pinned executable files were archived before E5 edits in `history/engineering6-<checksum>.zip`; current-tree changes do not rewrite or revive the historical execution pins.
+
+E5 implementation then proceeded with focused synthetic checks only. [Private service, limits and unmeasured performance](E5_RETRIEVAL_SERVICE.md). No further real-corpus execution, model download, provider call, medical answer, patient/clinical enablement, commit or push occurred. Historical preparation/interruption records follow.
+
 ## Minimal continuation proposal — not executed — 2026-12-14
 
 From committed `ed69d2e`, the existing E4 runner now resolves an additive versioned proposal and can seed a new result ledger with the two exact historical payloads. It reads all ten original query vectors from their original read-only checkpoint. Original manifests, receipts, checkpoints, result provenance and deadlines remain unchanged. Historical receipts are checked at their original start solely to establish provenance; a new receipt is required for any continuation execution.

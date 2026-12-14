@@ -152,23 +152,7 @@ class MemoryJob:
         return info.peak_job
 
 
-def run_worker(
-    command,
-    payload,
-    *,
-    deadline,
-    memory_limit,
-    storage_path,
-    storage_limit,
-    cancelled=lambda: False,
-):
-    if cancelled():
-        raise KnowledgeError("Execution cancelled before worker start.")
-    parent = memory_bytes()
-    if parent >= memory_limit or time.time() >= deadline:
-        raise KnowledgeError("Execution deadline or memory cap exhausted.")
-    if directory_bytes(storage_path) >= storage_limit:
-        raise KnowledgeError("Execution working-storage cap exhausted.")
+def worker_environment(storage_path):
     environment = {
         key: value
         for key, value in os.environ.items()
@@ -206,12 +190,32 @@ def run_worker(
         MKL_NUM_THREADS="4",
         HF_HOME=str(storage_path / "offline-hf-cache"),
     )
+    return environment
+
+
+def run_worker(
+    command,
+    payload,
+    *,
+    deadline,
+    memory_limit,
+    storage_path,
+    storage_limit,
+    cancelled=lambda: False,
+):
+    if cancelled():
+        raise KnowledgeError("Execution cancelled before worker start.")
+    parent = memory_bytes()
+    if parent >= memory_limit or time.time() >= deadline:
+        raise KnowledgeError("Execution deadline or memory cap exhausted.")
+    if directory_bytes(storage_path) >= storage_limit:
+        raise KnowledgeError("Execution working-storage cap exhausted.")
     process = subprocess.Popen(
         command,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        env=environment,
+        env=worker_environment(storage_path),
         creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
     )
     job = None

@@ -11,7 +11,6 @@ from ezcare_gateway import ErrorCode, SuccessResponse
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
-from ...chat import emergency_reply
 from ..agentic.planning import EMERGENCY
 from ..realtime.contracts import Response as RetrievalResponse
 from . import grounding
@@ -25,6 +24,8 @@ class Cancelled(Exception):
 
 
 def emergency(text):
+    from ...chat import emergency_reply
+
     reply = emergency_reply(text)
     return reply or (emergency_reply("cannot breathe") if EMERGENCY.search(text) else None)
 

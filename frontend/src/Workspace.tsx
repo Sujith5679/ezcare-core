@@ -14,7 +14,7 @@ export function WorkspaceLayout({ role, path, go, profileReady, children }: {
     <aside className="workspace-side">
       <p className="workspace-role">{roleLabels[role]} workspace</p>
       <nav aria-label={`${roleLabels[role]} navigation`}>
-        {role === 'patient' && <Link to="/chat" go={go} current={path === '/chat'}><Icon shape="chat" />Chat</Link>}
+        <Link to="/chat" go={go} current={path === '/chat'}><Icon shape="chat" />Chat</Link>
         <Link to="/workspace" go={go} current={path === '/workspace'}><Icon shape="grid" />Overview</Link>
         {role === 'patient' && profileReady && <>
           <Link to="/profile" go={go} current={path === '/profile'}><Icon shape="person" />My profile</Link>
@@ -38,6 +38,7 @@ export function PrivilegedWorkspace({ role, go }: { role: 'doctor' | 'admin'; go
       <span className="icon-tile"><Icon shape="lock" /></span>
       <h2>{doctor ? 'Clinical review' : 'Account operations'}</h2>
       <p>{doctor ? 'Patient records and review actions are unavailable in this build.' : 'Verification, account changes and audit access are unavailable in this build.'}</p>
+      <Link to="/chat" go={go} className="button secondary">Open private sandbox chat <Arrow /></Link>
     </section>
   </WorkspaceLayout>
 }

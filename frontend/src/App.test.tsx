@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { ChatHistory, ChatMessage, ChatReply } from './api/client'
+import medicalFixture from './medical-fixture.test.json'
 
 const fetchHealth = vi.fn<typeof fetch>()
 
@@ -223,6 +224,73 @@ describe('patient chat', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
     expect(screen.queryByText('Private synthetic text')).toBeNull()
     expect(screen.queryByRole('log')).toBeNull()
+  })
+})
+
+async function openStaffChat() {
+  render(<App />)
+  fireEvent.click(screen.getByRole('link', { name: 'Get started' }))
+  fireEvent.click(screen.getByText('Private staff sandbox'))
+  fireEvent.change(screen.getByLabelText('Sandbox staff access token'), { target: { value: 'synthetic-bearer' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Open staff workspace' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Chat' }))
+  await screen.findByRole('textbox', { name: 'Your message' })
+}
+
+describe('private knowledge chat', () => {
+  function staffApi(makeKnowledge = () => structuredClone(medicalFixture)) {
+    api((path, options) => {
+      if (path === '/auth/session') return Response.json(session('doctor', 'aal2'))
+      if (path === '/chat') return Response.json(initialChat)
+      if (path === '/chat/messages') return completedChat(JSON.parse(String(options.body)), {
+        kind: 'medical_knowledge', message: 'Source-attributed experimental evidence.', knowledge: makeKnowledge() as never,
+      })
+      throw new Error(`Unexpected route ${path}`)
+    })
+  }
+
+  it('attaches a staff session and renders source-bound extracts, citations and qualifications', async () => {
+    staffApi()
+    await openStaffChat()
+    submitChat('What is asthma?')
+    expect(await screen.findByRole('region', { name: 'Grounded medical response' })).toBeTruthy()
+    expect(screen.getByText('Candidate evidence · Not clinically validated')).toBeTruthy()
+    const citation = screen.getByRole('link', { name: 'Source [1]' })
+    expect(citation.getAttribute('href')).toContain('#source-')
+    const source = screen.getByRole('link', { name: 'EzCare fictional fixture' })
+    expect(source.getAttribute('href')).toBe('https://example.test/fictional-asthma-fixture')
+    expect(source.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(screen.getByText('Required source context and qualifications')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Uncertainty' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Limitations' })).toBeTruthy()
+    expect(screen.getAllByText(/fictional adult group, not children/).length).toBe(2)
+    expect(window.localStorage.length).toBe(0)
+  })
+
+  it.each(['fabricated', 'javascript', 'patient_delivery', 'missing_context'])('rejects invalid %s medical responses before display', async defect => {
+    staffApi(() => {
+      const value = structuredClone(medicalFixture)
+      if (defect === 'fabricated') value.answer!.statements[0]!.citation_id = 'invented'
+      if (defect === 'javascript') value.citations[0]!.citation.url = 'javascript:alert(1)'
+      if (defect === 'patient_delivery') value.patient_delivery_enabled = true
+      if (defect === 'missing_context') value.answer!.statements[0]!.required_context = []
+      return value
+    })
+    await openStaffChat()
+    submitChat('What is asthma?')
+    await screen.findByRole('button', { name: 'Retry message' })
+    expect(screen.queryByRole('region', { name: 'Grounded medical response' })).toBeNull()
+    expect(screen.queryByText(/SYNTHETIC FIXTURE:/)).toBeNull()
+  })
+
+  it.each(['abstained', 'unavailable', 'timeout'])('displays %s without invented evidence', async status => {
+    staffApi(() => ({ ...structuredClone(medicalFixture), status, answer: null, citations: [], evidence_availability: 'insufficient' }) as never)
+    await openStaffChat()
+    submitChat('What is asthma?')
+    await screen.findByRole('region', { name: 'Grounded medical response' })
+    expect(screen.getByText(`Request ${status} · Evidence insufficient`)).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Sources' })).toBeNull()
+    if (status !== 'abstained') expect(screen.getByRole('button', { name: 'Retry question' })).toBeTruthy()
   })
 })
 

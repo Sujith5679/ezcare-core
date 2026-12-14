@@ -1,5 +1,15 @@
 # Core development plan
 
+## Current scope — G unified private chatbot — 2026-12-14
+
+From `e27d4527aa5dfce00f51883b71dcdbc31b2b56b0`, connect the existing supervisor, F/E5 interfaces, Gateway and single React chatbot for authorized staff/synthetic sandbox questions. Reuse existing endpoints/session memory, keep emergency routing and final validation, and support cancellation, operational errors, abstention and cited evidence display. Default medical/real-retrieval/live-provider gates remain closed; no patient or clinical answering, delegated records, new retrieval infrastructure or historical artifact changes.
+
+Acceptance: demonstrate React → HTTP → LangGraph supervisor → F → E5-compatible synthetic retrieval → mocked Gateway → validated cited UI; focused role/MFA/session/revocation, grounding, cancellation and failure checks. Provide an explicit loopback fictional launcher and a minimal real-execution handoff. Preserve INR 0 and the constitution. Stop after G; no actual corpus/provider execution, exhaustive regression, commit or push.
+
+Implementation and launch instructions: [G integration](docs/knowledge/G_CHATBOT_INTEGRATION.md). Deferred: independently authorized real E5/Groq smoke and measurements; staff MFA onboarding/recovery and existing security/release gates; independent clinical accuracy, free paraphrasing, multilingual/accessibility/load coverage and full release regression. Earlier scope and outcomes below remain historical.
+
+Outcome: G is implemented and the actual browser flow passed with fictional evidence/mocked providers, including abstention and emergency interruption. **149 focused backend checks (16 G), 34 frontend checks, build/type/lint and historical integrity checks passed.** Default real/clinical/patient gates remain closed. No further milestone or execution is started; stop at G completion.
+
 ## Current scope — F grounded medical answers — 2026-12-14
 
 From latest E5 (`3ec6702`), implement a private, typed LangGraph knowledge agent using E5 and Gateway Contract 0.1. Reuse account/session/MFA, profile/consent and deterministic emergency policies. Keep patient/clinical answer delivery disabled; staff gain no patient-record privileges. Bound context, one model call, tokens, deadlines and cancellation; reject fabricated references, unsafe instructions and unsupported treatment requests. The initial grounded renderer uses model-selected complete source statements with exact citation/context bindings and explicit candidate-evidence limitations; free medical paraphrasing is deferred rather than certified by citation IDs alone.

@@ -78,11 +78,12 @@ type RequestOptions = {
   signal?: AbortSignal
   body?: object
   session?: Session
+  timeoutMs?: number
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', signal, body, session } = options
-  const timeout = AbortSignal.timeout(20_000)
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? 20_000)
   const headers = new Headers({ Accept: 'application/json' })
   if (body) headers.set('Content-Type', 'application/json')
   if (session) headers.set('Authorization', `Bearer ${session.access_token}`)
@@ -124,6 +125,18 @@ export async function verifyCode(email: string, code: string, signal: AbortSigna
 export const signOut = (session: Session) =>
   request<void>('/auth/logout', { method: 'POST', session })
 
+export async function attachStaffSession(token: string, signal: AbortSignal): Promise<Session> {
+  const session = await request<Session>('/auth/session', {
+    method: 'POST', session: { access_token: token } as Session, signal,
+  })
+  if (!session?.account || !['doctor', 'admin'].includes(session.account.role) ||
+      session.account.status !== 'active' || session.account.assurance_level !== 'aal2' ||
+      session.access_token !== token || !Number.isSafeInteger(session.expires_at) || session.expires_at * 1000 <= Date.now()) {
+    throw new ApiError(403)
+  }
+  return session
+}
+
 export const getProfile = (session: Session, signal: AbortSignal) =>
   request<Profile | null>('/patient/profile', { session, signal })
 
@@ -141,24 +154,81 @@ export const changeConsent = (session: Session, action: ConsentAction, body: Con
 export const maxChatMessage = 1000
 
 export type ChatReply = {
-  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency'
+  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge'
   message: string
+  knowledge?: GroundedAnswer | null
+}
+type SourceSpan = { document: string; version: string; section: number; start: number; end: number; sha256: string }
+type EvidenceContext = { id: string; span: SourceSpan; text: string }
+export type GroundedAnswer = {
+  contract: 'ezcare.grounded-answer.f.1'
+  status: 'completed' | 'abstained' | 'denied' | 'unavailable' | 'timeout' | 'cancelled' | 'invalid'
+  answer: { title: string; introduction: string; format: 'source_attributed_extracts'; statements: { text: string; citation_id: string; required_context: EvidenceContext[] }[] } | null
+  citations: { id: string; required_context_ids: string[]; citation: { span: SourceSpan; url: string; publisher: string; license: string; license_url: string; attribution: string; jurisdiction: string } }[]
+  evidence_availability: 'not_checked' | 'candidate' | 'insufficient' | 'irrelevant' | 'conflicting'
+  safety_outcome: 'research_only' | 'emergency' | 'blocked' | 'disabled'
+  uncertainty: string[]
+  limitations: string[]
+  clinical_review: 'pending'
+  patient_delivery_enabled: false
+}
+
+function safeSource(url: unknown): url is string {
+  if (typeof url !== 'string') return false
+  try { const value = new URL(url); return value.protocol === 'https:' && !!value.hostname && !value.username && !value.password } catch { return false }
+}
+
+// The API validates source hashes and complete context. Reject malformed display contracts too.
+function validKnowledge(value: GroundedAnswer): boolean {
+  try { return validKnowledgeContent(value) } catch { return false }
+}
+
+function validKnowledgeContent(value: GroundedAnswer): boolean {
+  if (!value || value.contract !== 'ezcare.grounded-answer.f.1' || value.clinical_review !== 'pending' || value.patient_delivery_enabled !== false ||
+      !['completed', 'abstained', 'denied', 'unavailable', 'timeout', 'cancelled', 'invalid'].includes(value.status) ||
+      !['research_only', 'emergency', 'blocked', 'disabled'].includes(value.safety_outcome) ||
+      !['not_checked', 'candidate', 'insufficient', 'irrelevant', 'conflicting'].includes(value.evidence_availability) ||
+      !Array.isArray(value.uncertainty) || !value.uncertainty.every(x => typeof x === 'string') ||
+      !Array.isArray(value.limitations) || !value.limitations.every(x => typeof x === 'string') || !Array.isArray(value.citations)) return false
+  if (!value.answer) return value.citations.length === 0
+  const answer = value.answer
+  if (value.status !== 'completed' || value.safety_outcome !== 'research_only' || value.evidence_availability !== 'candidate' ||
+      typeof answer.title !== 'string' || typeof answer.introduction !== 'string' || answer.format !== 'source_attributed_extracts' ||
+      !Array.isArray(answer.statements) || !answer.statements.length || !value.citations.length || value.citations.length > 5) return false
+  const refs = new Map(value.citations.map(ref => [ref.id, ref]))
+  if (refs.size !== value.citations.length || !value.citations.every(ref => ref && typeof ref.id === 'string' && ref.citation &&
+      safeSource(ref.citation.url) && safeSource(ref.citation.license_url) &&
+      ['publisher', 'license', 'attribution', 'jurisdiction'].every(key => typeof ref.citation[key as keyof typeof ref.citation] === 'string') &&
+      ref.citation.span && Array.isArray(ref.required_context_ids))) return false
+  return new Set(answer.statements.map(s => s.citation_id)).size === refs.size && answer.statements.every(statement => {
+    const ref = refs.get(statement.citation_id)
+    if (!ref || typeof statement.text !== 'string' || !Array.isArray(statement.required_context) ||
+        statement.required_context.length !== ref.required_context_ids.length) return false
+    const ids = new Set(statement.required_context.map(c => c.id))
+    return ids.size === ref.required_context_ids.length && ref.required_context_ids.every(id => ids.has(id)) &&
+      statement.required_context.every(c => c.span && typeof c.text === 'string' && c.span.document === ref.citation.span.document && c.span.version === ref.citation.span.version) &&
+      statement.required_context.some(c => c.span.section === ref.citation.span.section &&
+        c.text.slice(ref.citation.span.start, ref.citation.span.end) === statement.text)
+  })
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
 export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[] }
 export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string }
 
 async function chatRequest(path: string, options: RequestOptions): Promise<ChatHistory> {
-  const history = await request<ChatHistory>(path, options)
+  const history = await request<ChatHistory>(path, { ...options, timeoutMs: 70_000 })
   if (!history || typeof history.conversation_id !== 'string' || !Number.isSafeInteger(history.revision) ||
       history.revision < 0 || !Array.isArray(history.turns) || history.turns.length > 8 ||
       !history.turns.every(turn => turn && typeof turn.turn_id === 'string' &&
         typeof turn.message === 'string' && turn.reply && typeof turn.reply.message === 'string' &&
-        ['application_help', 'capability_unavailable', 'unsupported', 'emergency'].includes(turn.reply.kind))) {
+        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge'].includes(turn.reply.kind) &&
+        (turn.reply.kind === 'medical_knowledge' ? sessionIsStaff(options.session) && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge))) {
     throw new ApiError(502)
   }
   return history
 }
+
+function sessionIsStaff(session?: Session) { return session?.account.role !== 'patient' && session?.account.assurance_level === 'aal2' }
 
 export const getChat = (session: Session, signal: AbortSignal) =>
   chatRequest('/chat', { session, signal })

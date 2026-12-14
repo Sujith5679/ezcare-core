@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, getChat, maxChatMessage, resetChat, sendChat, sessionDenied } from './api/client'
-import type { ChatHistory, ChatMessage, Session, SessionDenied } from './api/client'
+import type { ChatHistory, ChatMessage, GroundedAnswer, Session, SessionDenied } from './api/client'
 import { Arrow, Icon, Messages } from './ui'
 import type { Navigate } from './ui'
 import { WorkspaceLayout } from './Workspace'
@@ -15,6 +15,7 @@ const starters = [
 type Activity = 'loading' | 'sending' | 'resetting' | 'idle'
 
 export function PatientChat({ session, go, end }: { session: Session; go: Navigate; end: SessionDenied }) {
+  const staff = session.account.role !== 'patient'
   const [history, setHistory] = useState<ChatHistory | null>(null)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState<ChatMessage | null>(null)
@@ -139,10 +140,10 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
     }
   }
 
-  return <WorkspaceLayout role="patient" path="/chat" go={go} profileReady>
+  return <WorkspaceLayout role={session.account.role} path="/chat" go={go} profileReady={!staff}>
     <section className="panel chat-panel" aria-labelledby="chat-title">
       <header className="chat-header">
-        <div><h1 id="chat-title">EzCare chat</h1><p>Get help using your demo workspace.</p></div>
+        <div><h1 id="chat-title">EzCare chat</h1><p>{staff ? 'Private staff sandbox · Experimental medical knowledge' : 'Get help using your demo workspace.'}</p></div>
         <button type="button" className="button secondary" disabled={!history || ['loading', 'resetting'].includes(activity)} onClick={() => void startNew()}>
           {activity === 'resetting' ? 'Starting…' : 'New conversation'}
         </button>
@@ -150,6 +151,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
 
       <div className="chat-safety">
         <strong>Use made-up information only.</strong> This chat cannot rule out an emergency. In an emergency, call 112 in India or your local emergency number.
+        {staff && <p>Research only. Candidate sources are unreviewed. No patient delivery, clinical decisions, personalized treatment or prescriptions. Offline demo sessions simulate staff MFA and use fictional evidence and a mocked model.</p>}
       </div>
       <Messages error={error} notice={notice} />
       {!history ? <div className="chat-loading">
@@ -160,7 +162,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           <span className="icon-tile"><Icon shape="chat" /></span>
           <h2>How can I help?</h2>
           <div className="chat-starters" aria-label="Suggested messages">
-            {starters.map(starter => <button key={starter} type="button" className="button secondary"
+            {(staff ? ['What is asthma?', 'What is asthma? missing evidence', 'What can you do?'] : starters).map(starter => <button key={starter} type="button" className="button secondary"
               disabled={activity !== 'idle'} onClick={() => { setDraft(starter); textbox.current?.focus() }}>{starter}</button>)}
           </div>
         </div>}
@@ -170,6 +172,9 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             <div className="chat-user"><strong>You</strong><p>{turn.message}</p></div>
             <div className={turn.reply.kind === 'emergency' ? 'chat-assistant chat-urgent' : 'chat-assistant'}>
               <strong>{turn.reply.kind === 'emergency' ? 'Urgent help' : 'EzCare assistant'}</strong><p>{turn.reply.message}</p>
+              {staff && turn.reply.kind === 'medical_knowledge' && turn.reply.knowledge && <MedicalAnswer value={turn.reply.knowledge} turnId={turn.turn_id} />}
+              {staff && turn.reply.knowledge && ['unavailable', 'timeout', 'cancelled'].includes(turn.reply.knowledge.status) &&
+                <button className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => { setDraft(turn.message); textbox.current?.focus() }}>Retry question</button>}
             </div>
           </li>)}
           {pending && <li className="chat-turn"><div className="chat-user"><strong>You</strong><p>{pending.message}</p></div></li>}
@@ -187,11 +192,37 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             readOnly={activity !== 'idle' || pending !== null} onChange={event => setDraft(event.currentTarget.value)}
             aria-describedby="chat-hint" />
           <div className="chat-form-bottom">
-            <p id="chat-hint">Up to 1,000 characters. Messages stay in this session.</p>
+            <p id="chat-hint">{staff ? 'Medical questions: up to 400 characters. ' : 'Up to 1,000 characters. '}Messages stay in this session.</p>
             <button className="button primary" disabled={!draft.trim() || activity !== 'idle' || pending !== null}>Send message <Arrow /></button>
           </div>
         </form>
       </>}
     </section>
   </WorkspaceLayout>
+}
+
+function MedicalAnswer({ value, turnId }: { value: GroundedAnswer; turnId: string }) {
+  const sourceId = (id: string) => `source-${turnId}-${encodeURIComponent(id)}`
+  return <section className="medical-answer" aria-label="Grounded medical response">
+    <p className="evidence-status"><strong>{value.status === 'completed' ? 'Candidate evidence · Not clinically validated' : `Request ${value.status.replaceAll('_', ' ')} · Evidence ${value.evidence_availability.replaceAll('_', ' ')}`}</strong></p>
+    {value.answer && <>
+      <h2>{value.answer.title}</h2><p>{value.answer.introduction}</p>
+      {value.answer.statements.map((statement, index) => <div className="medical-statement" key={`${statement.citation_id}-${index}`}>
+        <blockquote>{statement.text}</blockquote>
+        <a href={`#${sourceId(statement.citation_id)}`}>Source [{value.citations.findIndex(ref => ref.id === statement.citation_id) + 1}]</a>
+        <details><summary>Required source context and qualifications</summary>
+          {statement.required_context.map(context => <p key={context.id}>{context.text}</p>)}
+        </details>
+      </div>)}
+      <h3>Sources</h3>
+      <ol className="medical-sources">{value.citations.map(ref => <li id={sourceId(ref.id)} key={ref.id} tabIndex={-1}>
+        <a href={ref.citation.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{ref.citation.publisher}</a>
+        <p>{ref.citation.attribution} · {ref.citation.jurisdiction}</p>
+        <p>Document {ref.citation.span.document} · Version {ref.citation.span.version} · Section {ref.citation.span.section}</p>
+        <a href={ref.citation.license_url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">License: {ref.citation.license}</a>
+      </li>)}</ol>
+    </>}
+    {!!value.uncertainty.length && <><h3>Uncertainty</h3><ul>{value.uncertainty.map((text, i) => <li key={i}>{text}</li>)}</ul></>}
+    {!!value.limitations.length && <><h3>Limitations</h3><ul>{value.limitations.map((text, i) => <li key={i}>{text}</li>)}</ul></>}
+  </section>
 }

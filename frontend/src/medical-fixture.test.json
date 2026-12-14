@@ -1,0 +1,79 @@
+{
+  "contract": "ezcare.grounded-answer.f.1",
+  "request_id": "synthetic-g-display-fixture",
+  "status": "completed",
+  "answer": {
+    "title": "Source summary: Asthma fictional fixture",
+    "introduction": "The selected sources make the following statements. Read their full qualifications below; clinical applicability is unassessed.",
+    "statements": [
+      {
+        "text": "SYNTHETIC FIXTURE: Asthma may affect the blue marker. Evidence is uncertain and applies only to the fictional adult group, not children.",
+        "citation_id": "synthetic-asthma",
+        "required_context": [
+          {
+            "id": "bbbb8857337d33a11b21bf0c69bdfb089abee562e2f702bbff7bf65d726212e4",
+            "span": {
+              "document": "synthetic:asthma",
+              "version": "synthetic-v1",
+              "section": 1,
+              "start": 0,
+              "end": 136,
+              "sha256": "96c4129656091f86cbb1b1ed8bf30498087e14b0af8d10427429957bf3b626ce"
+            },
+            "text": "SYNTHETIC FIXTURE: Asthma may affect the blue marker. Evidence is uncertain and applies only to the fictional adult group, not children."
+          }
+        ]
+      }
+    ],
+    "format": "source_attributed_extracts"
+  },
+  "citations": [
+    {
+      "id": "synthetic-asthma",
+      "citation": {
+        "span": {
+          "document": "synthetic:asthma",
+          "version": "synthetic-v1",
+          "section": 1,
+          "start": 0,
+          "end": 136,
+          "sha256": "96c4129656091f86cbb1b1ed8bf30498087e14b0af8d10427429957bf3b626ce"
+        },
+        "url": "https://example.test/fictional-asthma-fixture",
+        "publisher": "EzCare fictional fixture",
+        "license": "cc0_1_0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "EzCare synthetic demonstration fixture",
+        "jurisdiction": "fictional",
+        "published_on": null,
+        "revised_on": null
+      },
+      "required_context_ids": [
+        "bbbb8857337d33a11b21bf0c69bdfb089abee562e2f702bbff7bf65d726212e4"
+      ]
+    }
+  ],
+  "evidence_availability": "candidate",
+  "uncertainty": [
+    "Clinical validity and applicability are unassessed."
+  ],
+  "limitations": [
+    "Experimental staff-only source summary; patient and clinical delivery are disabled.",
+    "Candidate evidence has not been independently assessed for clinical relevance or applicability.",
+    "Statements preserve source wording and qualifications; they are not personalized medical advice."
+  ],
+  "safety_outcome": "research_only",
+  "emergency_message": null,
+  "error": null,
+  "model": {
+    "provider": "groq",
+    "model_id": "openai/gpt-oss-20b",
+    "policy_version": "0.2.2-F"
+  },
+  "usage": {
+    "input_tokens": 256,
+    "output_tokens": 40
+  },
+  "clinical_review": "pending",
+  "patient_delivery_enabled": false
+}

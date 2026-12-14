@@ -1,6 +1,6 @@
 """FastAPI application factory."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from ezcare_gateway import Provider
@@ -22,6 +22,7 @@ from ezcare_core.api.errors import (
 from ezcare_core.api.v1 import router
 from ezcare_core.chat import ChatService, Supervisor
 from ezcare_core.config import Settings
+from ezcare_core.knowledge.answers import MedicalKnowledgeAgent
 from ezcare_core.supabase import Supabase, client_for_supabase
 
 
@@ -30,25 +31,50 @@ def create_app(
     *,
     supabase_transport: AsyncBaseTransport | None = None,
     chat_provider: Provider | None = None,
+    knowledge_factory: Callable[[Supabase], MedicalKnowledgeAgent] | None = None,
+    supabase_service: Supabase | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        def connect(service):
+            app.state.supabase = service
+            knowledge = knowledge_factory(service) if knowledge_factory else None
+            app.state.knowledge = knowledge
+            app.state.chat = ChatService(
+                Supervisor(
+                    AIService(chat_provider) if chat_provider is not None else None,
+                    knowledge=knowledge,
+                )
+            )
+
+        def disconnect():
+            app.state.chat.close()
+            knowledge = app.state.knowledge
+            close = getattr(getattr(knowledge, "retriever", None), "close", None)
+            if close is not None:
+                close()
+            app.state.supabase = None
+            app.state.knowledge = None
+
+        if supabase_service is not None:
+            connect(supabase_service)
+            try:
+                yield
+            finally:
+                disconnect()
+            return
         origin, key = settings.supabase_url, settings.supabase_publishable_key
         if origin is None or key is None:
             yield
             return
         async with client_for_supabase(supabase_transport) as client:
-            app.state.supabase = Supabase(client, origin, key.get_secret_value())
-            app.state.chat = ChatService(
-                Supervisor(AIService(chat_provider) if chat_provider is not None else None)
-            )
+            connect(Supabase(client, origin, key.get_secret_value()))
             try:
                 yield
             finally:
-                app.state.chat.close()
-                app.state.supabase = None
+                disconnect()
 
     app = FastAPI(
         title="EzCare Core", version="0.1.0", debug=False, redirect_slashes=False, lifespan=lifespan
@@ -62,7 +88,9 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST", "PUT"] if settings.supabase_url else ["GET"],
-        allow_headers=["Authorization"] if settings.supabase_url else [],
+        allow_methods=["GET", "POST", "PUT"]
+        if settings.supabase_url or supabase_service
+        else ["GET"],
+        allow_headers=["Authorization"] if settings.supabase_url or supabase_service else [],
     )
     return app

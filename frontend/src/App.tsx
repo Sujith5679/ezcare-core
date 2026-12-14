@@ -53,7 +53,7 @@ export function App() {
   const generation = useRef(0)
   const main = useRef<HTMLElement>(null)
   const view = session
-    ? session.account.role === 'patient' && ['/chat', '/profile', '/consent'].includes(path) ? path : '/workspace'
+    ? path === '/chat' || session.account.role === 'patient' && ['/profile', '/consent'].includes(path) ? path : '/workspace'
     : path === '/' || path === '/verify' && challengeEmail ? path : '/sign-in'
   const oldView = useRef(view)
 
@@ -146,14 +146,14 @@ export function App() {
       </div>
     </header>
     <main id="main" tabIndex={-1} ref={main} className="main-content">
-      {session ? session.account.role === 'patient'
-        ? view === '/chat'
-          ? <PatientChat key={session.account.account_id} session={session} go={navigate} end={end} />
-          : <PatientWorkspace key={session.account.account_id} session={session} path={view} go={navigate} end={end} />
+      {session ? view === '/chat'
+        ? <PatientChat key={session.account.account_id} session={session} go={navigate} end={end} />
+        : session.account.role === 'patient'
+          ? <PatientWorkspace key={session.account.account_id} session={session} path={view} go={navigate} end={end} />
         : <PrivilegedWorkspace role={session.account.role} go={navigate} />
         : view === '/' ? <Landing go={navigate} />
         : view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
-        : <SignIn notice={notice} onSent={startVerification} />}
+        : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}
     </main>
     <footer className="site-footer"><div className="page-width footer-inner">
       <p><strong>EzCare</strong><span> · </span>Healthcare research sandbox</p>

@@ -12,11 +12,12 @@ from uuid import UUID, uuid4
 
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ezcare_core.ai import AIService, ChatIntent, OfflineChatProvider
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.schemas import Input
+from ezcare_core.knowledge.answers.contracts import AnswerResult
 from ezcare_core.supabase import Caller
 
 MAX_MESSAGE_CHARS = 1000
@@ -106,10 +107,26 @@ class ChatMessage(ConversationId):
 
 class ChatReply(BaseModel):
     model_config = ConfigDict(frozen=True)
-    kind: Literal["application_help", "capability_unavailable", "unsupported", "emergency"]
+    kind: Literal[
+        "application_help",
+        "capability_unavailable",
+        "unsupported",
+        "emergency",
+        "medical_knowledge",
+    ]
     intent: ChatIntent | None = None
     topic: HelpTopic | None = None
     message: str
+    knowledge: AnswerResult | None = None
+    knowledge_topic: str | None = None
+
+    @model_validator(mode="after")
+    def validated_medical(self):
+        if (self.kind == "medical_knowledge") != (self.knowledge is not None):
+            raise ValueError("Medical replies require a complete validated result.")
+        if self.knowledge is not None:
+            AnswerResult.model_validate(self.knowledge.model_dump())
+        return self
 
 
 class ChatTurn(BaseModel):
@@ -132,6 +149,13 @@ class SupervisorState(TypedDict):
     topic: HelpTopic | None
     intent: NotRequired[ChatIntent | None]
     reply: NotRequired[ChatReply | None]
+    medical_question: NotRequired[str | None]
+    medical_topic: NotRequired[str | None]
+
+
+@dataclass(frozen=True)
+class ChatRun:
+    caller: Caller | None = None
 
 
 def _signals(text: str, recent: Sequence[ChatTurn]) -> SupervisorState:
@@ -184,10 +208,13 @@ def emergency_reply(text: str) -> ChatReply | None:
 
 
 class Supervisor:
-    def __init__(self, ai: AIService | None = None) -> None:
+    def __init__(self, ai: AIService | None = None, *, knowledge=None) -> None:
+        self.knowledge = knowledge
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         async def classify(state: SupervisorState) -> dict:
+            if state.get("medical_question") is not None:
+                return {"intent": ChatIntent.MEDICAL_KNOWLEDGE}
             result = await ai.classify_chat(state["cues"])
             return {
                 "intent": ChatIntent(result.output["intent"]) if result.status == "ok" else None
@@ -200,16 +227,50 @@ class Supervisor:
             return {"reply": _expected_reply(state)}
 
         def validate(state: SupervisorState) -> dict:
+            if state.get("medical_question") is not None and not state["urgent"]:
+                reply = state.get("reply")
+                if reply is not None and reply.kind == "emergency" and reply.message == _EMERGENCY:
+                    return {"reply": ChatReply(kind="emergency", message=_EMERGENCY)}
+                if reply is None or reply.kind != "medical_knowledge":
+                    return {"reply": None}
+                return {"reply": ChatReply.model_validate(reply.model_dump())}
             expected = _expected_reply(state)
             return {"reply": expected if state.get("reply") == expected else None}
 
-        graph = StateGraph(SupervisorState)
+        async def medical(state: SupervisorState, runtime) -> dict:
+            result = await knowledge.answer(
+                runtime.context.caller, {"text": state["medical_question"]}
+            )
+            result = AnswerResult.model_validate(result.model_dump())
+            if result.safety_outcome == "emergency":
+                return {"reply": ChatReply(kind="emergency", message=_EMERGENCY)}
+            return {
+                "reply": ChatReply(
+                    kind="medical_knowledge",
+                    intent=ChatIntent.MEDICAL_KNOWLEDGE,
+                    message=(
+                        "Source-attributed experimental evidence."
+                        if result.answer
+                        else result.emergency_message
+                        or (
+                            result.error.message
+                            if result.error
+                            else "Reliable evidence is unavailable."
+                        )
+                    ),
+                    knowledge=result,
+                    knowledge_topic=state.get("medical_topic"),
+                )
+            }
+
+        graph = StateGraph(SupervisorState, context_schema=ChatRun)
         graph.add_node("screen", screen)
         graph.add_node("classify", classify)
         graph.add_node("application_help", respond)
         graph.add_node("capability_unavailable", respond)
         graph.add_node("unsupported", respond)
         graph.add_node("fallback", lambda _state: {"reply": None})
+        graph.add_node("medical_knowledge", medical)
         graph.add_node("validate", validate)
         graph.add_edge(START, "screen")
         graph.add_conditional_edges(
@@ -224,20 +285,83 @@ class Supervisor:
         }
         graph.add_conditional_edges(
             "classify",
-            lambda state: routes.get(state.get("intent"), "fallback"),
-            ["application_help", "unsupported", "capability_unavailable", "fallback"],
+            lambda state: (
+                "medical_knowledge"
+                if state.get("medical_question") is not None
+                else routes.get(state.get("intent"), "fallback")
+            ),
+            [
+                "application_help",
+                "unsupported",
+                "capability_unavailable",
+                "fallback",
+                "medical_knowledge",
+            ],
         )
-        for node in ("application_help", "capability_unavailable", "unsupported", "fallback"):
+        for node in (
+            "application_help",
+            "capability_unavailable",
+            "unsupported",
+            "fallback",
+            "medical_knowledge",
+        ):
             graph.add_edge(node, "validate")
         graph.add_edge("validate", END)
         self._graph = graph.compile()
 
     async def reply(self, text: str, recent: Sequence[ChatTurn] = ()) -> ChatReply | None:
+        return await self.reply_authorized(None, text, recent)
+
+    async def reply_authorized(self, caller, text, recent=(), *, medical_allowed=False):
         state = _signals(text, recent)
+        if medical_allowed and self.knowledge is not None and self.knowledge.settings.enabled:
+            normalized = unicodedata.normalize("NFKC", text).casefold()
+            matches = [
+                t
+                for t in self.knowledge.topics
+                if any(
+                    re.search(r"(?<!\w)" + re.escape(a.casefold()) + r"(?!\w)", normalized)
+                    for a in t.aliases
+                )
+            ]
+            topic = matches[0] if len(matches) == 1 else None
+            # Carry only the trusted topic identifier, never past source text or patient details.
+            if not matches and re.fullmatch(
+                r"(?:what about (?:that|precautions|causes|symptoms|prevention)|and then|what next)[?.! ]*",
+                normalized,
+            ):
+                for turn in reversed(recent[-CONTEXT_TURNS:]):
+                    if turn.reply.kind == "emergency":
+                        break
+                    if turn.reply.knowledge and turn.reply.knowledge.answer:
+                        topic = next(
+                            (
+                                t
+                                for t in self.knowledge.topics
+                                if t.id == turn.reply.knowledge_topic
+                            ),
+                            None,
+                        )
+                        break
+                    # A topic change, failed answer or app-help turn ends implicit carryover.
+                    break
+                if topic is not None:
+                    text = f"About {topic.aliases[0]}: {text}"
+            if topic is not None:
+                state.update(medical_question=text, medical_topic=topic.id)
         try:
             with tracing_context(enabled=False, parent=False):
-                async with asyncio.timeout(GRAPH_TIMEOUT_SECONDS):
-                    result = await self._graph.ainvoke(state, config={"recursion_limit": 8})
+                seconds = (
+                    self.knowledge.settings.seconds + GRAPH_TIMEOUT_SECONDS
+                    if state.get("medical_question")
+                    else GRAPH_TIMEOUT_SECONDS
+                )
+                async with asyncio.timeout(seconds):
+                    result = await self._graph.ainvoke(
+                        state,
+                        context=ChatRun(caller),
+                        config={"recursion_limit": 8, "callbacks": []},
+                    )
             return result.get("reply")
         except Exception:
             # Do not retain graph internals or exception text. Cancellation still propagates.
@@ -254,6 +378,7 @@ class _Conversation:
     timer: asyncio.TimerHandle
     revision: int = 0
     turns: list[ChatTurn] = field(default_factory=list)
+    medical_allowed: bool = False
 
 
 class ChatService:
@@ -261,6 +386,11 @@ class ChatService:
         self._supervisor = supervisor
         self._conversations: dict[SessionKey, _Conversation] = {}
         self._pending: set[SessionKey] = set()
+
+    @property
+    def private_medical_enabled(self) -> bool:
+        agent = getattr(self._supervisor, "knowledge", None)
+        return bool(agent is not None and agent.settings.enabled)
 
     @staticmethod
     def _key(caller: Caller) -> SessionKey:
@@ -312,26 +442,41 @@ class ChatService:
             turns=list(conversation.turns),
         )
 
-    def history(self, caller: Caller) -> ChatHistory:
-        return self._history(self._find(caller) or self._start(caller))
+    def history(self, caller: Caller, *, medical_allowed=False) -> ChatHistory:
+        current = self._find(caller)
+        if current is not None and current.medical_allowed != medical_allowed:
+            self.forget(caller)
+            current = None
+        current = current or self._start(caller)
+        current.medical_allowed = medical_allowed
+        return self._history(current)
 
-    def reset(self, caller: Caller, expected: UUID) -> ChatHistory:
+    def reset(self, caller: Caller, expected: UUID, *, medical_allowed=False) -> ChatHistory:
         current = self._find(caller)
         if current is None or current.conversation_id != expected:
             raise ServiceError(Failure.CHAT_CHANGED)
         self.forget(caller)
-        return self._history(self._start(caller))
+        return self.history(caller, medical_allowed=medical_allowed)
 
     async def reply(
-        self, caller: Caller, message: ChatMessage, reauthorize: Callable[[], Awaitable[None]]
+        self,
+        caller: Caller,
+        message: ChatMessage,
+        reauthorize: Callable[[], Awaitable[None]],
+        *,
+        medical_allowed=False,
     ) -> ChatHistory:
         conversation = self._find(caller)
         if conversation is None or conversation.conversation_id != message.conversation_id:
             raise ServiceError(Failure.CHAT_CHANGED)
+        if conversation.medical_allowed != medical_allowed:
+            self.forget(caller)
+            raise ServiceError(Failure.DENIED)
         for turn in conversation.turns:
             if turn.turn_id == message.turn_id:
                 if (turn.message, turn.revision) != (message.message, message.revision):
                     raise ServiceError(Failure.CHAT_CHANGED)
+                await reauthorize()
                 return self._history(conversation)
         key = self._key(caller)
         if key in self._pending or message.revision != conversation.revision:
@@ -341,12 +486,17 @@ class ChatService:
 
         self._pending.add(key)
         try:
-            reply = await self._supervisor.reply(
-                message.message, tuple(conversation.turns[-CONTEXT_TURNS:])
-            )
+            recent = tuple(conversation.turns[-CONTEXT_TURNS:])
+            if isinstance(self._supervisor, Supervisor):
+                reply = await self._supervisor.reply_authorized(
+                    caller, message.message, recent, medical_allowed=medical_allowed
+                )
+            else:
+                reply = await self._supervisor.reply(message.message, recent)
             if reply is None:
                 raise ServiceError(Failure.CHAT_UNAVAILABLE)
             await reauthorize()
+            reply = ChatReply.model_validate(reply.model_dump())
             if self._find(caller) is not conversation:
                 raise ServiceError(Failure.CHAT_CHANGED)
             conversation.turns.append(

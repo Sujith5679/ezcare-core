@@ -1,4 +1,4 @@
-"""Authenticated patient chat routes. No caller-supplied graph or history state."""
+"""Patient app help and explicitly enabled private staff chat; server-owned graph/history."""
 
 import asyncio
 from typing import Annotated
@@ -8,8 +8,9 @@ from pydantic import ValidationError
 from starlette.requests import ClientDisconnect
 
 from ezcare_core.api.errors import Failure, ServiceError
-from ezcare_core.api.v1 import Patient, Service
+from ezcare_core.api.v1 import Service, Verified
 from ezcare_core.chat import ChatHistory, ChatMessage, ChatService, ConversationId
+from ezcare_core.supabase import Caller
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
 MAX_BODY_BYTES = 16_384
@@ -20,6 +21,19 @@ def _chat(request: Request) -> ChatService:
 
 
 Chat = Annotated[ChatService, Depends(_chat)]
+
+
+async def chat_caller(request: Request, caller: Verified, supabase: Service, chat: Chat) -> Caller:
+    account = await supabase.account(caller)
+    staff = account.role in {"doctor", "admin"} and account.assurance_level == "aal2"
+    if account.role != "patient" and not (staff and chat.private_medical_enabled):
+        raise ServiceError(Failure.DENIED)
+    request.state.chat_account = account
+    request.state.medical_allowed = staff and chat.private_medical_enabled
+    return caller
+
+
+ChatCaller = Annotated[Caller, Depends(chat_caller)]
 
 
 async def _read[Body: ConversationId](request: Request, model: type[Body]) -> Body:
@@ -50,18 +64,18 @@ def _body_schema(model: type[ConversationId]) -> dict:
 
 
 @router.get("")
-async def history(caller: Patient, chat: Chat) -> ChatHistory:
-    return chat.history(caller)
+async def history(request: Request, caller: ChatCaller, chat: Chat) -> ChatHistory:
+    return chat.history(caller, medical_allowed=request.state.medical_allowed)
 
 
 @router.post("/reset", openapi_extra=_body_schema(ConversationId))
-async def reset(request: Request, caller: Patient, chat: Chat) -> ChatHistory:
+async def reset(request: Request, caller: ChatCaller, chat: Chat) -> ChatHistory:
     body = await _read(request, ConversationId)
-    return chat.reset(caller, body.conversation_id)
+    return chat.reset(caller, body.conversation_id, medical_allowed=request.state.medical_allowed)
 
 
 @router.post("/messages", openapi_extra=_body_schema(ChatMessage))
-async def send(request: Request, caller: Patient, chat: Chat, supabase: Service) -> ChatHistory:
+async def send(request: Request, caller: ChatCaller, chat: Chat, supabase: Service) -> ChatHistory:
     body = await _read(request, ChatMessage)
     disconnected = asyncio.Event()
 
@@ -71,13 +85,19 @@ async def send(request: Request, caller: Patient, chat: Chat, supabase: Service)
         disconnected.set()
 
     async def reauthorize() -> None:
-        if (await supabase.account(caller)).role != "patient":
+        current = await supabase.verify_token(caller.bearer)
+        if (
+            current.claims != caller.claims
+            or await supabase.account(current) != request.state.chat_account
+        ):
             raise ServiceError(Failure.DENIED)
         if disconnected.is_set():
             raise ServiceError(Failure.CHAT_CANCELLED)
 
     disconnect = asyncio.create_task(watch_disconnect())
-    reply = asyncio.create_task(chat.reply(caller, body, reauthorize))
+    reply = asyncio.create_task(
+        chat.reply(caller, body, reauthorize, medical_allowed=request.state.medical_allowed)
+    )
     try:
         done, _ = await asyncio.wait((disconnect, reply), return_when=asyncio.FIRST_COMPLETED)
         if disconnect in done:

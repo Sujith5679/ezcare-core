@@ -164,3 +164,15 @@ button:enabled { cursor: pointer; }
   .header-nav .button { padding-inline: 10px; }
   .header-nav .arrow { display: none; }
 }
+/* Private research answers share the existing chat transcript. */
+.medical-answer { margin-top: 1rem; overflow-wrap: anywhere; }
+.medical-answer h2 { font-size: 1.15rem; }
+.medical-answer h3 { margin-top: 1rem; font-size: 1rem; }
+.medical-answer blockquote { margin: .75rem 0; padding: .75rem 1rem; border-left: 3px solid #27796a; background: #f1f7f5; }
+.medical-answer details { margin-top: .75rem; }
+.medical-answer summary, .staff-session summary { cursor: pointer; font-weight: 600; }
+.medical-sources { padding-left: 1.5rem; }
+.medical-sources li { margin-bottom: 1rem; scroll-margin-top: 1rem; }
+.medical-answer a { color: #176351; text-decoration: underline; }
+.evidence-status { color: #70511d; }
+.staff-session { margin-top: 1.5rem; }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, sendCode, verifyCode } from './api/client'
+import { ApiError, attachStaffSession, sendCode, verifyCode } from './api/client'
 import type { Session } from './api/client'
 import hero from './sandbox-hero.jpg'
 import { Arrow, Icon, Link, Messages, useRequestSignal } from './ui'
@@ -50,7 +50,7 @@ function signInError(error: unknown) {
   return 'Sign-in is unavailable. Check that the local sandbox is running and try again.'
 }
 
-export function SignIn({ onSent, notice }: { onSent: (email: string) => void; notice: string }) {
+export function SignIn({ onSent, notice, onStaff }: { onSent: (email: string) => void; notice: string; onStaff?: (session: Session) => void }) {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -90,9 +90,39 @@ export function SignIn({ onSent, notice }: { onSent: (email: string) => void; no
         <p id="email-help" className="field-help">Use an address ending in .test, such as patient@example.test.</p>
         <button className="button primary" disabled={busy}>{busy ? 'Requesting code…' : 'Send sign-in code'} <Arrow /></button>
       </form>
+      {onStaff && <StaffSession onStaff={onStaff} />}
     </section>
     <aside className="entry-aside"><h2>Using the sandbox</h2><p>Use a test email and made-up profile details. You can safely explore sign-in, profile setup and consent here.</p></aside>
   </div>
+}
+
+function StaffSession({ onStaff }: { onStaff: (session: Session) => void }) {
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const begin = useRequestSignal()
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !token.trim()) return
+    const signal = begin()
+    setBusy(true); setError('')
+    try {
+      const session = await attachStaffSession(token.trim(), signal)
+      setToken('')
+      if (!signal.aborted) onStaff(session)
+    } catch {
+      if (!signal.aborted) setError('A current authorized staff session with MFA is required.')
+    } finally { if (!signal.aborted) setBusy(false) }
+  }
+  return <details className="staff-session"><summary>Private staff sandbox</summary>
+    <p>Attach an existing MFA staff session. The offline demo launcher supplies an explicitly simulated session. Never paste production credentials.</p>
+    <Messages error={error} />
+    <form className="form-stack" onSubmit={event => void submit(event)}>
+      <label htmlFor="staff-token">Sandbox staff access token</label>
+      <input id="staff-token" type="password" autoComplete="off" value={token} maxLength={8192} onChange={event => setToken(event.currentTarget.value)} />
+      <button className="button secondary" disabled={busy || !token.trim()}>{busy ? 'Checking session…' : 'Open staff workspace'}</button>
+    </form>
+  </details>
 }
 
 export function VerifyCode({ email, onVerified, go }: { email: string; onVerified: (session: Session) => void; go: Navigate }) {

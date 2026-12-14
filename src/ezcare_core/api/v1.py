@@ -99,6 +99,15 @@ async def logout(request: Request, service: Service, caller: Verified) -> Respon
     return Response(status_code=204)
 
 
+@router.post("/auth/session")
+async def staff_session(service: Service, caller: Verified) -> BrowserSession:
+    """Attach an existing MFA staff session; does not issue tokens or bypass MFA."""
+    current = await service.account(caller)
+    if current.role not in {"doctor", "admin"} or current.assurance_level != "aal2":
+        raise ServiceError(Failure.DENIED)
+    return BrowserSession(access_token=caller.bearer, expires_at=caller.claims.exp, account=current)
+
+
 @router.get("/account")
 async def account(service: Service, caller: Verified) -> Account:
     return await service.account(caller)

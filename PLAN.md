@@ -1,5 +1,15 @@
 # Core development plan
 
+## E3.1 execution completed for owner review - 2026-12-14
+
+Approved executable `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96` completed embeddings, staging, isolated activation and retrieval smoke in 2,654.577 seconds / 44.243 minutes, with no deadline reset or manifest/code change. Generated 595 vectors / 138,230 input tokens; all 1,422 context bindings and 595 database/checkpoint identities verified; 8/8 actual smoke outcomes returned candidate evidence. All resource caps and B2 fingerprints are preserved. All 808 technical decisions remain pending. [Measured runtime, throughput, memory, storage, latency and limitations](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md).
+
+Acceptance of this execution remains for owner review. No clinical/application retrieval, real patient data, E4, infrastructure remediation, model download, provider call, commit or push was introduced. F06 and all prior clinical/security/release gates remain open. The original absolute deadline remains fixed; do not replay or reset the run as part of review.
+
+## E3.1 exact owner execution authorization
+
+Execute only `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96` using the approved four scopes and one shared 90-minute deadline: 595 embeddings / 138,230 input tokens / 124 sources, unchanged Layout C/BGE-small/runtime and all existing resource caps. Measure actual runtime, end-to-end embedding throughput, memory, database/working storage, fixed retrieval latency and evidence-context completeness; compare B2 before/after. Do not change pinned code or the manifest, reset the deadline, download models, promote decisions, enable clinical/application retrieval or begin E4. Stop after execution for owner review.
+
 ## V0.2.2-E3.1 explicit resource-budget amendment
 
 From accepted revision `f2da1e8`, prepare executable contract `ezcare.selective-execution.e31.2` with amendment `ezcare.resource-budget-amendment.e31.1`: only the cumulative deadline changes from 30 to 90 minutes. Preserve prior executable/history bytes and all other cohort, model/runtime, resource and sandbox limits. Close final validation, staging, activation and final-smoke deadline gaps; never reset a run or reuse authorization. No performance refactoring or medical execution is authorized by this preparation task.

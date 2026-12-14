@@ -1,5 +1,15 @@
 # Core V0.1 implementation
 
+## V0.2.2-E3.1 owner-approved execution - 2026-12-14
+
+The immutable `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96` executable from `e7d9788` completed all four owner-approved scopes in **44.243 minutes**, under its original 90-minute deadline. No pinned implementation, model/runtime, manifest or resource limit changed. Local ignored observer/audit drivers called the existing APIs and collected metadata only; they did not replace functions, change results/filters or generate extra query embeddings.
+
+Actual output: 595 newly generated/verified vectors, 124 staged documents, 500 sections, 391 parents, 1,422 complete context bindings / 2,720 rows, isolated candidate activation and 8/8 retrieval smoke outcomes. Final independent read-only audit matched all 595 database vector identities with the checkpoint, all 1,422 bindings with approved context sets and every B2 fingerprint with baseline. All 808 canonical decisions remain pending.
+
+Embedding phase 1,643.402 seconds; delivered throughput 0.362054 vectors/s including startup/integrity/source/checkpoint work; peak parent/worker memory 1,064,116,224 bytes. Final experiment storage 22,894,259 bytes; executor working directory 1,291,887 bytes; actual vector payload 918,680 bytes. Structured smoke latency 1.230-1.290 seconds; other paths 59.216-60.901 seconds with full checks. Fever lexical returned two candidates against a maximum of three, retaining an explicit insufficiency diagnostic. No failed phase or failed smoke outcome occurred.
+
+The accepted pre-execution 818 backend / 81 SQL / one rollback-probe regression evidence remains applicable; no implementation or frontend changed during execution. The container was stopped after verification, preserving the stored candidate activation and checkpoint. Clinical/application retrieval, review promotion and E4 remain disabled. F06 and all security/clinical/release gates remain open. [Detailed live results and review artifacts](knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)
+
 ## V0.2.2-E3.1 90-minute budget proposal
 
 `selection/execution_budget.py` binds the exact versioned 30-to-90-minute amendment to the accepted previous executable and historical preparation. `execution_manifest.py` preserves those artifacts, requires equality of every non-deadline resource and unchanged model/runtime/cohort dependency, and records the implementation diff against the prior executable. Final SHA-256: `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96`.

@@ -1,6 +1,18 @@
 # Core status
 
-## V0.2.2-E3.1 90-minute resource amendment ready for owner review - 2026-12-13
+## V0.2.2-E3.1 owner-approved execution completed - 2026-12-14
+
+All four explicitly authorized scopes for executable `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96` completed from pinned implementation `e7d9788` in **44.243 minutes / 2,654.577 seconds**, under the original shared 90-minute deadline. Actual run: 2026-12-13 23:29:32 to 2026-12-14 00:13:47 IST; unchanged deadline 2026-12-14 00:59:32 IST. No manifest/source/runtime changes, deadline reset/extension, downloads, provider calls, repeated vector generation, commits or pushes. [Actual execution report and receipts](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)
+
+Generated and verified **595 new embeddings / 138,230 input tokens**, zero reused and zero new query embeddings. Embedding phase: **27.390 minutes**, delivered throughput **0.362054 vectors/s / 84.112 tokens/s**, including all verification/startup/checkpoint overhead. Peak observed parent/worker memory: **1,064,116,224 bytes / 1,014.820 MiB**; working directory **1,291,887 bytes / 1.232 MiB**. All existing limits were respected.
+
+Staged 124 documents, 500 sections, 391 parents, 595 vectors and 1,422 child/association bindings / 2,720 context rows. The exact candidate index is persisted active only in `ezcare_e3_experiment`; 118 documents have searchable children. Database size after execution: **22,894,259 bytes / 21.834 MiB**; actual vector payload **918,680 bytes**. All 595 database/checkpoint identities and all 1,422 context bindings passed the final audit.
+
+**8/8 actual smoke lookups returned candidate evidence.** Structured lookup latency was 1.230-1.290 seconds; scoped dense/lexical/hybrid latency was 59.216-60.901 seconds including full integrity/source checks and passive observation. No failed phases or smoke outcomes. Fever lexical returned two candidates against the maximum of three, with an explicit insufficiency diagnostic; no substitute evidence was fabricated.
+
+All B2 baseline fingerprints and all 808 pending technical decisions are unchanged. Existing coverage gaps and independent relevance/leakage review gates remain. The verification container was returned to its initially stopped state while preserving candidate index/checkpoint data. Clinical/application retrieval remains disabled; F06, authentication and every clinical/security/release gate remain open. No E4 work began. Stop for owner review of this execution.
+
+## Verified 90-minute resource amendment - historical pre-execution state
 
 Resumed from `f2da1e8`; the owner accepted the implementation/final verification and requested a revised authorization proposal. Executable SHA-256: `d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96`. Full source/model/runtime/code validation passed with 156 implementation pins. The previous `93c9c15f...` executable and historical `7bc8fa30...` preparation are preserved byte-for-byte. No old authorization or checkpoint is transferred. [Final amendment evidence and exact owner request](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)
 

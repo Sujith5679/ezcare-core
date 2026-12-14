@@ -1,5 +1,20 @@
 # Core development plan
 
+## Current owner scope — implementation-first PoC — 2026-12-14
+
+Continue from `518bfe7`. Preserve the roadmap, modular architecture, constitution v1.1.0, INR 0 budget and historical records. Use concise specifications and focused functional/safety checks while building the integrated V0.2 PoC; defer exhaustive regression, accuracy benchmarking, model comparisons and extensive optimization. Constitutional release acceptance and critical safety/authorization failures remain binding.
+
+1. Execute the existing E4 `engineering6` proposal `37bd51e96117f64ae35b43b00dec1ef12891d57d6822a5d638845ebeb7411bf0`: separate `query_embeddings`/`evaluate` receipts with the same immutable start/deadline; ten query vectors / 203 tokens, existing 595 passage vectors, six cases, nine methods, at most 46 retrieval requests / 80 MiniLM pairs, 30 shared minutes, four model/hash threads, 2 GiB tree memory, 64 MiB working storage per operation, offline and zero existing database writes. Record actual outcomes/latency without semantic accuracy claims.
+2. Only after successful E4 execution, implement practical E5 changes targeting measured major costs: safe local model reuse, reduced redundant computation, bounded execution/timeouts/fallbacks and a reusable retrieval interface for F. Preserve provenance, licensing, permissions, source/freshness and isolation checks. Preserve pinned E4/E3.1 artifacts before editing current code. Verify changes with focused synthetic checks; further real-corpus runs require separate authorization.
+
+Acceptance: authorized E4 completes within its exact bounds; E5 changed paths pass focused functional/safety checks; measured and unmeasured performance are distinguished. Stop before F, additional execution authorization, or an unresolved critical correctness/safety issue. No patient exposure, clinical enablement, automatic commit or push.
+
+Deferred backlog: integrated V0.2 exhaustive regression and end-to-end release matrix; independently adjudicated medical accuracy/leakage review; M3/Qwen passage indexes/model comparisons; broad performance/load and multilingual/accessibility validation. These remain future work, not claims of readiness or new preparation milestones.
+
+Execution outcome: the authorized E4 run generated all ten query vectors / 203 tokens, then stopped after two successful retrieval requests because the storage monitor raced with SQLite journal deletion. The current helper now uses one non-following stat per entry and tolerates only disappeared files; 80 focused checks passed. Original proposal, receipts, checkpoints, failure record and executable bytes are preserved. No retry, deadline reset or additional retrieval occurred. **E5 is not started: successful E4 remains its prerequisite.** Continuing with the corrected helper needs a separately authorized versioned E4 continuation; preserve/reuse the completed query vectors and result provenance rather than regenerating them. Stop here at that execution boundary; F is not ready.
+
+Earlier plan entries below are preserved historical scope and are superseded where this owner authorization differs.
+
 ## E4 functional PoC remediation — authorized 2026-12-14
 
 From `d445788`, fix F01–F09 in place with focused regressions and one final full suite. Reuse E2/C/D, the existing 595-vector index and pinned local runtimes. Replace the accuracy pilot with a small nonclinical functional experiment, retaining the exact historical proposal. Correct mappings, evidence-unit selection, whole-context admission, structural failure handling, judgment preflight, checkpoint integrity and execution isolation. Remove redundant whole-cohort validation inside requests while keeping fresh source/rights/review checks and complete execution boundary verification. No real embeddings or corpus query execution is authorized by this implementation task. Stop at the actual execution approval boundary; no extra review milestone, patient exposure, E5/F/G, commits or pushes.

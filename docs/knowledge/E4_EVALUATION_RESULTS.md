@@ -1,5 +1,30 @@
 # E4 implementation and functional experiment — 2026-12-14
 
+## Authorized functional execution — incomplete — 2026-12-14
+
+The owner authorized the exact `engineering6` checksum `37bd51e96117f64ae35b43b00dec1ef12891d57d6822a5d638845ebeb7411bf0` from revision `518bfe7`. Its two separate receipts use **21:09:01.519–21:39:01.519 IST**, one immutable 30-minute window. A launch-wrapper timezone-data error occurred before invoking either operation; continuation retained those exact receipts/start/deadline. No model input or retrieval was repeated.
+
+| Actual work | Measured result |
+| --- | --- |
+| Query encoding | **10/10 query vectors, 203 tokens**, zero passage vectors. Operation wall time **164.251 s**; accepted worker time **159.004 s**; peak observed executor tree **1,067,114,496 bytes**, below 2 GiB. |
+| Query-batch components | One actual encoder call **0.540 s**; two runtime-integrity scans **19.861 s** and two full source closures **18.007 s** inside that encoding worker. These component times exclude other parent/startup/validation work; they are not total query latency or a warm-model benchmark. |
+| Fever / structured | **candidate_evidence**, five unique units, **1.852 s** request end-to-end. E2 lookup **1.710 s**, including **1.323 s** authority verification. |
+| Fever / dense exact | **candidate_evidence**, five unique units, **3.464 s** request end-to-end. C sub-operation **1.514 s**; dense path **0.246 s**, context **0.411 s**, initial/final eligibility **0.394/0.251 s**. Embedding access **0.133 ms** reads an already generated checkpoint vector; it is not live encoder inference. |
+| Bounds consumed | **2/54** planned result records, **2/46** maximum retrieval requests, **0/80** MiniLM pairs. Query/result directories **114,983 / 32,768 bytes**, below 64 MiB each. Existing 595 passage vectors reused. |
+| Experiment outcome | **Interrupted**, at **217.755 s** elapsed from the original start, before the deadline. No verified evaluation completion receipt or evaluation peak-memory receipt was returned. Remaining methods/cases were not executed. All recorded semantic scores are null; no medical accuracy or clinical approval is claimed. |
+
+The parent storage monitor called `is_file()` and then `stat()` while SQLite deleted `results.sqlite3-journal` between those calls. The resulting `FileNotFoundError` terminated the evaluation worker. This was a filesystem accounting race, not a recorded retrieval/source-integrity failure or budget overrun. The partial result rows remain provisional because whole-phase verification did not finish.
+
+The current `selection/execution_resources.py` fix obtains one `lstat()` per entry and ignores only `FileNotFoundError` for vanished transient entries. Links/reparse points remain rejected, and permission errors propagate. **80 focused tests passed**, including the deletion race and fail-closed link/permission cases; changed-file Ruff lint/format and Git whitespace checks passed. No exhaustive regression or additional corpus run was performed.
+
+Original executable bytes (all 184 pins) are preserved in local `history/engineering6-<checksum>.zip`, archive SHA-256 `e4b6660a31e040b0bb47e9496e4fa8d5f0921c73e01dc6581f3e6675a1a1caea`, alongside the exact historical proposal copy. Both owner receipts, the completed ten-vector checkpoint, two-row result checkpoint and failure receipt remain unchanged. Local `execution-summary-<checksum>.json` records actual counts/timings/checkpoint hashes; `post-failure-preservation-<checksum>.json` records a read-only final preservation check. B2, fourteen E3.1 table fingerprints, **595 passage vectors** and **60 protected files** match their original identities. The container is restored to stopped.
+
+**Stop at execution authorization.** The approved checksum pins the old helper. It cannot authorize corrected code, and no retry or deadline reset was attempted. A separately authorized versioned continuation must preserve/reuse the completed query vectors and partial-result provenance. **E5 was not started**, because the owner made it conditional on successful E4 execution. The limited measurements identify meaningful authority/runtime validation costs, but seven methods, warm interactive performance, model reuse and any E5 speedup remain unmeasured. **F — grounded medical answers is not ready.** No patient/clinical exposure, independent human judgment, provider call, download, commit or push occurred.
+
+## Historical remediation and proposal — superseded execution status
+
+The following preparation record predates the owner authorization and interrupted execution above. Its previous statements that no E4 embeddings/queries had run describe that historical point only.
+
 Remediation from `d44578825be676c8a64923cdb8c96481f4739a13` is implemented. **No real E4 embedding or corpus retrieval/evaluation query has run.** The next boundary is owner authorization of the concrete functional experiment below. The [independent review](E4_INDEPENDENT_REVIEW.md) remains the historical record; no additional review-only milestone is introduced.
 
 ## F01–F09 implementation

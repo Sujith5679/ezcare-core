@@ -3,6 +3,7 @@
 import ctypes
 import json
 import os
+import stat
 import subprocess
 import time
 from ctypes import wintypes
@@ -14,10 +15,17 @@ def directory_bytes(path):
     total = 0
     if path.exists():
         for item in path.rglob("*"):
-            if item.is_symlink() or item.is_junction():
+            try:
+                info = item.lstat()
+            except FileNotFoundError:
+                # SQLite may remove its transient journal between enumeration and stat.
+                continue
+            if stat.S_ISLNK(info.st_mode) or (
+                getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
                 raise KnowledgeError("Execution storage contains an unsupported link.")
-            if item.is_file():
-                total += item.stat().st_size
+            if stat.S_ISREG(info.st_mode):
+                total += info.st_size
     return total
 
 

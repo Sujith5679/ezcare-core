@@ -1,0 +1,250 @@
+{
+  "contract": "ezcare.report.0.2.4.1",
+  "document_id": "00000000-0000-0000-0000-000000000001",
+  "expires_at": 4102444800,
+  "status": "needs_review",
+  "message": "Source fields and report-range arithmetic only. No diagnosis was inferred.",
+  "report_type": "laboratory",
+  "extraction": {
+    "sha256": "23a13925a45b4256b8ff1bee5c95fa66ae8d62b28b1c590fff934413b7aa3dfe",
+    "pages": [
+      {
+        "number": 1,
+        "method": "embedded_pdf_text",
+        "confidence": null,
+        "width": null,
+        "height": null,
+        "lines": [
+          {
+            "text": "SYNTHETIC LAB REPORT - NOT A REAL PATIENT",
+            "words": []
+          },
+          {
+            "text": "Report date: 2026-12-15",
+            "words": []
+          },
+          {
+            "text": "Section: Fictional biochemistry",
+            "words": []
+          },
+          {
+            "text": "Test: DemoMarkerA; Value: 8.2; Unit: demoU; Range: 4.0-7.0; Flag: H",
+            "words": []
+          },
+          {
+            "text": "Test: DemoMarkerB; Value: ?; Unit: demoU; Range: 2.0-5.0; Flag: unreadable",
+            "words": []
+          },
+          {
+            "text": "Qualifications: fictional adult display group only; no diagnosis.",
+            "words": []
+          }
+        ]
+      }
+    ]
+  },
+  "headings": [
+    {
+      "text": "SYNTHETIC LAB REPORT - NOT A REAL PATIENT",
+      "page": 1,
+      "line": 0,
+      "start": 0,
+      "end": 41
+    },
+    {
+      "text": "Report date: 2026-12-15",
+      "page": 1,
+      "line": 1,
+      "start": 0,
+      "end": 23
+    },
+    {
+      "text": "Section: Fictional biochemistry",
+      "page": 1,
+      "line": 2,
+      "start": 0,
+      "end": 31
+    }
+  ],
+  "dates": [
+    {
+      "text": "Report date: 2026-12-15",
+      "page": 1,
+      "line": 1,
+      "start": 0,
+      "end": 23
+    }
+  ],
+  "qualifications": [],
+  "findings": [
+    {
+      "test_name": {
+        "text": "DemoMarkerA",
+        "page": 1,
+        "line": 3,
+        "start": 6,
+        "end": 17
+      },
+      "value": {
+        "text": "8.2",
+        "page": 1,
+        "line": 3,
+        "start": 26,
+        "end": 29
+      },
+      "unit": {
+        "text": "demoU",
+        "page": 1,
+        "line": 3,
+        "start": 37,
+        "end": 42
+      },
+      "reference_range": {
+        "text": "4.0-7.0",
+        "page": 1,
+        "line": 3,
+        "start": 51,
+        "end": 58
+      },
+      "report_flag": {
+        "text": "H",
+        "page": 1,
+        "line": 3,
+        "start": 66,
+        "end": 67
+      },
+      "comparison": "above_report_range",
+      "uncertainty": []
+    },
+    {
+      "test_name": {
+        "text": "DemoMarkerB",
+        "page": 1,
+        "line": 4,
+        "start": 6,
+        "end": 17
+      },
+      "value": {
+        "text": "?",
+        "page": 1,
+        "line": 4,
+        "start": 26,
+        "end": 27
+      },
+      "unit": {
+        "text": "demoU",
+        "page": 1,
+        "line": 4,
+        "start": 35,
+        "end": 40
+      },
+      "reference_range": {
+        "text": "2.0-5.0",
+        "page": 1,
+        "line": 4,
+        "start": 49,
+        "end": 56
+      },
+      "report_flag": {
+        "text": "unreadable",
+        "page": 1,
+        "line": 4,
+        "start": 64,
+        "end": 74
+      },
+      "comparison": "not_compared",
+      "uncertainty": [
+        "Value is unreadable, ambiguous, censored or not a single number."
+      ]
+    }
+  ],
+  "education": {
+    "contract": "ezcare.grounded-answer.f.1",
+    "request_id": "synthetic-report-display",
+    "status": "completed",
+    "answer": {
+      "title": "Source summary: Fictional report terminology",
+      "introduction": "The selected sources make the following statements. Read their full qualifications below; clinical applicability is unassessed.",
+      "statements": [
+        {
+          "text": "FICTIONAL report-terminology fixture. A report reference range is a source-provided comparison interval. Demo markers and units here describe fictional software values only. A value outside this fictional interval does not establish a diagnosis, cause or treatment. Missing or unreadable source fields remain unknown. No medical validity or human applicability is established.",
+          "citation_id": "report-terminology",
+          "required_context": [
+            {
+              "id": "4561a1454bfd3e5999feb3e8fc60a01eb3cd3b9ef259215cd47c0f6ce8ce0dbe",
+              "span": {
+                "document": "synthetic:report-terminology",
+                "version": "fictional-medication-v1",
+                "section": 1,
+                "start": 0,
+                "end": 376,
+                "sha256": "bb745ef47a7d226cd4082649aa42c1e8db8418ca41027b332c413cba2e993347"
+              },
+              "text": "FICTIONAL report-terminology fixture. A report reference range is a source-provided comparison interval. Demo markers and units here describe fictional software values only. A value outside this fictional interval does not establish a diagnosis, cause or treatment. Missing or unreadable source fields remain unknown. No medical validity or human applicability is established."
+            }
+          ]
+        }
+      ],
+      "format": "source_attributed_extracts"
+    },
+    "citations": [
+      {
+        "id": "report-terminology",
+        "citation": {
+          "span": {
+            "document": "synthetic:report-terminology",
+            "version": "fictional-medication-v1",
+            "section": 1,
+            "start": 0,
+            "end": 376,
+            "sha256": "bb745ef47a7d226cd4082649aa42c1e8db8418ca41027b332c413cba2e993347"
+          },
+          "url": "https://example.test/fictional-medication",
+          "publisher": "EzCare fictional medication fixture",
+          "license": "cc0_1_0",
+          "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "attribution": "Invented EzCare development fixture; no real medicine or clinical evidence",
+          "jurisdiction": "fictional",
+          "published_on": null,
+          "revised_on": null
+        },
+        "required_context_ids": [
+          "4561a1454bfd3e5999feb3e8fc60a01eb3cd3b9ef259215cd47c0f6ce8ce0dbe"
+        ]
+      }
+    ],
+    "evidence_availability": "candidate",
+    "uncertainty": [
+      "Clinical validity and applicability are unassessed."
+    ],
+    "limitations": [
+      "Experimental staff-only source summary; patient and clinical delivery are disabled.",
+      "Candidate evidence has not been independently assessed for clinical relevance or applicability.",
+      "Statements preserve source wording and qualifications; they are not personalized medical advice."
+    ],
+    "safety_outcome": "research_only",
+    "emergency_message": null,
+    "error": null,
+    "model": {
+      "provider": "groq",
+      "model_id": "openai/gpt-oss-20b",
+      "policy_version": "0.2.2-F"
+    },
+    "usage": {
+      "input_tokens": 256,
+      "output_tokens": 40
+    },
+    "clinical_review": "pending",
+    "patient_delivery_enabled": false
+  },
+  "medication": null,
+  "uncertainty": [],
+  "limitations": [
+    "Private synthetic staff sandbox only. No patient or clinical use.",
+    "Extracted fields and mathematical report-range comparisons are not diagnoses or treatment recommendations.",
+    "OCR text is unverified; unknown confidence is not evidence of correctness. Confirm unreadable fields against the source.",
+    "Temporary document only; permanent medical record storage is disabled."
+  ],
+  "patient_delivery_enabled": false,
+  "clinical_use_enabled": false
+}

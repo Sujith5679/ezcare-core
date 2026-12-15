@@ -30,6 +30,9 @@ async def chat_caller(request: Request, caller: Verified, supabase: Service, cha
         raise ServiceError(Failure.DENIED)
     request.state.chat_account = account
     request.state.medical_allowed = staff and chat.private_medical_enabled
+    documents = getattr(request.app.state, "documents", None)
+    if documents:
+        documents.prune()
     return caller
 
 

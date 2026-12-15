@@ -1,5 +1,13 @@
 # Core development plan
 
+## Current scope — V0.2.4 document/report understanding — 2026-12-15
+
+Owner accepts V0.2.3 at `7ca4bfc98ed2f3e329f355801c9ba64ef553aa08`. Implement FR-03/WF-02 in the same private staff chatbot: bounded temporary synthetic uploads, actual local text-PDF/image/scanned-PDF extraction, source-located report fields and conservative report-range comparisons, F/E5 terminology education and reuse of prescription-text understanding. Compare only explicit, applicable report ranges/units; no diagnosis, dose modification, patient/clinical use or permanent records. Retain authorization, expiry/deletion, cancellation, parser isolation, malware-screening boundary and closed live-provider/real-corpus gates.
+
+Acceptance: license/dependency assessment; actual extraction and browser demonstration with synthetic text/scanned PDFs; focused parsing, comparison, isolation, upload ownership/expiry/deletion and UI checks. Unavailable OCR dependencies must be reported truthfully, never replaced by mock extraction. No new evaluation framework, exhaustive campaign, diagnostic imaging, V0.3 implementation, commit or push. Earlier scopes below remain historical.
+
+Outcome: V0.2.4 is implemented with actual pypdf/Windows OCR, source-bound findings and comparisons, temporary private upload lifecycle, existing F/medication integration and unified chat controls. **125 focused backend checks (26 document), 45 frontend checks, real browser demonstration, build/lint and historical preservation checks passed.** [Launch and remaining dependencies](docs/knowledge/V0_2_4_REPORTS.md). V0.2 private synthetic functional integration is complete; V0.3 is ready for separately requested synthetic implementation. Defer broader layouts/accuracy, OSS/other-platform OCR, verified real references, hostile-file/crash recovery and release-gate work; no V0.3 or real execution began.
+
 ## Current scope — V0.2.3 medication and prescription understanding — 2026-12-15
 
 Owner accepts G at `078c7705c46672750c61bc5fa215c5e9efcfcda2`. Implement FR-02 as a private medication specialist in the existing supervisor/chat: reference-backed brand/generic/composition/strength/form resolution, conservative spelling suggestions and clarification, source-bound education through F, and literal synthetic prescription-text extraction with uncertainty. Reuse authorization, emergency routing, Gateway/E5 contracts and the unified UI; retain closed patient/clinical and real-acquisition/provider gates. No dose advice, prescribing, treatment changes, OCR/PDF pipeline, new RAG infrastructure or historical artifact changes.

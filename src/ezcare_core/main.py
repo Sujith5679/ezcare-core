@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException
 
 from ezcare_core.ai import AIService
 from ezcare_core.api.chat import router as chat_router
+from ezcare_core.api.documents import router as documents_router
 from ezcare_core.api.errors import (
     ServiceError,
     http_error,
@@ -35,6 +36,7 @@ def create_app(
     knowledge_factory: Callable[[Supabase], MedicalKnowledgeAgent] | None = None,
     supabase_service: Supabase | None = None,
     medication_factory: Callable[[Supabase], MedicationAgent] | None = None,
+    document_factory: Callable | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -46,15 +48,23 @@ def create_app(
             app.state.knowledge = knowledge
             medication = medication_factory(service) if medication_factory else None
             app.state.medication = medication
+            documents = document_factory(service) if document_factory else None
+            app.state.documents = documents
             app.state.chat = ChatService(
                 Supervisor(
                     AIService(chat_provider) if chat_provider is not None else None,
                     knowledge=knowledge,
                     medication=medication,
+                    documents=documents,
                 )
             )
+            if documents:
+                documents.on_delete = app.state.chat.redact_document
+                app.state.chat.on_forget = documents.forget_key
 
-        def disconnect():
+        async def disconnect():
+            if app.state.documents:
+                await app.state.documents.close()
             app.state.chat.close()
             knowledge = app.state.knowledge
             medication = app.state.medication
@@ -76,7 +86,7 @@ def create_app(
             try:
                 yield
             finally:
-                disconnect()
+                await disconnect()
             return
         origin, key = settings.supabase_url, settings.supabase_publishable_key
         if origin is None or key is None:
@@ -87,13 +97,14 @@ def create_app(
             try:
                 yield
             finally:
-                disconnect()
+                await disconnect()
 
     app = FastAPI(
         title="EzCare Core", version="0.1.0", debug=False, redirect_slashes=False, lifespan=lifespan
     )
     app.include_router(router)
     app.include_router(chat_router)
+    app.include_router(documents_router)
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     app.add_exception_handler(ServiceError, service_error)
@@ -101,9 +112,11 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST", "PUT"]
+        allow_methods=["GET", "POST", "PUT", "DELETE"]
         if settings.supabase_url or supabase_service
         else ["GET"],
-        allow_headers=["Authorization"] if settings.supabase_url or supabase_service else [],
+        allow_headers=["Authorization", "X-EzCare-Synthetic", "X-Document-ID"]
+        if settings.supabase_url or supabase_service
+        else [],
     )
     return app

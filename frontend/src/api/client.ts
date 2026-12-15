@@ -74,7 +74,7 @@ export function sessionDenied(error: unknown, end: SessionDenied) {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PUT'
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   signal?: AbortSignal
   body?: object
   session?: Session
@@ -154,11 +154,36 @@ export const changeConsent = (session: Session, action: ConsentAction, body: Con
 export const maxChatMessage = 1000
 
 export type ChatReply = {
-  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication'
+  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report'
   message: string
   knowledge?: GroundedAnswer | null
   medication?: MedicationResult | null
+  report?: ReportResult | null
 }
+type Located = { text: string; page: number; line: number; start: number; end: number }
+export type ReportResult = {
+  contract: 'ezcare.report.0.2.4.1'; document_id: string; expires_at: number
+  status: 'completed' | 'needs_review' | 'denied' | 'unavailable' | 'emergency'; message: string
+  report_type: 'laboratory' | 'printed_prescription' | 'unknown'
+  extraction: { sha256: string; pages: { number: number; method: string; confidence: number | null; lines: { text: string; words: { text: string; bbox: number[] | null }[] }[] }[] } | null
+  headings: Located[]; dates: Located[]; qualifications: Located[]
+  findings: { test_name: Located; value: Located | null; unit: Located | null; reference_range: Located | null; report_flag: Located | null; comparison: string; uncertainty: string[] }[]
+  education: GroundedAnswer | null; medication: MedicationResult | null; limitations: string[]
+  uncertainty: string[]
+  patient_delivery_enabled: false; clinical_use_enabled: false
+}
+export type DocumentStatus = { id: string; state: 'processing' | 'ready' | 'failed'; expires_at: number; message: string; screening: 'synthetic_allowlist_only' | 'verified_scanner' }
+
+export async function uploadDocument(session: Session, file: File, signal: AbortSignal, id: string): Promise<DocumentStatus> {
+  const response = await fetch(endpoint('/documents'), {
+    method: 'POST', body: file, headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': file.type || 'text/plain', 'X-EzCare-Synthetic': 'true', 'X-Document-ID': id },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+  })
+  if (!response.ok) throw new ApiError(response.status)
+  return await response.json() as DocumentStatus
+}
+export const getDocument = (session: Session, id: string, signal: AbortSignal) => request<DocumentStatus>(`/documents/${encodeURIComponent(id)}`, { session, signal })
+export const deleteDocument = (session: Session, id: string) => request<void>(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE', session })
 type SourceSpan = { document: string; version: string; section: number; start: number; end: number; sha256: string }
 type EvidenceContext = { id: string; span: SourceSpan; text: string }
 export type Medicine = {
@@ -277,9 +302,33 @@ function validMedication(m: MedicationResult): boolean {
     return true
   } catch { return false }
 }
+
+function validReport(r: ReportResult): boolean {
+  try {
+    if (!r || r.contract !== 'ezcare.report.0.2.4.1' || r.patient_delivery_enabled !== false || r.clinical_use_enabled !== false ||
+      !['completed', 'needs_review', 'denied', 'unavailable', 'emergency'].includes(r.status) || typeof r.document_id !== 'string' ||
+      !Array.isArray(r.findings) || r.findings.length > 100 || !Array.isArray(r.headings) || !Array.isArray(r.dates) || !Array.isArray(r.qualifications) ||
+      !Array.isArray(r.limitations) || !r.limitations.every(s => typeof s === 'string') || typeof r.message !== 'string' || !Array.isArray(r.uncertainty) || !r.uncertainty.every(s => typeof s === 'string')) return false
+    if (['denied', 'unavailable', 'emergency'].includes(r.status) && (r.extraction || r.findings.length || r.education || r.medication)) return false
+    if (r.education && !validKnowledge(r.education) || r.medication && !validMedication(r.medication)) return false
+    const pages = r.extraction?.pages
+    if (pages && (!Array.isArray(pages) || pages.length > 3 || !pages.length || !pages.every(p => Array.isArray(p.lines) && p.lines.every(l => typeof l.text === 'string') &&
+      ['plain_text', 'embedded_pdf_text', 'windows_ocr'].includes(p.method) && (p.confidence === null || typeof p.confidence === 'number' && p.confidence >= 0 && p.confidence <= 1)))) return false
+    const fields = [...r.headings, ...r.dates, ...r.qualifications]
+    for (const f of r.findings) {
+      if (!['within_report_range', 'below_report_range', 'above_report_range', 'outside_report_range', 'not_compared'].includes(f.comparison) || !Array.isArray(f.uncertainty) || !f.uncertainty.every(s => typeof s === 'string')) return false
+      fields.push(...[f.test_name, f.value, f.unit, f.reference_range, f.report_flag].filter(v => v !== null))
+    }
+    return fields.every(f => {
+      const text = pages?.find(p => p.number === f.page)?.lines[f.line]?.text
+      return typeof text === 'string' && Number.isInteger(f.start) && Number.isInteger(f.end) && f.start >= 0 && f.end > f.start &&
+        f.end <= Array.from(text).length && Array.from(text).slice(f.start, f.end).join('') === f.text
+    })
+  } catch { return false }
+}
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
 export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[] }
-export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string }
+export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string }
 
 async function chatRequest(path: string, options: RequestOptions): Promise<ChatHistory> {
   const history = await request<ChatHistory>(path, { ...options, timeoutMs: 70_000 })
@@ -287,9 +336,10 @@ async function chatRequest(path: string, options: RequestOptions): Promise<ChatH
       history.revision < 0 || !Array.isArray(history.turns) || history.turns.length > 8 ||
       !history.turns.every(turn => turn && typeof turn.turn_id === 'string' &&
         typeof turn.message === 'string' && turn.reply && typeof turn.reply.message === 'string' &&
-        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication'].includes(turn.reply.kind) &&
+        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report'].includes(turn.reply.kind) &&
         (turn.reply.kind === 'medical_knowledge' ? sessionIsStaff(options.session) && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge) &&
-        (turn.reply.kind === 'medication' ? sessionIsStaff(options.session) && validMedication(turn.reply.medication!) : !turn.reply.medication))) {
+        (turn.reply.kind === 'medication' ? sessionIsStaff(options.session) && validMedication(turn.reply.medication!) : !turn.reply.medication) &&
+        (turn.reply.kind === 'report' ? sessionIsStaff(options.session) && validReport(turn.reply.report!) : !turn.reply.report))) {
     throw new ApiError(502)
   }
   return history

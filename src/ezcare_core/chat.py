@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from ezcare_core.ai import AIService, ChatIntent, OfflineChatProvider
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.schemas import Input
+from ezcare_core.documents.contracts import ReportResult
 from ezcare_core.knowledge.answers.contracts import AnswerResult
 from ezcare_core.medications.contracts import MedicationResult
 from ezcare_core.supabase import Caller
@@ -92,6 +93,7 @@ class ConversationId(Input):
 class ChatMessage(ConversationId):
     turn_id: UUID
     revision: int = Field(strict=True, ge=0, le=2**53 - 1)
+    document_id: UUID | None = None
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
 
     @field_validator("message")
@@ -115,6 +117,7 @@ class ChatReply(BaseModel):
         "emergency",
         "medical_knowledge",
         "medication",
+        "report",
     ]
     intent: ChatIntent | None = None
     topic: HelpTopic | None = None
@@ -122,6 +125,7 @@ class ChatReply(BaseModel):
     knowledge: AnswerResult | None = None
     knowledge_topic: str | None = None
     medication: MedicationResult | None = None
+    report: ReportResult | None = None
 
     @model_validator(mode="after")
     def validated_medical(self):
@@ -133,6 +137,10 @@ class ChatReply(BaseModel):
             raise ValueError("Medication replies require a complete validated result.")
         if self.medication is not None:
             MedicationResult.model_validate(self.medication.model_dump())
+        if (self.kind == "report") != (self.report is not None):
+            raise ValueError("Report replies require a validated report result.")
+        if self.report:
+            ReportResult.model_validate(self.report.model_dump())
         return self
 
 
@@ -142,6 +150,7 @@ class ChatTurn(BaseModel):
     revision: int
     message: str
     reply: ChatReply
+    document_id: UUID | None = None
 
 
 class ChatHistory(BaseModel):
@@ -159,6 +168,7 @@ class SupervisorState(TypedDict):
     medical_question: NotRequired[str | None]
     medical_topic: NotRequired[str | None]
     medication_question: NotRequired[str | None]
+    document_id: NotRequired[UUID | None]
 
 
 @dataclass(frozen=True)
@@ -216,12 +226,17 @@ def emergency_reply(text: str) -> ChatReply | None:
 
 
 class Supervisor:
-    def __init__(self, ai: AIService | None = None, *, knowledge=None, medication=None) -> None:
+    def __init__(
+        self, ai: AIService | None = None, *, knowledge=None, medication=None, documents=None
+    ) -> None:
         self.knowledge = knowledge
         self.medication = medication
+        self.documents = documents
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         async def classify(state: SupervisorState) -> dict:
+            if state.get("document_id") is not None:
+                return {"intent": ChatIntent.REPORT_INTERPRETATION}
             if state.get("medication_question") is not None:
                 return {"intent": ChatIntent.MEDICATION_INFORMATION}
             if state.get("medical_question") is not None:
@@ -238,6 +253,15 @@ class Supervisor:
             return {"reply": _expected_reply(state)}
 
         def validate(state: SupervisorState) -> dict:
+            if state.get("document_id") is not None and not state["urgent"]:
+                reply = state.get("reply")
+                if reply is not None and reply.kind == "emergency" and reply.message == _EMERGENCY:
+                    return {"reply": ChatReply(kind="emergency", message=_EMERGENCY)}
+                return {
+                    "reply": ChatReply.model_validate(reply.model_dump())
+                    if reply is not None and reply.kind == "report"
+                    else None
+                }
             if state.get("medication_question") is not None and not state["urgent"]:
                 reply = state.get("reply")
                 if reply is not None and reply.kind == "emergency" and reply.message == _EMERGENCY:
@@ -297,6 +321,20 @@ class Supervisor:
                 )
             }
 
+        async def report(state: SupervisorState, runtime) -> dict:
+            result = await documents.answer(runtime.context.caller, state["document_id"])
+            result = ReportResult.model_validate(result.model_dump())
+            if result.status == "emergency":
+                return {"reply": ChatReply(kind="emergency", message=_EMERGENCY)}
+            return {
+                "reply": ChatReply(
+                    kind="report",
+                    intent=ChatIntent.REPORT_INTERPRETATION,
+                    message=result.message,
+                    report=result,
+                )
+            }
+
         graph = StateGraph(SupervisorState, context_schema=ChatRun)
         graph.add_node("screen", screen)
         graph.add_node("classify", classify)
@@ -306,6 +344,7 @@ class Supervisor:
         graph.add_node("fallback", lambda _state: {"reply": None})
         graph.add_node("medical_knowledge", medical)
         graph.add_node("medication", medicines)
+        graph.add_node("report", report)
         graph.add_node("validate", validate)
         graph.add_edge(START, "screen")
         graph.add_conditional_edges(
@@ -321,7 +360,9 @@ class Supervisor:
         graph.add_conditional_edges(
             "classify",
             lambda state: (
-                "medication"
+                "report"
+                if state.get("document_id") is not None
+                else "medication"
                 if state.get("medication_question") is not None
                 else "medical_knowledge"
                 if state.get("medical_question") is not None
@@ -334,6 +375,7 @@ class Supervisor:
                 "fallback",
                 "medical_knowledge",
                 "medication",
+                "report",
             ],
         )
         for node in (
@@ -343,6 +385,7 @@ class Supervisor:
             "fallback",
             "medical_knowledge",
             "medication",
+            "report",
         ):
             graph.add_edge(node, "validate")
         graph.add_edge("validate", END)
@@ -351,8 +394,17 @@ class Supervisor:
     async def reply(self, text: str, recent: Sequence[ChatTurn] = ()) -> ChatReply | None:
         return await self.reply_authorized(None, text, recent)
 
-    async def reply_authorized(self, caller, text, recent=(), *, medical_allowed=False):
+    async def reply_authorized(
+        self, caller, text, recent=(), *, medical_allowed=False, document_id=None
+    ):
         state = _signals(text, recent)
+        if (
+            document_id is not None
+            and medical_allowed
+            and self.documents is not None
+            and self.documents.enabled
+        ):
+            state["document_id"] = document_id
         if (
             medical_allowed
             and self.medication is not None
@@ -429,7 +481,9 @@ class Supervisor:
         try:
             with tracing_context(enabled=False, parent=False):
                 seconds = (
-                    self.medication.seconds + GRAPH_TIMEOUT_SECONDS
+                    45
+                    if state.get("document_id")
+                    else self.medication.seconds + GRAPH_TIMEOUT_SECONDS
                     if state.get("medication_question")
                     else self.knowledge.settings.seconds + GRAPH_TIMEOUT_SECONDS
                     if state.get("medical_question")
@@ -465,14 +519,17 @@ class ChatService:
         self._supervisor = supervisor
         self._conversations: dict[SessionKey, _Conversation] = {}
         self._pending: set[SessionKey] = set()
+        self.on_forget = lambda key: None
 
     @property
     def private_medical_enabled(self) -> bool:
         agent = getattr(self._supervisor, "knowledge", None)
         medication = getattr(self._supervisor, "medication", None)
+        documents = getattr(self._supervisor, "documents", None)
         return bool(
             (agent is not None and agent.settings.enabled)
             or (medication is not None and medication.enabled)
+            or (documents is not None and documents.enabled)
         )
 
     @staticmethod
@@ -483,6 +540,25 @@ class ChatService:
         previous = self._conversations.pop(key, None)
         if previous is not None:
             previous.timer.cancel()
+        self.on_forget(key)
+
+    def redact_document(self, key, identity):
+        conversation = self._conversations.get(key)
+        if conversation:
+            conversation.turns[:] = [
+                turn.model_copy(
+                    update={
+                        "reply": ChatReply(
+                            kind="capability_unavailable",
+                            intent=ChatIntent.REPORT_INTERPRETATION,
+                            message="Temporary document deleted or expired; extracted content was removed.",
+                        )
+                    }
+                )
+                if turn.document_id == identity
+                else turn
+                for turn in conversation.turns
+            ]
 
     def forget(self, caller: Caller) -> None:
         self._discard(self._key(caller))
@@ -557,7 +633,11 @@ class ChatService:
             raise ServiceError(Failure.DENIED)
         for turn in conversation.turns:
             if turn.turn_id == message.turn_id:
-                if (turn.message, turn.revision) != (message.message, message.revision):
+                if (turn.message, turn.revision, turn.document_id) != (
+                    message.message,
+                    message.revision,
+                    message.document_id,
+                ):
                     raise ServiceError(Failure.CHAT_CHANGED)
                 await reauthorize()
                 return self._history(conversation)
@@ -572,13 +652,23 @@ class ChatService:
             recent = tuple(conversation.turns[-CONTEXT_TURNS:])
             if isinstance(self._supervisor, Supervisor):
                 reply = await self._supervisor.reply_authorized(
-                    caller, message.message, recent, medical_allowed=medical_allowed
+                    caller,
+                    message.message,
+                    recent,
+                    medical_allowed=medical_allowed,
+                    document_id=message.document_id,
                 )
             else:
                 reply = await self._supervisor.reply(message.message, recent)
             if reply is None:
                 raise ServiceError(Failure.CHAT_UNAVAILABLE)
             await reauthorize()
+            if (
+                message.document_id
+                and getattr(self._supervisor, "documents", None)
+                and reply.kind != "emergency"
+            ):
+                await self._supervisor.documents.check(caller, message.document_id)
             reply = ChatReply.model_validate(reply.model_dump())
             if self._find(caller) is not conversation:
                 raise ServiceError(Failure.CHAT_CHANGED)
@@ -588,6 +678,7 @@ class ChatService:
                     revision=message.revision,
                     message=message.message,
                     reply=reply,
+                    document_id=message.document_id,
                 )
             )
             del conversation.turns[:-MAX_TURNS]

@@ -4,6 +4,7 @@ import { App } from './App'
 import type { ChatHistory, ChatMessage, ChatReply } from './api/client'
 import medicalFixture from './medical-fixture.test.json'
 import medicationFixture from './medication-fixture.test.json'
+import reportFixture from './report-fixture.test.json'
 
 const fetchHealth = vi.fn<typeof fetch>()
 
@@ -237,6 +238,87 @@ async function openStaffChat() {
   fireEvent.click(await screen.findByRole('link', { name: 'Chat' }))
   await screen.findByRole('textbox', { name: 'Your message' })
 }
+
+describe('temporary report attachment', () => {
+  function reportApi(forged = false, processing = false) {
+    let deleted = false
+    api((path, options) => {
+      if (path === '/auth/session') return Response.json(session('doctor', 'aal2'))
+      if (path === '/chat') return Response.json(initialChat)
+      if (path === '/documents') {
+        expect(new Headers(options.headers).get('X-EzCare-Synthetic')).toBe('true')
+        expect(new Headers(options.headers).get('X-Document-ID')).toBeTruthy()
+        return Response.json({ id: reportFixture.document_id, expires_at: Math.floor(Date.now()/1000)+120, state: processing ? 'processing' : 'ready', message: processing ? 'Extracting locally.' : 'Local extraction complete.', screening: 'synthetic_allowlist_only' }, { status: 202 })
+      }
+      if (path.startsWith('/documents/')) {
+        expect(options.method).toBe('DELETE'); deleted = true
+        return new Response(null, { status: 204 })
+      }
+      if (path === '/chat/messages') {
+        const value = structuredClone(reportFixture)
+        value.expires_at = Math.floor(Date.now()/1000)+120
+        if (forged) value.findings[0]!.value!.text = 'invented'
+        const body = JSON.parse(String(options.body)) as ChatMessage
+        expect(body.document_id).toBe(reportFixture.document_id)
+        return completedChat(body, { kind: 'report', message: value.message, report: value as never })
+      }
+      throw new Error(`Unexpected document route ${path}`)
+    })
+    return () => deleted
+  }
+
+  async function attachReport() {
+    fireEvent.click(screen.getByRole('checkbox', { name: /This is synthetic data/ }))
+    fireEvent.change(screen.getByLabelText('Document attachment'), { target: { files: [new File(['synthetic fixture'], 'synthetic-report.pdf', { type: 'application/pdf' })] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Upload and extract' }))
+    await screen.findByText(/Attachment ready/)
+  }
+
+  it('uploads only with attestation and displays literal fields, uncertainty and citations in chat', async () => {
+    reportApi()
+    await openStaffChat()
+    expect((screen.getByRole('button', { name: 'Upload and extract' }) as HTMLButtonElement).disabled).toBe(true)
+    await attachReport()
+    submitChat('Review synthetic report')
+    await screen.findByRole('region', { name: 'Medical report understanding' })
+    expect(screen.getByRole('table')).toBeTruthy()
+    expect(screen.getByRole('rowheader', { name: 'DemoMarkerA' })).toBeTruthy()
+    expect(screen.getByRole('cell', { name: '8.2' })).toBeTruthy()
+    expect(screen.getByRole('cell', { name: '?' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Source [1]' })).toBeTruthy()
+    expect(screen.getByText(/Original extracted text/)).toBeTruthy()
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('deletes the temporary attachment and reloads history without report content', async () => {
+    const deleted = reportApi()
+    await openStaffChat(); await attachReport(); submitChat('Review synthetic report')
+    await screen.findByRole('table')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete temporary document' }))
+    await waitFor(() => expect(deleted()).toBe(true))
+    await waitFor(() => expect(screen.queryByRole('table')).toBeNull())
+    expect(screen.queryByText('DemoMarkerA')).toBeNull()
+  })
+
+  it('rejects modified extraction values before displaying the report', async () => {
+    reportApi(true)
+    await openStaffChat(); await attachReport(); submitChat('Review synthetic report')
+    await screen.findByRole('button', { name: 'Retry message' })
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('cancels local extraction and deletes its temporary upload', async () => {
+    const deleted = reportApi(false, true)
+    await openStaffChat()
+    fireEvent.click(screen.getByRole('checkbox', { name: /This is synthetic data/ }))
+    fireEvent.change(screen.getByLabelText('Document attachment'), { target: { files: [new File(['synthetic'], 'scan.png', { type: 'image/png' })] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Upload and extract' }))
+    await screen.findByLabelText('Local extraction progress')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel extraction' }))
+    await waitFor(() => expect(deleted()).toBe(true))
+    await waitFor(() => expect(screen.queryByLabelText('Local extraction progress')).toBeNull())
+  })
+})
 
 describe('medication and prescription chat', () => {
   function medicationApi(value: unknown) {

@@ -154,11 +154,41 @@ export const changeConsent = (session: Session, action: ConsentAction, body: Con
 export const maxChatMessage = 1000
 
 export type ChatReply = {
-  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report'
+  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake'
   message: string
   knowledge?: GroundedAnswer | null
   medication?: MedicationResult | null
   report?: ReportResult | null
+  intake?: IntakeState | null
+}
+export const intakeFields = ['symptoms', 'onset', 'duration', 'severity', 'location', 'progression', 'associated_symptoms', 'medical_history', 'allergies', 'medications', 'risk_factors'] as const
+export type IntakeField = typeof intakeFields[number]
+export type IntakeFact = {
+  value: string | null; origin: 'user_reported' | 'extracted' | 'ai_inference' | 'unknown'
+  uncertainty: 'unverified' | 'needs_confirmation' | 'not_provided'
+  source: string | null; source_turn: number | null; addressed: boolean
+}
+export type IntakeState = {
+  contract: 'ezcare.intake.0.3.1.1'; status: 'collecting' | 'summary' | 'limit_reached' | 'interrupted'
+  turns: number; facts: Record<IntakeField, IntakeFact>; pending: IntakeField | null
+  question: string | null; notice: string; patient_delivery_enabled: false; clinical_use_enabled: false
+}
+function validIntake(value: IntakeState): boolean {
+  if (!value || value.contract !== 'ezcare.intake.0.3.1.1' || value.patient_delivery_enabled !== false ||
+      value.clinical_use_enabled !== false || !['collecting', 'summary', 'limit_reached', 'interrupted'].includes(value.status) ||
+      !Number.isInteger(value.turns) || value.turns < 0 || value.turns > 24 || !value.facts ||
+      typeof value.notice !== 'string' || !(value.question === null || typeof value.question === 'string') ||
+      !(value.pending === null || intakeFields.includes(value.pending))) return false
+  return Object.keys(value.facts).length === intakeFields.length && intakeFields.every(key => {
+    const fact = value.facts[key]
+    return fact && typeof fact.addressed === 'boolean' &&
+      ['user_reported', 'extracted', 'ai_inference', 'unknown'].includes(fact.origin) &&
+      ['unverified', 'needs_confirmation', 'not_provided'].includes(fact.uncertainty) &&
+      (fact.value === null || typeof fact.value === 'string' && fact.value.length <= 1000) &&
+      (fact.source === null || typeof fact.source === 'string' && fact.source.length <= 1000) &&
+      (fact.source_turn === null || Number.isInteger(fact.source_turn) && fact.source_turn >= 1 && fact.source_turn <= value.turns) &&
+      (fact.origin === 'unknown' ? fact.value === null : fact.value !== null && fact.source !== null)
+  })
 }
 type Located = { text: string; page: number; line: number; start: number; end: number }
 export type ReportResult = {
@@ -327,16 +357,18 @@ function validReport(r: ReportResult): boolean {
   } catch { return false }
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
-export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[] }
-export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string }
+export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null }
+export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue'; synthetic_consent?: boolean }
 
 async function chatRequest(path: string, options: RequestOptions): Promise<ChatHistory> {
   const history = await request<ChatHistory>(path, { ...options, timeoutMs: 70_000 })
   if (!history || typeof history.conversation_id !== 'string' || !Number.isSafeInteger(history.revision) ||
       history.revision < 0 || !Array.isArray(history.turns) || history.turns.length > 8 ||
+      (history.intake != null && !(sessionIsStaff(options.session) && validIntake(history.intake))) ||
       !history.turns.every(turn => turn && typeof turn.turn_id === 'string' &&
         typeof turn.message === 'string' && turn.reply && typeof turn.reply.message === 'string' &&
-        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report'].includes(turn.reply.kind) &&
+        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake'].includes(turn.reply.kind) &&
+        (turn.reply.kind === 'intake' ? sessionIsStaff(options.session) && validIntake(turn.reply.intake!) : !turn.reply.intake) &&
         (turn.reply.kind === 'medical_knowledge' ? sessionIsStaff(options.session) && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge) &&
         (turn.reply.kind === 'medication' ? sessionIsStaff(options.session) && validMedication(turn.reply.medication!) : !turn.reply.medication) &&
         (turn.reply.kind === 'report' ? sessionIsStaff(options.session) && validReport(turn.reply.report!) : !turn.reply.report))) {

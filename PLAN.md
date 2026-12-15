@@ -1,5 +1,17 @@
 # Core development plan
 
+## Current scope — V0.3.1 adaptive symptom intake — 2026-12-15
+
+Owner accepts V0.2 as a private synthetic functional PoC at `8ccde1c3f95d9b85c7bb6e980f587e6b0eaec42f` and authorizes FR-04/WF-03 intake only. Extend the existing LangGraph/chat with consented, session-only synthetic intake, narrative extraction, missing-fact adaptive questions, explicit corrections and a structured uncertainty/provenance summary. Keep staff/MFA isolation, deterministic emergency interruption, no patient-facing clinical capability, no diagnosis/treatment/draft generation, no permanent records or live providers. Reuse existing interfaces without sending intake facts into reference/medication/report tools. INR 0; no dependency/model downloads.
+
+Acceptance: complete a synthetic conversational intake in the existing chatbot; check adaptive skipping, unknowns, corrections, bounded state/turns, consent, role/session isolation, emergency/model outage, reset/revocation/cancellation and safe summary rendering. Focused functional/safety checks only. Stop after V0.3.1; V0.3.2 clinical memory/patient context remains unimplemented. No commit or push.
+
+Outcome: implemented in the unified private chatbot with deterministic English extraction/question selection, 11 source-linked fields, explicit unknowns and correction controls. Intake uses **zero model calls**, at most **24 turns**, and existing bounded session/graph execution. **24 intake checks, 91 existing chat/knowledge/medication/report integration checks and 49 frontend checks passed**, plus build/typecheck, lint and a complete headless Edge conversation. [Run the synthetic journey](README.md#private-synthetic-intake--v031). V0.3.1 is ready for owner review and V0.3.2 — Clinical Memory and Patient Context; the latter has not started. Broader language/clinical accuracy, automatic authorized record context and existing security/release gates remain deferred. Earlier scopes/outcomes below are historical.
+
+### Persistent improvement backlog — deferred OCR
+
+Preserve the replaceable OCR interface and current safeguards. Do not implement now: portable open-source OCR; PaddleOCR/Tesseract evaluation; medical numeric and unit extraction accuracy; confidence scoring and uncertain-field verification; complex table and multi-column extraction; image preprocessing; handwritten prescription recognition; multilingual OCR; performance optimization.
+
 ## Current scope — V0.2.4 document/report understanding — 2026-12-15
 
 Owner accepts V0.2.3 at `7ca4bfc98ed2f3e329f355801c9ba64ef553aa08`. Implement FR-03/WF-02 in the same private staff chatbot: bounded temporary synthetic uploads, actual local text-PDF/image/scanned-PDF extraction, source-located report fields and conservative report-range comparisons, F/E5 terminology education and reuse of prescription-text understanding. Compare only explicit, applicable report ranges/units; no diagnosis, dose modification, patient/clinical use or permanent records. Retain authorization, expiry/deletion, cancellation, parser isolation, malware-screening boundary and closed live-provider/real-corpus gates.

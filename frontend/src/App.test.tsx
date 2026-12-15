@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
-import type { ChatHistory, ChatMessage, ChatReply } from './api/client'
+import { intakeFields } from './api/client'
+import type { ChatHistory, ChatMessage, ChatReply, IntakeState } from './api/client'
 import medicalFixture from './medical-fixture.test.json'
 import medicationFixture from './medication-fixture.test.json'
 import reportFixture from './report-fixture.test.json'
@@ -229,15 +230,102 @@ describe('patient chat', () => {
   })
 })
 
-async function openStaffChat() {
+async function openStaffChat(waitForTextbox = true) {
   render(<App />)
   fireEvent.click(screen.getByRole('link', { name: 'Get started' }))
   fireEvent.click(screen.getByText('Private staff sandbox'))
   fireEvent.change(screen.getByLabelText('Sandbox staff access token'), { target: { value: 'synthetic-bearer' } })
   fireEvent.click(screen.getByRole('button', { name: 'Open staff workspace' }))
   fireEvent.click(await screen.findByRole('link', { name: 'Chat' }))
-  await screen.findByRole('textbox', { name: 'Your message' })
+  if (waitForTextbox) await screen.findByRole('textbox', { name: 'Your message' })
 }
+
+function intakeFixture(): IntakeState {
+  return {
+    contract: 'ezcare.intake.0.3.1.1', status: 'collecting', turns: 1,
+    facts: Object.fromEntries(intakeFields.map(key => [key, { value: null, origin: 'unknown', uncertainty: 'not_provided', source: null, source_turn: null, addressed: false }])) as IntakeState['facts'],
+    pending: 'symptoms', question: 'Describe the fictional symptoms.', notice: 'Synthetic facts need review.',
+    patient_delivery_enabled: false, clinical_use_enabled: false,
+  }
+}
+
+describe('private adaptive intake', () => {
+  it('requires synthetic consent, shows provenance/unknowns, sends corrections and clears consent on reset', async () => {
+    let intake: IntakeState | null = null
+    const sent: ChatMessage[] = []
+    api((path, options) => {
+      if (path === '/auth/session') return Response.json(session('doctor', 'aal2'))
+      if (path === '/chat') return Response.json(initialChat)
+      if (path === '/chat/reset') { intake = null; return Response.json({ ...initialChat, conversation_id: 'fresh', intake: null }) }
+      if (path === '/chat/messages') {
+        const body = JSON.parse(String(options.body)) as ChatMessage
+        sent.push(body)
+        if (!intake) intake = intakeFixture()
+        else if (body.message.startsWith('Correct')) {
+          intake = { ...intake, turns: 3 }
+          intake.facts.severity = { value: 'moderate', origin: 'user_reported', uncertainty: 'unverified', source: body.message, source_turn: 3, addressed: true }
+        } else {
+          intake = { ...intake, turns: 2, status: 'summary', question: null, pending: null }
+          intake.facts.severity = { value: 'mild', origin: 'extracted', uncertainty: 'needs_confirmation', source: body.message, source_turn: 2, addressed: true }
+        }
+        return Response.json({ ...initialChat, revision: sent.length, intake,
+          turns: [{ ...body, reply: { kind: 'intake', message: intake.question ?? 'Review synthetic summary.', intake } }] })
+      }
+      throw new Error(`Unexpected intake route ${path}`)
+    })
+    await openStaffChat()
+    expect(screen.getByRole('button', { name: 'Start synthetic intake' }).hasAttribute('disabled')).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox', { name: /synthetic case/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start synthetic intake' }))
+    await screen.findByRole('region', { name: 'Structured intake summary' })
+    expect(sent[0]).toMatchObject({ intake_action: 'start', synthetic_consent: true })
+    submitChat('I have a mild headache')
+    await screen.findByText('extracted · needs confirmation')
+    expect(screen.getAllByText('Unknown / not yet asked').length).toBe(10)
+    fireEvent.click(screen.getByRole('button', { name: 'Correct severity' }))
+    expect((screen.getByRole('textbox', { name: 'Your message' }) as HTMLTextAreaElement).value).toBe('Correct severity: ')
+    submitChat('Correct severity: moderate')
+    await screen.findByText('moderate')
+    expect(sent[2]).toMatchObject({ intake_action: 'answer', message: 'Correct severity: moderate' })
+    expect(screen.getByText('user reported · unverified')).toBeTruthy()
+    expect(localStorage.length + sessionStorage.length).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }))
+    await screen.findByRole('button', { name: 'Start synthetic intake' })
+    expect(screen.queryByRole('region', { name: 'Structured intake summary' })).toBeNull()
+    expect((screen.getByRole('checkbox', { name: /synthetic case/ }) as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('shows emergency interruption and disables further intake corrections', async () => {
+    const intake = { ...intakeFixture(), status: 'interrupted', pending: null, question: null } as IntakeState
+    api(path => {
+      if (path === '/auth/session') return Response.json(session('doctor', 'aal2'))
+      if (path === '/chat') return Response.json({ ...initialChat, intake, turns: [{ turn_id: 'urgent', revision: 0, message: 'I cannot breathe', reply: { kind: 'emergency', message: 'Call 112. Do not wait.' } }] })
+      throw new Error(`Unexpected route ${path}`)
+    })
+    await openStaffChat()
+    await screen.findByText('Call 112. Do not wait.')
+    expect(screen.getByRole('button', { name: 'Correct symptoms' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Show intake summary' })).toBeNull()
+  })
+
+  it('rejects clinical-enabled intake before rendering', async () => {
+    api(path => {
+      if (path === '/auth/session') return Response.json(session('doctor', 'aal2'))
+      if (path === '/chat') return Response.json({ ...initialChat, intake: { ...intakeFixture(), clinical_use_enabled: true } })
+      throw new Error(`Unexpected route ${path}`)
+    })
+    await openStaffChat(false)
+    await screen.findByText(/couldn’t load your chat/)
+    expect(screen.queryByRole('region', { name: 'Structured intake summary' })).toBeNull()
+  })
+
+  it('keeps intake controls and payloads out of patient chat', async () => {
+    chatApi(() => Response.json({ ...initialChat, intake: intakeFixture() }))
+    await openChat()
+    await screen.findByText(/couldn’t load your chat/)
+    expect(screen.queryByRole('region', { name: 'Synthetic symptom intake' })).toBeNull()
+  })
+})
 
 describe('temporary report attachment', () => {
   function reportApi(forged = false, processing = false) {

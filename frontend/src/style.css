@@ -194,3 +194,8 @@ button:enabled { cursor: pointer; }
 .report-table { overflow-x: auto; }
 .report-table table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .report-table th, .report-table td { text-align: left; border: 1px solid #d6ddd0; padding: .5rem; vertical-align: top; }
+.intake-panel { border-top: 1px solid #d6ddd0; padding: 1rem 0; overflow-wrap: anywhere; }
+.intake-panel h2 { font-size: 1.15rem; }
+.intake-panel label { display: block; margin: .75rem 0; }
+.intake-panel p, .intake-panel table { margin: .75rem 0; }
+.intake-panel summary { cursor: pointer; }

@@ -37,6 +37,7 @@ def create_app(
     supabase_service: Supabase | None = None,
     medication_factory: Callable[[Supabase], MedicationAgent] | None = None,
     document_factory: Callable | None = None,
+    intake_factory: Callable | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -56,6 +57,7 @@ def create_app(
                     knowledge=knowledge,
                     medication=medication,
                     documents=documents,
+                    intake=intake_factory(service) if intake_factory else None,
                 )
             )
             if documents:

@@ -14,6 +14,7 @@ from .api.errors import Failure, ServiceError
 from .api.schemas import Account
 from .config import Settings as AppSettings
 from .documents.fixtures import demo_documents
+from .intake import IntakeAgent
 from .knowledge.answers import MedicalKnowledgeAgent, Settings, Topic
 from .knowledge.answers.authorization import ApplicationAuthorization
 from .knowledge.documents import canonical, digest
@@ -154,6 +155,7 @@ def demo_app(service=None):
         knowledge_factory=demo_agent,
         medication_factory=lambda service: demo_medication_agent(service, MockGroq()),
         document_factory=lambda service: demo_documents(service, MockGroq()),
+        intake_factory=lambda service: IntakeAgent(),
     )
 
 

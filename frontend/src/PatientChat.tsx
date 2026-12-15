@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, getChat, maxChatMessage, resetChat, sendChat, sessionDenied } from './api/client'
-import type { ChatHistory, ChatMessage, GroundedAnswer, MedicationResult, Medicine, ReportResult, Session, SessionDenied } from './api/client'
+import { ApiError, getChat, intakeFields, maxChatMessage, resetChat, sendChat, sessionDenied } from './api/client'
+import type { ChatHistory, ChatMessage, GroundedAnswer, IntakeField, IntakeState, MedicationResult, Medicine, ReportResult, Session, SessionDenied } from './api/client'
 import { DocumentAttachment } from './DocumentAttachment'
 import { Arrow, Icon, Messages } from './ui'
 import type { Navigate } from './ui'
@@ -18,6 +18,7 @@ type Activity = 'loading' | 'sending' | 'resetting' | 'idle'
 export function PatientChat({ session, go, end }: { session: Session; go: Navigate; end: SessionDenied }) {
   const staff = session.account.role !== 'patient'
   const [documentId, setDocumentId] = useState<string | null>(null)
+  const [intakeConsent, setIntakeConsent] = useState(false)
   const [history, setHistory] = useState<ChatHistory | null>(null)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState<ChatMessage | null>(null)
@@ -99,7 +100,17 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
     const message = draft.trim()
     if (!history || !message || pending || active.current) return
     setDraft('')
-    void send({ conversation_id: history.conversation_id, revision: history.revision, turn_id: crypto.randomUUID(), message, ...(documentId ? { document_id: documentId } : {}) })
+    const intakeAnswer = history.intake && /^(correct|clarify|actually)\s+[a-z_ ]+:/i.test(message)
+    void send({ conversation_id: history.conversation_id, revision: history.revision, turn_id: crypto.randomUUID(), message,
+      ...(documentId ? { document_id: documentId } : intakeAnswer ? { intake_action: 'answer' as const } : {}) })
+  }
+
+  function intakeAction(action: 'start' | 'summary' | 'continue') {
+    if (!history || active.current || pending) return
+    setDocumentId(null)
+    void send({ conversation_id: history.conversation_id, revision: history.revision, turn_id: crypto.randomUUID(),
+      message: action === 'start' ? 'Start synthetic intake' : action === 'continue' ? 'Continue intake' : 'Show intake summary', intake_action: action,
+      ...(action === 'start' ? { synthetic_consent: intakeConsent } : {}) })
   }
 
   function stopReply() {
@@ -123,6 +134,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
         setHistory(fresh)
         setDraft('')
         setPending(null)
+        setIntakeConsent(false)
         setNotice('New conversation started.')
       }
     } catch (failure) {
@@ -192,6 +204,21 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           <button className="button secondary" onClick={() => void send(pending)}>Retry message</button>
         </div>}
 
+        {staff && <section className="intake-panel" aria-label="Synthetic symptom intake">
+          <h2>Adaptive symptom intake · Private sandbox</h2>
+          {!history.intake ? <>
+            <label><input type="checkbox" checked={intakeConsent} onChange={event => setIntakeConsent(event.target.checked)} /> I confirm this is a synthetic case and agree to temporary session-only intake processing.</label>
+            <button type="button" className="button secondary" disabled={!intakeConsent || activity !== 'idle' || pending !== null} onClick={() => intakeAction('start')}>Start synthetic intake</button>
+          </> : <>
+            <IntakeSummary value={history.intake} disabled={activity !== 'idle' || pending !== null} correct={key => {
+              setDocumentId(null); setDraft(`Correct ${key}: `); textbox.current?.focus()
+            }} />
+            {history.intake.status === 'collecting' && <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => intakeAction('summary')}>Show intake summary</button>}
+            {history.intake.status === 'summary' && intakeFields.some(key => !history.intake!.facts[key].addressed) && <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => intakeAction('continue')}>Continue intake</button>}
+            <p>Choose New conversation to clear this intake and withdraw temporary processing consent. Reports and medication references stay separate; no records are imported.</p>
+          </>}
+        </section>}
+
         {staff && <DocumentAttachment key={history.conversation_id} session={session} end={end} ready={setDocumentId} removed={() => {
           active.current?.abort(); active.current = null
           setDocumentId(null); setPending(null); reload()
@@ -209,6 +236,29 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
       </>}
     </section>
   </WorkspaceLayout>
+}
+
+function IntakeSummary({ value, disabled, correct }: { value: IntakeState; disabled: boolean; correct: (key: IntakeField) => void }) {
+  const stopped = value.status === 'interrupted' || value.status === 'limit_reached'
+  return <section aria-label="Structured intake summary">
+    <p><strong>{value.status.replaceAll('_', ' ')} · {value.turns}/24 intake turns</strong></p>
+    <p>{value.notice}</p>
+    {value.status === 'interrupted' ? <p role="alert">Intake interrupted. Follow the emergency guidance above. Do not wait for more intake questions.</p> : value.question && <p role="status">{value.question}</p>}
+    {value.status === 'limit_reached' && <p>Turn limit reached. This summary may be incomplete.</p>}
+    <p>Reported facts are not clinician verified. Extracted details need confirmation. AI inferences: none generated.</p>
+    <details open={value.status !== 'collecting'}><summary>Review intake facts and corrections</summary>
+    <div className="report-table"><table>
+      <caption>Session-only intake facts and unknown information</caption>
+      <thead><tr><th>Field</th><th>Reported wording</th><th>Origin / uncertainty</th><th>Review</th></tr></thead>
+      <tbody>{intakeFields.map(key => {
+        const fact = value.facts[key]
+        return <tr key={key}><th scope="row">{key.replaceAll('_', ' ')}</th><td>{fact.value ?? (fact.addressed ? 'Unknown / not supplied' : 'Unknown / not yet asked')}</td>
+          <td>{fact.origin.replaceAll('_', ' ')} · {fact.uncertainty.replaceAll('_', ' ')}
+            {fact.source && <details><summary>Source wording · intake turn {fact.source_turn}</summary><p>{fact.source}</p></details>}</td>
+          <td><button type="button" className="button secondary" disabled={disabled || stopped} onClick={() => correct(key)}>Correct {key.replaceAll('_', ' ')}</button></td></tr>
+      })}</tbody>
+    </table></div></details>
+  </section>
 }
 
 function ReportAnswer({ value, turnId }: { value: ReportResult; turnId: string }) {

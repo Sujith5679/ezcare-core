@@ -18,6 +18,7 @@ from ezcare_core.ai import AIService, ChatIntent, OfflineChatProvider
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.schemas import Input
 from ezcare_core.documents.contracts import ReportResult
+from ezcare_core.intake import IntakeState
 from ezcare_core.knowledge.answers.contracts import AnswerResult
 from ezcare_core.medications.contracts import MedicationResult
 from ezcare_core.supabase import Caller
@@ -94,6 +95,8 @@ class ChatMessage(ConversationId):
     turn_id: UUID
     revision: int = Field(strict=True, ge=0, le=2**53 - 1)
     document_id: UUID | None = None
+    intake_action: Literal["start", "answer", "summary", "continue"] | None = None
+    synthetic_consent: bool = Field(default=False, strict=True)
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
 
     @field_validator("message")
@@ -118,6 +121,7 @@ class ChatReply(BaseModel):
         "medical_knowledge",
         "medication",
         "report",
+        "intake",
     ]
     intent: ChatIntent | None = None
     topic: HelpTopic | None = None
@@ -126,9 +130,12 @@ class ChatReply(BaseModel):
     knowledge_topic: str | None = None
     medication: MedicationResult | None = None
     report: ReportResult | None = None
+    intake: IntakeState | None = None
 
     @model_validator(mode="after")
     def validated_medical(self):
+        if (self.kind == "intake") != (self.intake is not None):
+            raise ValueError("Intake replies require validated intake state.")
         if (self.kind == "medical_knowledge") != (self.knowledge is not None):
             raise ValueError("Medical replies require a complete validated result.")
         if self.knowledge is not None:
@@ -151,12 +158,15 @@ class ChatTurn(BaseModel):
     message: str
     reply: ChatReply
     document_id: UUID | None = None
+    intake_action: Literal["start", "answer", "summary", "continue"] | None = None
+    synthetic_consent: bool = False
 
 
 class ChatHistory(BaseModel):
     conversation_id: UUID
     revision: int
     turns: list[ChatTurn]
+    intake: IntakeState | None = None
 
 
 class SupervisorState(TypedDict):
@@ -169,6 +179,7 @@ class SupervisorState(TypedDict):
     medical_topic: NotRequired[str | None]
     medication_question: NotRequired[str | None]
     document_id: NotRequired[UUID | None]
+    intake_result: NotRequired[IntakeState | None]
 
 
 @dataclass(frozen=True)
@@ -227,14 +238,23 @@ def emergency_reply(text: str) -> ChatReply | None:
 
 class Supervisor:
     def __init__(
-        self, ai: AIService | None = None, *, knowledge=None, medication=None, documents=None
+        self,
+        ai: AIService | None = None,
+        *,
+        knowledge=None,
+        medication=None,
+        documents=None,
+        intake=None,
     ) -> None:
         self.knowledge = knowledge
         self.medication = medication
         self.documents = documents
+        self.intake = intake
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         async def classify(state: SupervisorState) -> dict:
+            if state.get("intake_result") is not None:
+                return {"intent": ChatIntent.SYMPTOM_ASSESSMENT}
             if state.get("document_id") is not None:
                 return {"intent": ChatIntent.REPORT_INTERPRETATION}
             if state.get("medication_question") is not None:
@@ -253,6 +273,15 @@ class Supervisor:
             return {"reply": _expected_reply(state)}
 
         def validate(state: SupervisorState) -> dict:
+            if state.get("intake_result") is not None and not state["urgent"]:
+                reply = state.get("reply")
+                return {
+                    "reply": ChatReply.model_validate(reply.model_dump())
+                    if reply is not None
+                    and reply.kind == "intake"
+                    and reply.intake == state["intake_result"]
+                    else None
+                }
             if state.get("document_id") is not None and not state["urgent"]:
                 reply = state.get("reply")
                 if reply is not None and reply.kind == "emergency" and reply.message == _EMERGENCY:
@@ -335,6 +364,24 @@ class Supervisor:
                 )
             }
 
+        def collect(state: SupervisorState) -> dict:
+            result = state["intake_result"]
+            return {
+                "reply": ChatReply(
+                    kind="intake",
+                    intent=ChatIntent.SYMPTOM_ASSESSMENT,
+                    message=result.question
+                    or (
+                        "Intake interrupted. Do not wait for more questions; follow emergency guidance."
+                        if result.status == "interrupted"
+                        else "Intake turn limit reached. Review this incomplete summary; start a new conversation if needed."
+                        if result.status == "limit_reached"
+                        else "Structured synthetic intake summary ready for review. This is not a clinical assessment."
+                    ),
+                    intake=result,
+                )
+            }
+
         graph = StateGraph(SupervisorState, context_schema=ChatRun)
         graph.add_node("screen", screen)
         graph.add_node("classify", classify)
@@ -345,6 +392,7 @@ class Supervisor:
         graph.add_node("medical_knowledge", medical)
         graph.add_node("medication", medicines)
         graph.add_node("report", report)
+        graph.add_node("intake", collect)
         graph.add_node("validate", validate)
         graph.add_edge(START, "screen")
         graph.add_conditional_edges(
@@ -360,7 +408,9 @@ class Supervisor:
         graph.add_conditional_edges(
             "classify",
             lambda state: (
-                "report"
+                "intake"
+                if state.get("intake_result") is not None
+                else "report"
                 if state.get("document_id") is not None
                 else "medication"
                 if state.get("medication_question") is not None
@@ -376,6 +426,7 @@ class Supervisor:
                 "medical_knowledge",
                 "medication",
                 "report",
+                "intake",
             ],
         )
         for node in (
@@ -386,6 +437,7 @@ class Supervisor:
             "medical_knowledge",
             "medication",
             "report",
+            "intake",
         ):
             graph.add_edge(node, "validate")
         graph.add_edge("validate", END)
@@ -395,9 +447,55 @@ class Supervisor:
         return await self.reply_authorized(None, text, recent)
 
     async def reply_authorized(
-        self, caller, text, recent=(), *, medical_allowed=False, document_id=None
+        self,
+        caller,
+        text,
+        recent=(),
+        *,
+        medical_allowed=False,
+        document_id=None,
+        intake_state=None,
+        intake_action=None,
+        synthetic_consent=False,
     ):
         state = _signals(text, recent)
+        # Emergency interruption precedes every agent, consent question and model call.
+        if state["urgent"]:
+            return _expected_reply(state)
+        if intake_state is not None and intake_action is None:
+            if re.fullmatch(
+                r"(?:show (?:the )?(?:intake )?summary|summari[sz]e(?: intake)?)[.!? ]*", text, re.I
+            ):
+                intake_action = "summary"
+            elif re.fullmatch(r"(?:continue|resume)(?: intake)?[.!? ]*", text, re.I):
+                intake_action = "continue"
+        wants_intake = intake_action is not None or (
+            intake_state is not None
+            and (
+                intake_state.status == "collecting"
+                or re.match(r"(?:correct|clarify|actually)\s+[a-z_ ]+:", text, re.I)
+            )
+            and document_id is None
+            and ChatIntent.APPLICATION_ASSISTANCE not in state["cues"]
+            and not re.match(
+                r"(?:what (?:is|are)|tell me about|explain|SYNTHETIC RX:|review .*report)\b",
+                text,
+                re.I,
+            )
+        )
+        if wants_intake:
+            if not (medical_allowed and self.intake is not None and self.intake.enabled):
+                raise ServiceError(Failure.DENIED)
+            if document_id is not None:
+                raise ServiceError(Failure.INVALID)
+            if intake_action == "start":
+                if not synthetic_consent or intake_state is not None:
+                    raise ServiceError(Failure.DENIED)
+            elif intake_state is None:
+                raise ServiceError(Failure.DENIED)
+            state["intake_result"] = self.intake.advance(
+                intake_state, text, action=intake_action or "answer"
+            )
         if (
             document_id is not None
             and medical_allowed
@@ -407,6 +505,7 @@ class Supervisor:
             state["document_id"] = document_id
         if (
             medical_allowed
+            and not wants_intake
             and self.medication is not None
             and self.medication.enabled
             and (
@@ -440,6 +539,7 @@ class Supervisor:
             state["medication_question"] = text
         if (
             not state.get("medication_question")
+            and not wants_intake
             and medical_allowed
             and self.knowledge is not None
             and self.knowledge.settings.enabled
@@ -512,6 +612,7 @@ class _Conversation:
     revision: int = 0
     turns: list[ChatTurn] = field(default_factory=list)
     medical_allowed: bool = False
+    intake: IntakeState | None = None
 
 
 class ChatService:
@@ -526,10 +627,12 @@ class ChatService:
         agent = getattr(self._supervisor, "knowledge", None)
         medication = getattr(self._supervisor, "medication", None)
         documents = getattr(self._supervisor, "documents", None)
+        intake = getattr(self._supervisor, "intake", None)
         return bool(
             (agent is not None and agent.settings.enabled)
             or (medication is not None and medication.enabled)
             or (documents is not None and documents.enabled)
+            or (intake is not None and intake.enabled)
         )
 
     @staticmethod
@@ -599,6 +702,7 @@ class ChatService:
             conversation_id=conversation.conversation_id,
             revision=conversation.revision,
             turns=list(conversation.turns),
+            intake=conversation.intake,
         )
 
     def history(self, caller: Caller, *, medical_allowed=False) -> ChatHistory:
@@ -633,10 +737,18 @@ class ChatService:
             raise ServiceError(Failure.DENIED)
         for turn in conversation.turns:
             if turn.turn_id == message.turn_id:
-                if (turn.message, turn.revision, turn.document_id) != (
+                if (
+                    turn.message,
+                    turn.revision,
+                    turn.document_id,
+                    turn.intake_action,
+                    turn.synthetic_consent,
+                ) != (
                     message.message,
                     message.revision,
                     message.document_id,
+                    message.intake_action,
+                    message.synthetic_consent,
                 ):
                     raise ServiceError(Failure.CHAT_CHANGED)
                 await reauthorize()
@@ -657,6 +769,9 @@ class ChatService:
                     recent,
                     medical_allowed=medical_allowed,
                     document_id=message.document_id,
+                    intake_state=conversation.intake,
+                    intake_action=message.intake_action,
+                    synthetic_consent=message.synthetic_consent,
                 )
             else:
                 reply = await self._supervisor.reply(message.message, recent)
@@ -672,6 +787,16 @@ class ChatService:
             reply = ChatReply.model_validate(reply.model_dump())
             if self._find(caller) is not conversation:
                 raise ServiceError(Failure.CHAT_CHANGED)
+            if reply.intake is not None:
+                conversation.intake = reply.intake
+            elif reply.kind == "emergency" and conversation.intake is not None:
+                conversation.intake = conversation.intake.model_copy(
+                    update={
+                        "status": "interrupted",
+                        "pending": None,
+                        "question": None,
+                    }
+                )
             conversation.turns.append(
                 ChatTurn(
                     turn_id=message.turn_id,
@@ -679,6 +804,8 @@ class ChatService:
                     message=message.message,
                     reply=reply,
                     document_id=message.document_id,
+                    intake_action=message.intake_action,
+                    synthetic_consent=message.synthetic_consent,
                 )
             )
             del conversation.turns[:-MAX_TURNS]

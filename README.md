@@ -1,5 +1,15 @@
 # EzCare Core
 
+## Private synthetic intake — V0.3.1
+
+The owner accepted V0.2's private synthetic functional PoC. Adaptive intake now runs in the same chatbot; [current scope and limits](PLAN.md) and [verification](STATUS.md) supersede the historical milestone notes below. Normal startup leaves intake disabled.
+
+With existing local dependencies, run `.\.venv\Scripts\python.exe -m ezcare_core.private_chat_demo` from Core and `npm.cmd run dev` from `frontend` in another terminal. Open `http://127.0.0.1:5173/sign-in`, use **Private staff sandbox** with the launcher's ephemeral token, then **Chat**. This launcher simulates staff MFA and uses fictional evidence/mocked providers; it is not real authentication or clinical care.
+
+Confirm synthetic temporary processing and choose **Start synthetic intake**. Try `I have mild pain in my left knee since yesterday for two days, getting worse.` Answer the adaptive questions about other symptoms, history, allergies, current medicines and reported risks; `Unknown` or `Skip` preserves uncertainty. Use **Correct duration** and send `Correct duration: for three days`. **Show intake summary** / **Continue intake** also work as messages. `I cannot breathe` interrupts immediately with existing emergency guidance. **New conversation** clears intake and temporary consent; sign-out/session expiry clears the session.
+
+The deterministic English parser retains literal reported/extracted wording and source turns; uncertain extraction needs review. It creates no AI inferences, diagnosis, treatment or clinical draft. Intake is capped at 24 turns with zero model calls; existing knowledge, medication and report interfaces remain available separately. V0.3.2 clinical memory and automatic record/report import are deferred. No real patient input is permitted.
+
 E4 retrieval evaluation preparation is complete for owner review: independent-adjudication forms for all 808 associations (124 safety associations first), guarded relevance metrics, nine synthetic comparison paths, genuine query-encoding support and exact phased budgets. The inherited 320-question suite and E3.1 experiment are preserved. New real embeddings and medical evaluation remain separately gated; F06 and every clinical/security/release gate remain open. [E4 results and exact approval boundary](docs/knowledge/E4_EVALUATION_RESULTS.md) · [Benchmark](docs/knowledge/MEDICAL_RETRIEVAL_BENCHMARK.md)
 
 Accepted E3.1 offline execution completed in **44.24 minutes**: **595 verified embeddings, isolated candidate activation and 8/8 retrieval smoke outcomes**. Database size is **21.83 MiB**; B2 fingerprints and all review decisions are unchanged. Clinical/application retrieval remains disabled. Its expired execution authority is preserved as historical evidence and grants no E4 permission. [Actual measurements, limitations and review receipts](docs/knowledge/SELECTIVE_INDEX_EXECUTION_RESULTS.md)

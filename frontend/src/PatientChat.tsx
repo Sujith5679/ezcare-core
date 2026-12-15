@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, getChat, maxChatMessage, resetChat, sendChat, sessionDenied } from './api/client'
-import type { ChatHistory, ChatMessage, GroundedAnswer, Session, SessionDenied } from './api/client'
+import type { ChatHistory, ChatMessage, GroundedAnswer, MedicationResult, Medicine, Session, SessionDenied } from './api/client'
 import { Arrow, Icon, Messages } from './ui'
 import type { Navigate } from './ui'
 import { WorkspaceLayout } from './Workspace'
@@ -151,7 +151,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
 
       <div className="chat-safety">
         <strong>Use made-up information only.</strong> This chat cannot rule out an emergency. In an emergency, call 112 in India or your local emergency number.
-        {staff && <p>Research only. Candidate sources are unreviewed. No patient delivery, clinical decisions, personalized treatment or prescriptions. Offline demo sessions simulate staff MFA and use fictional evidence and a mocked model.</p>}
+        {staff && <p>Research only. Candidate sources are unreviewed. No patient delivery, clinical decisions, personalized treatment or prescription generation. Prescription text is an unverified synthetic extract only. Offline demo sessions simulate staff MFA and use fictional evidence and a mocked model.</p>}
       </div>
       <Messages error={error} notice={notice} />
       {!history ? <div className="chat-loading">
@@ -162,7 +162,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           <span className="icon-tile"><Icon shape="chat" /></span>
           <h2>How can I help?</h2>
           <div className="chat-starters" aria-label="Suggested messages">
-            {(staff ? ['What is asthma?', 'What is asthma? missing evidence', 'What can you do?'] : starters).map(starter => <button key={starter} type="button" className="button secondary"
+            {(staff ? ['What is asthma?', 'Explain DEMO-Luma', 'SYNTHETIC RX:\nTab DEMO-Luma 10 mg 1 tablet BD for 3 days Qty: 6 tablets'] : starters).map(starter => <button key={starter} type="button" className="button secondary"
               disabled={activity !== 'idle'} onClick={() => { setDraft(starter); textbox.current?.focus() }}>{starter}</button>)}
           </div>
         </div>}
@@ -173,6 +173,9 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             <div className={turn.reply.kind === 'emergency' ? 'chat-assistant chat-urgent' : 'chat-assistant'}>
               <strong>{turn.reply.kind === 'emergency' ? 'Urgent help' : 'EzCare assistant'}</strong><p>{turn.reply.message}</p>
               {staff && turn.reply.kind === 'medical_knowledge' && turn.reply.knowledge && <MedicalAnswer value={turn.reply.knowledge} turnId={turn.turn_id} />}
+              {staff && turn.reply.kind === 'medication' && turn.reply.medication && <MedicationAnswer value={turn.reply.medication} turnId={turn.turn_id} choose={medicine => {
+                setDraft(`${medicine.brand} ${medicine.strength} ${medicine.form}`); textbox.current?.focus()
+              }} disabled={activity !== 'idle' || pending !== null} />}
               {staff && turn.reply.knowledge && ['unavailable', 'timeout', 'cancelled'].includes(turn.reply.knowledge.status) &&
                 <button className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => { setDraft(turn.message); textbox.current?.focus() }}>Retry question</button>}
             </div>
@@ -192,13 +195,60 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             readOnly={activity !== 'idle' || pending !== null} onChange={event => setDraft(event.currentTarget.value)}
             aria-describedby="chat-hint" />
           <div className="chat-form-bottom">
-            <p id="chat-hint">{staff ? 'Medical questions: up to 400 characters. ' : 'Up to 1,000 characters. '}Messages stay in this session.</p>
+            <p id="chat-hint">{staff ? 'Knowledge questions: 400 characters. Medication/synthetic prescription text: 1,000 characters. ' : 'Up to 1,000 characters. '}Messages stay in this session.</p>
             <button className="button primary" disabled={!draft.trim() || activity !== 'idle' || pending !== null}>Send message <Arrow /></button>
           </div>
         </form>
       </>}
     </section>
   </WorkspaceLayout>
+}
+
+function Identity({ medicine }: { medicine: Medicine }) {
+  return <div className="medication-identity">
+    <p><strong>{medicine.fictional ? 'Fictional medicine fixture — not a real medicine' : 'Permitted reference identity — educational only'}</strong></p>
+    <dl>
+      <dt>Brand</dt><dd>{medicine.brand}</dd><dt>Generic</dt><dd>{medicine.generic}</dd>
+      <dt>Composition</dt><dd>{medicine.composition.join(' + ')}</dd>
+      <dt>Reference strength</dt><dd>{medicine.strength}</dd><dt>Dosage form</dt><dd>{medicine.form}</dd>
+    </dl>
+    <details><summary>Identity source and qualifications</summary><p>{medicine.context.text}</p>
+      <a href={medicine.citation.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{medicine.citation.publisher}</a>
+      <p>{medicine.citation.attribution} · {medicine.citation.jurisdiction} · Version {medicine.citation.span.version}</p>
+      <a href={medicine.citation.license_url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">License: {medicine.citation.license}</a>
+    </details>
+  </div>
+}
+
+function MedicationAnswer({ value, turnId, choose, disabled }: { value: MedicationResult; turnId: string; choose: (medicine: Medicine) => void; disabled: boolean }) {
+  const selected = value.resolution?.selected
+  return <section className="medication-answer" aria-label="Medication research response">
+    <h2>Medication and prescription understanding</h2>
+    <p><strong>Private educational sandbox · {value.status} · No clinical use</strong></p>
+    {selected && <Identity medicine={selected} />}
+    {value.resolution && !selected && <>
+      <h3>Confirm medicine identity</h3><p>Match status: {value.resolution.status.replaceAll('_', ' ')}. Suggestions are not confirmed identities.</p>
+      {value.resolution.candidates.map(medicine => <div key={medicine.id}>
+        <Identity medicine={medicine} />
+        <button className="button secondary" disabled={disabled} onClick={() => choose(medicine)}>Use label {medicine.brand} {medicine.strength} {medicine.form}</button>
+      </div>)}
+    </>}
+    {!!value.clarifications.length && <ul>{value.clarifications.map((text, i) => <li key={i}>{text}</li>)}</ul>}
+    {value.education && <><h3>Source-attributed general education</h3><MedicalAnswer value={value.education} turnId={turnId} /></>}
+    {value.prescription && <>
+      <h3>Synthetic prescription: extracted text only</h3>
+      <p>Not a valid prescription. These are the written instructions, not AI recommendations or instructions to follow.</p>
+      {value.prescription.lines.map((line, i) => <section className="prescription-line" key={i} aria-label={`Extracted prescription line ${i + 1}`}>
+        <h4>Original source line {i + 1}</h4><pre>{line.raw}</pre>
+        <dl>{line.extracts.map((extract, n) => <div key={n}><dt>Written {extract.field.replaceAll('_', ' ')}</dt><dd>{extract.text}</dd></div>)}</dl>
+        <p>Reference identity: {line.resolution.status.replaceAll('_', ' ')}</p>
+        {line.resolution.selected && <Identity medicine={line.resolution.selected} />}
+        {!!line.uncertainties.length && <><h4>Unclear or unverified instructions</h4><ul>{line.uncertainties.map((text, n) => <li key={n}>{text}</li>)}</ul></>}
+        {line.unparsed && <p>Remaining source wording: {line.unparsed}</p>}
+      </section>)}
+    </>}
+    <h3>Medication limitations</h3><ul>{value.limitations.map((text, i) => <li key={i}>{text}</li>)}</ul>
+  </section>
 }
 
 function MedicalAnswer({ value, turnId }: { value: GroundedAnswer; turnId: string }) {

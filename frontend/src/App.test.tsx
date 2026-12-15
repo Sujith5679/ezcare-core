@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { ChatHistory, ChatMessage, ChatReply } from './api/client'
 import medicalFixture from './medical-fixture.test.json'
+import medicationFixture from './medication-fixture.test.json'
 
 const fetchHealth = vi.fn<typeof fetch>()
 
@@ -236,6 +237,72 @@ async function openStaffChat() {
   fireEvent.click(await screen.findByRole('link', { name: 'Chat' }))
   await screen.findByRole('textbox', { name: 'Your message' })
 }
+
+describe('medication and prescription chat', () => {
+  function medicationApi(value: unknown) {
+    api((path, options) => {
+      if (path === '/auth/session') return Response.json(session('doctor', 'aal2'))
+      if (path === '/chat') return Response.json(initialChat)
+      if (path === '/chat/messages') return completedChat(JSON.parse(String(options.body)), {
+        kind: 'medication', message: 'Private fictional medication research.', medication: value as never,
+      })
+      throw new Error(`Unexpected medication route ${path}`)
+    })
+  }
+
+  it('shows ambiguous labels and requires an explicit user-confirmed label', async () => {
+    medicationApi(medicationFixture.ambiguous)
+    await openStaffChat()
+    submitChat('Explain DEMO-Luma')
+    await screen.findByRole('heading', { name: 'Confirm medicine identity' })
+    expect(screen.getByText(/Suggestions are not confirmed identities/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Use label DEMO-Luma 10 mg tablet' }))
+    expect((screen.getByRole('textbox', { name: 'Your message' }) as HTMLTextAreaElement).value).toBe('DEMO-Luma 10 mg tablet')
+    expect(screen.queryByRole('region', { name: 'Grounded medical response' })).toBeNull()
+  })
+
+  it('renders a fictional medication identity and its source-attributed education', async () => {
+    medicationApi(medicationFixture.resolved)
+    await openStaffChat()
+    submitChat('Explain DEMO-Luma 10 mg tablet')
+    await screen.findByRole('region', { name: 'Medication research response' })
+    expect(screen.getByText('Fictional medicine fixture — not a real medicine')).toBeTruthy()
+    expect(screen.getAllByText('fictionalin-a')).toHaveLength(2)
+    expect(screen.getByRole('heading', { name: 'Source-attributed general education' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Source [1]' })).toBeTruthy()
+  })
+
+  it('keeps written prescription fields and unexpanded abbreviations separate from explanations', async () => {
+    medicationApi(medicationFixture.prescription)
+    await openStaffChat()
+    submitChat('SYNTHETIC RX: Tab DEMO-Luma 10 mg 1 tablet BD for 3 days Qty: 6 tablets')
+    await screen.findByRole('heading', { name: 'Synthetic prescription: extracted text only' })
+    expect(screen.getByText('Written abbreviation')).toBeTruthy()
+    expect(screen.getByText('BD')).toBeTruthy()
+    expect(screen.getByText('Written dispense quantity')).toBeTruthy()
+    expect(screen.getByText('6 tablets')).toBeTruthy()
+    expect(screen.getByText(/Abbreviations are copied only/)).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Grounded medical response' })).toBeNull()
+    expect(screen.queryByText('twice daily')).toBeNull()
+  })
+
+  it.each(['source_scope', 'identity', 'clinical_flag', 'prescription_text'])('rejects tampered %s before release', async defect => {
+    const data = structuredClone(medicationFixture)
+    let value: unknown = data.resolved
+    if (defect === 'source_scope') data.resolved.education!.citations[0]!.citation.span.document = 'unrelated:drug'
+    if (defect === 'identity') data.resolved.resolution!.selected!.strength = '99 mg'
+    if (defect === 'clinical_flag') data.resolved.clinical_use_enabled = true
+    if (defect === 'prescription_text') {
+      data.prescription.prescription!.lines[0]!.extracts[0]!.text = 'invented'
+      value = data.prescription
+    }
+    medicationApi(value)
+    await openStaffChat()
+    submitChat('Explain DEMO-Luma 10 mg tablet')
+    await screen.findByRole('button', { name: 'Retry message' })
+    expect(screen.queryByRole('region', { name: 'Medication research response' })).toBeNull()
+  })
+})
 
 describe('private knowledge chat', () => {
   function staffApi(makeKnowledge = () => structuredClone(medicalFixture)) {

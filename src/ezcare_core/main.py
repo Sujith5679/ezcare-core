@@ -23,6 +23,7 @@ from ezcare_core.api.v1 import router
 from ezcare_core.chat import ChatService, Supervisor
 from ezcare_core.config import Settings
 from ezcare_core.knowledge.answers import MedicalKnowledgeAgent
+from ezcare_core.medications import MedicationAgent
 from ezcare_core.supabase import Supabase, client_for_supabase
 
 
@@ -33,6 +34,7 @@ def create_app(
     chat_provider: Provider | None = None,
     knowledge_factory: Callable[[Supabase], MedicalKnowledgeAgent] | None = None,
     supabase_service: Supabase | None = None,
+    medication_factory: Callable[[Supabase], MedicationAgent] | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -42,21 +44,32 @@ def create_app(
             app.state.supabase = service
             knowledge = knowledge_factory(service) if knowledge_factory else None
             app.state.knowledge = knowledge
+            medication = medication_factory(service) if medication_factory else None
+            app.state.medication = medication
             app.state.chat = ChatService(
                 Supervisor(
                     AIService(chat_provider) if chat_provider is not None else None,
                     knowledge=knowledge,
+                    medication=medication,
                 )
             )
 
         def disconnect():
             app.state.chat.close()
             knowledge = app.state.knowledge
-            close = getattr(getattr(knowledge, "retriever", None), "close", None)
-            if close is not None:
-                close()
+            medication = app.state.medication
+            resources = (
+                getattr(knowledge, "retriever", None),
+                getattr(medication, "reference", None),
+                getattr(getattr(medication, "education", None), "retriever", None),
+            )
+            for resource in {id(r): r for r in resources if r is not None}.values():
+                close = getattr(resource, "close", None)
+                if close is not None:
+                    close()
             app.state.supabase = None
             app.state.knowledge = None
+            app.state.medication = None
 
         if supabase_service is not None:
             connect(supabase_service)

@@ -1,5 +1,13 @@
 # Core development plan
 
+## Current scope — V0.2.3 medication and prescription understanding — 2026-12-15
+
+Owner accepts G at `078c7705c46672750c61bc5fa215c5e9efcfcda2`. Implement FR-02 as a private medication specialist in the existing supervisor/chat: reference-backed brand/generic/composition/strength/form resolution, conservative spelling suggestions and clarification, source-bound education through F, and literal synthetic prescription-text extraction with uncertainty. Reuse authorization, emergency routing, Gateway/E5 contracts and the unified UI; retain closed patient/clinical and real-acquisition/provider gates. No dose advice, prescribing, treatment changes, OCR/PDF pipeline, new RAG infrastructure or historical artifact changes.
+
+Acceptance: demonstrate exact/ambiguous/spelling and synthetic prescription workflows in the private chatbot; focused resolution, extraction/provenance, injection, authorization/revocation, emergency and UI checks. Record India-relevant reference/licensing options without acquiring datasets. Preserve INR 0. Stop after V0.2.3, with V0.2.4 report understanding next; no commit or push. Existing scope/outcomes below remain historical.
+
+Outcome: medication resolution, F-grounded education, literal synthetic prescription extraction and unified chatbot display are implemented. **138 backend checks (38 medication), 41 frontend checks, browser demonstration, build/type/lint and preservation checks passed.** [Launch, reference rights and limits](docs/knowledge/V0_2_3_MEDICATIONS.md). Deferred: permitted real medication data/verified abbreviation glossary, complex notation and broad clinical/accuracy/release checks. V0.2.4 is ready for separately requested synthetic implementation; no report/OCR work or real execution began.
+
 ## Current scope — G unified private chatbot — 2026-12-14
 
 From `e27d4527aa5dfce00f51883b71dcdbc31b2b56b0`, connect the existing supervisor, F/E5 interfaces, Gateway and single React chatbot for authorized staff/synthetic sandbox questions. Reuse existing endpoints/session memory, keep emergency routing and final validation, and support cancellation, operational errors, abstention and cited evidence display. Default medical/real-retrieval/live-provider gates remain closed; no patient or clinical answering, delegated records, new retrieval infrastructure or historical artifact changes.

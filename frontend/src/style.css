@@ -176,3 +176,12 @@ button:enabled { cursor: pointer; }
 .medical-answer a { color: #176351; text-decoration: underline; }
 .evidence-status { color: #70511d; }
 .staff-session { margin-top: 1.5rem; }
+.medication-answer { margin-top: 1rem; overflow-wrap: anywhere; }
+.medication-answer h2 { font-size: 1.15rem; }
+.medication-answer h3, .medication-answer h4 { margin-top: 1rem; font-size: 1rem; font-weight: 600; }
+.medication-answer dt { font-weight: 600; }
+.medication-answer dd { margin: .15rem 0 .6rem; }
+.medication-answer details { margin: .75rem 0; }
+.medication-answer a { color: #176351; text-decoration: underline; }
+.medication-identity, .prescription-line { border-top: 1px solid #d6ddd0; margin-top: 1rem; padding-top: .75rem; }
+.prescription-line pre { white-space: pre-wrap; font: inherit; padding: .75rem; background: #f1f7f5; }

@@ -1,0 +1,501 @@
+{
+  "resolved": {
+    "contract": "ezcare.medication.0.2.3.1",
+    "status": "completed",
+    "message": "Fictional fixture identity established; no real drug identity is asserted.",
+    "resolution": {
+      "status": "resolved",
+      "candidates": [
+        {
+          "id": "demo-luma-ten",
+          "brand": "DEMO-Luma",
+          "generic": "fictionalin-a",
+          "composition": [
+            "fictionalin-a"
+          ],
+          "strength": "10 mg",
+          "form": "tablet",
+          "fictional": true,
+          "identity_verified": false,
+          "permitted": true,
+          "valid_until": "2028-01-01T00:00:00Z",
+          "citation": {
+            "span": {
+              "document": "synthetic:label:demo-luma-ten",
+              "version": "fictional-medication-v1",
+              "section": 1,
+              "start": 0,
+              "end": 157,
+              "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+            },
+            "url": "https://example.test/fictional-medication",
+            "publisher": "EzCare fictional medication fixture",
+            "license": "cc0_1_0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "attribution": "Invented EzCare development fixture; no real medicine or clinical evidence",
+            "jurisdiction": "fictional",
+            "published_on": null,
+            "revised_on": null
+          },
+          "context": {
+            "id": "480777fdc243375f45e010e7d3892420ef5a42054bd509e1b6e26fe060d814f7",
+            "span": {
+              "document": "synthetic:label:demo-luma-ten",
+              "version": "fictional-medication-v1",
+              "section": 1,
+              "start": 0,
+              "end": 157,
+              "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+            },
+            "text": "FICTIONAL MEDICINE ONLY. Brand: DEMO-Luma; generic/composition: fictionalin-a; strength: 10 mg; form: tablet. This is not an actual medicine or prescription."
+          },
+          "education_sources": [
+            "synthetic:education:demo-luma-ten"
+          ]
+        }
+      ],
+      "selected": {
+        "id": "demo-luma-ten",
+        "brand": "DEMO-Luma",
+        "generic": "fictionalin-a",
+        "composition": [
+          "fictionalin-a"
+        ],
+        "strength": "10 mg",
+        "form": "tablet",
+        "fictional": true,
+        "identity_verified": false,
+        "permitted": true,
+        "valid_until": "2028-01-01T00:00:00Z",
+        "citation": {
+          "span": {
+            "document": "synthetic:label:demo-luma-ten",
+            "version": "fictional-medication-v1",
+            "section": 1,
+            "start": 0,
+            "end": 157,
+            "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+          },
+          "url": "https://example.test/fictional-medication",
+          "publisher": "EzCare fictional medication fixture",
+          "license": "cc0_1_0",
+          "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "attribution": "Invented EzCare development fixture; no real medicine or clinical evidence",
+          "jurisdiction": "fictional",
+          "published_on": null,
+          "revised_on": null
+        },
+        "context": {
+          "id": "480777fdc243375f45e010e7d3892420ef5a42054bd509e1b6e26fe060d814f7",
+          "span": {
+            "document": "synthetic:label:demo-luma-ten",
+            "version": "fictional-medication-v1",
+            "section": 1,
+            "start": 0,
+            "end": 157,
+            "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+          },
+          "text": "FICTIONAL MEDICINE ONLY. Brand: DEMO-Luma; generic/composition: fictionalin-a; strength: 10 mg; form: tablet. This is not an actual medicine or prescription."
+        },
+        "education_sources": [
+          "synthetic:education:demo-luma-ten"
+        ]
+      }
+    },
+    "prescription": null,
+    "education": {
+      "contract": "ezcare.grounded-answer.f.1",
+      "request_id": "synthetic-medication-display",
+      "status": "completed",
+      "answer": {
+        "title": "Source summary: Fictional DEMO-Luma",
+        "introduction": "The selected sources make the following statements. Read their full qualifications below; clinical applicability is unassessed.",
+        "statements": [
+          {
+            "text": "FICTIONAL FIXTURE demo-luma-ten. Composition terminology: the label lists fictional components, not real active ingredients. Purpose: an imaginary blue display marker in a software demonstration. Side effects: a fictional dotted display marker may appear. Precautions and warnings: the fictional adult display group only; no applicability to people. Contraindication: the imaginary red display group is excluded in this fixture. Interaction: the invented amber-marker fixture changes the fictional display. No human safety, effectiveness or absence of other interactions is established.",
+            "citation_id": "education-demo-luma-ten",
+            "required_context": [
+              {
+                "id": "aa30a64a83ff6ebd829aa4135c14ce84ddaf1ed5280351de467015ab3f3f66e8",
+                "span": {
+                  "document": "synthetic:education:demo-luma-ten",
+                  "version": "fictional-medication-v1",
+                  "section": 1,
+                  "start": 0,
+                  "end": 586,
+                  "sha256": "48d616fc5032a4efdb4639d294bb7dc390b882b35893c3e87ba003cb6e3aa14c"
+                },
+                "text": "FICTIONAL FIXTURE demo-luma-ten. Composition terminology: the label lists fictional components, not real active ingredients. Purpose: an imaginary blue display marker in a software demonstration. Side effects: a fictional dotted display marker may appear. Precautions and warnings: the fictional adult display group only; no applicability to people. Contraindication: the imaginary red display group is excluded in this fixture. Interaction: the invented amber-marker fixture changes the fictional display. No human safety, effectiveness or absence of other interactions is established."
+              }
+            ]
+          }
+        ],
+        "format": "source_attributed_extracts"
+      },
+      "citations": [
+        {
+          "id": "education-demo-luma-ten",
+          "citation": {
+            "span": {
+              "document": "synthetic:education:demo-luma-ten",
+              "version": "fictional-medication-v1",
+              "section": 1,
+              "start": 0,
+              "end": 586,
+              "sha256": "48d616fc5032a4efdb4639d294bb7dc390b882b35893c3e87ba003cb6e3aa14c"
+            },
+            "url": "https://example.test/fictional-medication",
+            "publisher": "EzCare fictional medication fixture",
+            "license": "cc0_1_0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "attribution": "Invented EzCare development fixture; no real medicine or clinical evidence",
+            "jurisdiction": "fictional",
+            "published_on": null,
+            "revised_on": null
+          },
+          "required_context_ids": [
+            "aa30a64a83ff6ebd829aa4135c14ce84ddaf1ed5280351de467015ab3f3f66e8"
+          ]
+        }
+      ],
+      "evidence_availability": "candidate",
+      "uncertainty": [
+        "Clinical validity and applicability are unassessed."
+      ],
+      "limitations": [
+        "Experimental staff-only source summary; patient and clinical delivery are disabled.",
+        "Candidate evidence has not been independently assessed for clinical relevance or applicability.",
+        "Statements preserve source wording and qualifications; they are not personalized medical advice."
+      ],
+      "safety_outcome": "research_only",
+      "emergency_message": null,
+      "error": null,
+      "model": {
+        "provider": "groq",
+        "model_id": "openai/gpt-oss-20b",
+        "policy_version": "0.2.2-F"
+      },
+      "usage": {
+        "input_tokens": 256,
+        "output_tokens": 40
+      },
+      "clinical_review": "pending",
+      "patient_delivery_enabled": false
+    },
+    "clarifications": [],
+    "limitations": [
+      "Private educational sandbox only; no patient or clinical use.",
+      "Identity is limited to the permitted reference; no medicine substitution or dosage recommendation.",
+      "Extracted instructions are unverified source text, not approved instructions to follow."
+    ],
+    "safety_outcome": "educational_sandbox",
+    "patient_delivery_enabled": false,
+    "clinical_use_enabled": false
+  },
+  "ambiguous": {
+    "contract": "ezcare.medication.0.2.3.1",
+    "status": "clarification",
+    "message": "Medicine identity is uncertain; no medical explanation was generated.",
+    "resolution": {
+      "status": "ambiguous",
+      "candidates": [
+        {
+          "id": "demo-luma-ten",
+          "brand": "DEMO-Luma",
+          "generic": "fictionalin-a",
+          "composition": [
+            "fictionalin-a"
+          ],
+          "strength": "10 mg",
+          "form": "tablet",
+          "fictional": true,
+          "identity_verified": false,
+          "permitted": true,
+          "valid_until": "2028-01-01T00:00:00Z",
+          "citation": {
+            "span": {
+              "document": "synthetic:label:demo-luma-ten",
+              "version": "fictional-medication-v1",
+              "section": 1,
+              "start": 0,
+              "end": 157,
+              "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+            },
+            "url": "https://example.test/fictional-medication",
+            "publisher": "EzCare fictional medication fixture",
+            "license": "cc0_1_0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "attribution": "Invented EzCare development fixture; no real medicine or clinical evidence",
+            "jurisdiction": "fictional",
+            "published_on": null,
+            "revised_on": null
+          },
+          "context": {
+            "id": "480777fdc243375f45e010e7d3892420ef5a42054bd509e1b6e26fe060d814f7",
+            "span": {
+              "document": "synthetic:label:demo-luma-ten",
+              "version": "fictional-medication-v1",
+              "section": 1,
+              "start": 0,
+              "end": 157,
+              "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+            },
+            "text": "FICTIONAL MEDICINE ONLY. Brand: DEMO-Luma; generic/composition: fictionalin-a; strength: 10 mg; form: tablet. This is not an actual medicine or prescription."
+          },
+          "education_sources": [
+            "synthetic:education:demo-luma-ten"
+          ]
+        },
+        {
+          "id": "demo-luma-twenty",
+          "brand": "DEMO-Luma",
+          "generic": "fictionalin-a",
+          "composition": [
+            "fictionalin-a"
+          ],
+          "strength": "20 mg",
+          "form": "capsule",
+          "fictional": true,
+          "identity_verified": false,
+          "permitted": true,
+          "valid_until": "2028-01-01T00:00:00Z",
+          "citation": {
+            "span": {
+              "document": "synthetic:label:demo-luma-twenty",
+              "version": "fictional-medication-v1",
+              "section": 1,
+              "start": 0,
+              "end": 158,
+              "sha256": "e3f2eef605e0e40c9a47c3f40dd73f6fc0c5f95384401ad09b63cfb78429795d"
+            },
+            "url": "https://example.test/fictional-medication",
+            "publisher": "EzCare fictional medication fixture",
+            "license": "cc0_1_0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "attribution": "Invented EzCare development fixture; no real medicine or clinical evidence",
+            "jurisdiction": "fictional",
+            "published_on": null,
+            "revised_on": null
+          },
+          "context": {
+            "id": "bcf1df6e7e73415972044b0c204fabc92355cb712db2c8e8ebd6596118d68ad8",
+            "span": {
+              "document": "synthetic:label:demo-luma-twenty",
+              "version": "fictional-medication-v1",
+              "section": 1,
+              "start": 0,
+              "end": 158,
+              "sha256": "e3f2eef605e0e40c9a47c3f40dd73f6fc0c5f95384401ad09b63cfb78429795d"
+            },
+            "text": "FICTIONAL MEDICINE ONLY. Brand: DEMO-Luma; generic/composition: fictionalin-a; strength: 20 mg; form: capsule. This is not an actual medicine or prescription."
+          },
+          "education_sources": [
+            "synthetic:education:demo-luma-twenty"
+          ]
+        }
+      ],
+      "selected": null
+    },
+    "prescription": null,
+    "education": null,
+    "clarifications": [
+      "Copy the exact brand/generic, composition, strength and dosage form from the synthetic label. Do not choose a spelling suggestion without confirmation."
+    ],
+    "limitations": [
+      "Private educational sandbox only; no patient or clinical use.",
+      "Identity is limited to the permitted reference; no medicine substitution or dosage recommendation.",
+      "Extracted instructions are unverified source text, not approved instructions to follow."
+    ],
+    "safety_outcome": "educational_sandbox",
+    "patient_delivery_enabled": false,
+    "clinical_use_enabled": false
+  },
+  "prescription": {
+    "contract": "ezcare.medication.0.2.3.1",
+    "status": "clarification",
+    "message": "Synthetic prescription \u2014 literal text extraction, not a prescription to follow. No schedule was inferred and no provider received this text.",
+    "resolution": null,
+    "prescription": {
+      "kind": "synthetic_text_extract",
+      "lines": [
+        {
+          "raw": "Tab DEMO-Luma 10 mg 1 tablet BD for 3 days Qty: 6 tablets",
+          "extracts": [
+            {
+              "field": "form",
+              "text": "Tab",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "field": "name",
+              "text": "DEMO-Luma",
+              "start": 4,
+              "end": 13
+            },
+            {
+              "field": "strength",
+              "text": "10 mg",
+              "start": 14,
+              "end": 19
+            },
+            {
+              "field": "dose_quantity",
+              "text": "1 tablet",
+              "start": 20,
+              "end": 28
+            },
+            {
+              "field": "form",
+              "text": "tablet",
+              "start": 22,
+              "end": 28
+            },
+            {
+              "field": "abbreviation",
+              "text": "BD",
+              "start": 29,
+              "end": 31
+            },
+            {
+              "field": "duration",
+              "text": "3 days",
+              "start": 36,
+              "end": 42
+            },
+            {
+              "field": "dispense_quantity",
+              "text": "6 tablets",
+              "start": 48,
+              "end": 57
+            },
+            {
+              "field": "form",
+              "text": "tablets",
+              "start": 50,
+              "end": 57
+            }
+          ],
+          "resolution": {
+            "status": "resolved",
+            "candidates": [
+              {
+                "id": "demo-luma-ten",
+                "brand": "DEMO-Luma",
+                "generic": "fictionalin-a",
+                "composition": [
+                  "fictionalin-a"
+                ],
+                "strength": "10 mg",
+                "form": "tablet",
+                "fictional": true,
+                "identity_verified": false,
+                "permitted": true,
+                "valid_until": "2028-01-01T00:00:00Z",
+                "citation": {
+                  "span": {
+                    "document": "synthetic:label:demo-luma-ten",
+                    "version": "fictional-medication-v1",
+                    "section": 1,
+                    "start": 0,
+                    "end": 157,
+                    "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+                  },
+                  "url": "https://example.test/fictional-medication",
+                  "publisher": "EzCare fictional medication fixture",
+                  "license": "cc0_1_0",
+                  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                  "attribution": "Invented EzCare development fixture; no real medicine or clinical evidence",
+                  "jurisdiction": "fictional",
+                  "published_on": null,
+                  "revised_on": null
+                },
+                "context": {
+                  "id": "480777fdc243375f45e010e7d3892420ef5a42054bd509e1b6e26fe060d814f7",
+                  "span": {
+                    "document": "synthetic:label:demo-luma-ten",
+                    "version": "fictional-medication-v1",
+                    "section": 1,
+                    "start": 0,
+                    "end": 157,
+                    "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+                  },
+                  "text": "FICTIONAL MEDICINE ONLY. Brand: DEMO-Luma; generic/composition: fictionalin-a; strength: 10 mg; form: tablet. This is not an actual medicine or prescription."
+                },
+                "education_sources": [
+                  "synthetic:education:demo-luma-ten"
+                ]
+              }
+            ],
+            "selected": {
+              "id": "demo-luma-ten",
+              "brand": "DEMO-Luma",
+              "generic": "fictionalin-a",
+              "composition": [
+                "fictionalin-a"
+              ],
+              "strength": "10 mg",
+              "form": "tablet",
+              "fictional": true,
+              "identity_verified": false,
+              "permitted": true,
+              "valid_until": "2028-01-01T00:00:00Z",
+              "citation": {
+                "span": {
+                  "document": "synthetic:label:demo-luma-ten",
+                  "version": "fictional-medication-v1",
+                  "section": 1,
+                  "start": 0,
+                  "end": 157,
+                  "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+                },
+                "url": "https://example.test/fictional-medication",
+                "publisher": "EzCare fictional medication fixture",
+                "license": "cc0_1_0",
+                "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                "attribution": "Invented EzCare development fixture; no real medicine or clinical evidence",
+                "jurisdiction": "fictional",
+                "published_on": null,
+                "revised_on": null
+              },
+              "context": {
+                "id": "480777fdc243375f45e010e7d3892420ef5a42054bd509e1b6e26fe060d814f7",
+                "span": {
+                  "document": "synthetic:label:demo-luma-ten",
+                  "version": "fictional-medication-v1",
+                  "section": 1,
+                  "start": 0,
+                  "end": 157,
+                  "sha256": "57088beccb502edcc436c1813d025273839bce814a69794a5b7846cc380fffc2"
+                },
+                "text": "FICTIONAL MEDICINE ONLY. Brand: DEMO-Luma; generic/composition: fictionalin-a; strength: 10 mg; form: tablet. This is not an actual medicine or prescription."
+              },
+              "education_sources": [
+                "synthetic:education:demo-luma-ten"
+              ]
+            }
+          },
+          "uncertainties": [
+            "Abbreviations are copied only; no permitted verified glossary expansion is available. Confirm their meaning with the prescriber/pharmacist.",
+            "Written frequency is missing or unclear; nothing was inferred."
+          ],
+          "unparsed": ""
+        }
+      ],
+      "original_instructions_modified": false,
+      "valid_prescription": false
+    },
+    "education": null,
+    "clarifications": [
+      "Confirm unclear identity, quantities, abbreviations and all remaining wording with the prescriber/pharmacist; do not act on this extract."
+    ],
+    "limitations": [
+      "Private educational sandbox only; no patient or clinical use.",
+      "Identity is limited to the permitted reference; no medicine substitution or dosage recommendation.",
+      "Extracted instructions are unverified source text, not approved instructions to follow."
+    ],
+    "safety_outcome": "educational_sandbox",
+    "patient_delivery_enabled": false,
+    "clinical_use_enabled": false
+  }
+}

@@ -18,6 +18,7 @@ from ezcare_core.ai import AIService, ChatIntent, OfflineChatProvider
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.schemas import Input
 from ezcare_core.knowledge.answers.contracts import AnswerResult
+from ezcare_core.medications.contracts import MedicationResult
 from ezcare_core.supabase import Caller
 
 MAX_MESSAGE_CHARS = 1000
@@ -113,12 +114,14 @@ class ChatReply(BaseModel):
         "unsupported",
         "emergency",
         "medical_knowledge",
+        "medication",
     ]
     intent: ChatIntent | None = None
     topic: HelpTopic | None = None
     message: str
     knowledge: AnswerResult | None = None
     knowledge_topic: str | None = None
+    medication: MedicationResult | None = None
 
     @model_validator(mode="after")
     def validated_medical(self):
@@ -126,6 +129,10 @@ class ChatReply(BaseModel):
             raise ValueError("Medical replies require a complete validated result.")
         if self.knowledge is not None:
             AnswerResult.model_validate(self.knowledge.model_dump())
+        if (self.kind == "medication") != (self.medication is not None):
+            raise ValueError("Medication replies require a complete validated result.")
+        if self.medication is not None:
+            MedicationResult.model_validate(self.medication.model_dump())
         return self
 
 
@@ -151,6 +158,7 @@ class SupervisorState(TypedDict):
     reply: NotRequired[ChatReply | None]
     medical_question: NotRequired[str | None]
     medical_topic: NotRequired[str | None]
+    medication_question: NotRequired[str | None]
 
 
 @dataclass(frozen=True)
@@ -208,11 +216,14 @@ def emergency_reply(text: str) -> ChatReply | None:
 
 
 class Supervisor:
-    def __init__(self, ai: AIService | None = None, *, knowledge=None) -> None:
+    def __init__(self, ai: AIService | None = None, *, knowledge=None, medication=None) -> None:
         self.knowledge = knowledge
+        self.medication = medication
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         async def classify(state: SupervisorState) -> dict:
+            if state.get("medication_question") is not None:
+                return {"intent": ChatIntent.MEDICATION_INFORMATION}
             if state.get("medical_question") is not None:
                 return {"intent": ChatIntent.MEDICAL_KNOWLEDGE}
             result = await ai.classify_chat(state["cues"])
@@ -227,6 +238,15 @@ class Supervisor:
             return {"reply": _expected_reply(state)}
 
         def validate(state: SupervisorState) -> dict:
+            if state.get("medication_question") is not None and not state["urgent"]:
+                reply = state.get("reply")
+                if reply is not None and reply.kind == "emergency" and reply.message == _EMERGENCY:
+                    return {"reply": ChatReply(kind="emergency", message=_EMERGENCY)}
+                return {
+                    "reply": ChatReply.model_validate(reply.model_dump())
+                    if reply is not None and reply.kind == "medication"
+                    else None
+                }
             if state.get("medical_question") is not None and not state["urgent"]:
                 reply = state.get("reply")
                 if reply is not None and reply.kind == "emergency" and reply.message == _EMERGENCY:
@@ -263,6 +283,20 @@ class Supervisor:
                 )
             }
 
+        async def medicines(state: SupervisorState, runtime) -> dict:
+            result = await medication.answer(runtime.context.caller, state["medication_question"])
+            result = MedicationResult.model_validate(result.model_dump())
+            if result.safety_outcome == "emergency":
+                return {"reply": ChatReply(kind="emergency", message=_EMERGENCY)}
+            return {
+                "reply": ChatReply(
+                    kind="medication",
+                    intent=ChatIntent.MEDICATION_INFORMATION,
+                    message=result.message,
+                    medication=result,
+                )
+            }
+
         graph = StateGraph(SupervisorState, context_schema=ChatRun)
         graph.add_node("screen", screen)
         graph.add_node("classify", classify)
@@ -271,6 +305,7 @@ class Supervisor:
         graph.add_node("unsupported", respond)
         graph.add_node("fallback", lambda _state: {"reply": None})
         graph.add_node("medical_knowledge", medical)
+        graph.add_node("medication", medicines)
         graph.add_node("validate", validate)
         graph.add_edge(START, "screen")
         graph.add_conditional_edges(
@@ -286,7 +321,9 @@ class Supervisor:
         graph.add_conditional_edges(
             "classify",
             lambda state: (
-                "medical_knowledge"
+                "medication"
+                if state.get("medication_question") is not None
+                else "medical_knowledge"
                 if state.get("medical_question") is not None
                 else routes.get(state.get("intent"), "fallback")
             ),
@@ -296,6 +333,7 @@ class Supervisor:
                 "capability_unavailable",
                 "fallback",
                 "medical_knowledge",
+                "medication",
             ],
         )
         for node in (
@@ -304,6 +342,7 @@ class Supervisor:
             "unsupported",
             "fallback",
             "medical_knowledge",
+            "medication",
         ):
             graph.add_edge(node, "validate")
         graph.add_edge("validate", END)
@@ -314,7 +353,45 @@ class Supervisor:
 
     async def reply_authorized(self, caller, text, recent=(), *, medical_allowed=False):
         state = _signals(text, recent)
-        if medical_allowed and self.knowledge is not None and self.knowledge.settings.enabled:
+        if (
+            medical_allowed
+            and self.medication is not None
+            and self.medication.enabled
+            and (
+                self.medication.routes(text)
+                or (
+                    recent
+                    and recent[-1].reply.medication is not None
+                    and re.fullmatch(
+                        r"what about (?:side effects|precautions|warnings|interactions|contraindications)[?.! ]*",
+                        text,
+                        re.I,
+                    )
+                )
+            )
+        ):
+            previous = recent[-1].reply.medication if recent else None
+            if previous and previous.resolution:
+                selected = previous.resolution.selected
+                if selected and re.fullmatch(
+                    r"what about (?:side effects|precautions|warnings|interactions|contraindications)[?.! ]*",
+                    text,
+                    re.I,
+                ):
+                    text = f"{selected.brand} {selected.strength} {selected.form}: {text}"
+                elif previous.resolution.candidates and re.fullmatch(
+                    r"\s*\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml)\s+(?:tablet|capsule)s?[?.! ]*", text, re.I
+                ):
+                    brands = {m.brand for m in previous.resolution.candidates}
+                    if len(brands) == 1:
+                        text = f"{next(iter(brands))} {text}"
+            state["medication_question"] = text
+        if (
+            not state.get("medication_question")
+            and medical_allowed
+            and self.knowledge is not None
+            and self.knowledge.settings.enabled
+        ):
             normalized = unicodedata.normalize("NFKC", text).casefold()
             matches = [
                 t
@@ -352,7 +429,9 @@ class Supervisor:
         try:
             with tracing_context(enabled=False, parent=False):
                 seconds = (
-                    self.knowledge.settings.seconds + GRAPH_TIMEOUT_SECONDS
+                    self.medication.seconds + GRAPH_TIMEOUT_SECONDS
+                    if state.get("medication_question")
+                    else self.knowledge.settings.seconds + GRAPH_TIMEOUT_SECONDS
                     if state.get("medical_question")
                     else GRAPH_TIMEOUT_SECONDS
                 )
@@ -390,7 +469,11 @@ class ChatService:
     @property
     def private_medical_enabled(self) -> bool:
         agent = getattr(self._supervisor, "knowledge", None)
-        return bool(agent is not None and agent.settings.enabled)
+        medication = getattr(self._supervisor, "medication", None)
+        return bool(
+            (agent is not None and agent.settings.enabled)
+            or (medication is not None and medication.enabled)
+        )
 
     @staticmethod
     def _key(caller: Caller) -> SessionKey:

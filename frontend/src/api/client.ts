@@ -154,12 +154,31 @@ export const changeConsent = (session: Session, action: ConsentAction, body: Con
 export const maxChatMessage = 1000
 
 export type ChatReply = {
-  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge'
+  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication'
   message: string
   knowledge?: GroundedAnswer | null
+  medication?: MedicationResult | null
 }
 type SourceSpan = { document: string; version: string; section: number; start: number; end: number; sha256: string }
 type EvidenceContext = { id: string; span: SourceSpan; text: string }
+export type Medicine = {
+  id: string; brand: string; generic: string; composition: string[]; strength: string; form: string
+  fictional: boolean; identity_verified: boolean; permitted: true; valid_until: string
+  citation: { span: SourceSpan; url: string; publisher: string; license: string; license_url: string; attribution: string; jurisdiction: string }
+  context: EvidenceContext; education_sources: string[]
+}
+type Resolution = { status: 'resolved' | 'ambiguous' | 'spelling_suggestion' | 'not_found' | 'conflicting_details'; candidates: Medicine[]; selected: Medicine | null }
+export type MedicationResult = {
+  contract: 'ezcare.medication.0.2.3.1'
+  status: 'completed' | 'clarification' | 'denied' | 'unavailable' | 'timeout' | 'emergency'
+  message: string; resolution: Resolution | null; education: GroundedAnswer | null
+  prescription: { kind: 'synthetic_text_extract'; original_instructions_modified: false; valid_prescription: false; lines: {
+    raw: string; extracts: { field: string; text: string; start: number; end: number }[]
+    resolution: Resolution; uncertainties: string[]; unparsed: string
+  }[] } | null
+  clarifications: string[]; limitations: string[]; safety_outcome: 'educational_sandbox' | 'blocked' | 'disabled' | 'emergency'
+  patient_delivery_enabled: false; clinical_use_enabled: false
+}
 export type GroundedAnswer = {
   contract: 'ezcare.grounded-answer.f.1'
   status: 'completed' | 'abstained' | 'denied' | 'unavailable' | 'timeout' | 'cancelled' | 'invalid'
@@ -208,8 +227,55 @@ function validKnowledgeContent(value: GroundedAnswer): boolean {
     return ids.size === ref.required_context_ids.length && ref.required_context_ids.every(id => ids.has(id)) &&
       statement.required_context.every(c => c.span && typeof c.text === 'string' && c.span.document === ref.citation.span.document && c.span.version === ref.citation.span.version) &&
       statement.required_context.some(c => c.span.section === ref.citation.span.section &&
-        c.text.slice(ref.citation.span.start, ref.citation.span.end) === statement.text)
+        Array.from(c.text).slice(ref.citation.span.start, ref.citation.span.end).join('') === statement.text)
   })
+}
+
+function validMedicine(m: Medicine): boolean {
+  return !!m && ['id', 'brand', 'generic', 'strength', 'form'].every(k => typeof m[k as keyof Medicine] === 'string') &&
+    typeof m.fictional === 'boolean' && typeof m.identity_verified === 'boolean' && m.permitted === true &&
+    Array.isArray(m.composition) && m.composition.length > 0 && m.composition.every(c => typeof c === 'string') &&
+    Array.isArray(m.education_sources) && m.education_sources.every(s => typeof s === 'string') &&
+    !!m.citation && safeSource(m.citation.url) && safeSource(m.citation.license_url) &&
+    ['publisher', 'license', 'attribution', 'jurisdiction'].every(k => typeof m.citation[k as keyof typeof m.citation] === 'string') &&
+    !!m.context && typeof m.context.text === 'string' && !!m.context.span &&
+    ['document', 'version', 'sha256', 'section', 'start', 'end'].every(k => m.citation.span[k as keyof SourceSpan] === m.context.span[k as keyof SourceSpan]) &&
+    m.context.span.start === 0 && m.context.span.end === Array.from(m.context.text).length &&
+    [m.brand, m.generic, m.strength, m.form, ...m.composition].every(s => m.context.text.includes(s)) &&
+    (!m.fictional || m.citation.span.document.startsWith('synthetic:')) && (m.fictional || m.identity_verified)
+}
+
+function validResolution(r: Resolution): boolean {
+  return !!r && ['resolved', 'ambiguous', 'spelling_suggestion', 'not_found', 'conflicting_details'].includes(r.status) &&
+    Array.isArray(r.candidates) && r.candidates.length <= 6 && r.candidates.every(validMedicine) &&
+    (r.status === 'resolved' ? r.candidates.length === 1 && !!r.selected && validMedicine(r.selected) &&
+      JSON.stringify(r.selected) === JSON.stringify(r.candidates[0]) : r.selected === null)
+}
+
+function validMedication(m: MedicationResult): boolean {
+  try {
+    if (!m || m.contract !== 'ezcare.medication.0.2.3.1' || m.patient_delivery_enabled !== false || m.clinical_use_enabled !== false ||
+      !['completed', 'clarification', 'denied', 'unavailable', 'timeout', 'emergency'].includes(m.status) ||
+      !['educational_sandbox', 'blocked', 'disabled', 'emergency'].includes(m.safety_outcome) || typeof m.message !== 'string' ||
+      !Array.isArray(m.clarifications) || !m.clarifications.every(s => typeof s === 'string') ||
+      !Array.isArray(m.limitations) || !m.limitations.every(s => typeof s === 'string')) return false
+    if (m.resolution !== null && !validResolution(m.resolution)) return false
+    if (['denied', 'unavailable', 'timeout', 'emergency'].includes(m.status) && (m.resolution || m.education || m.prescription)) return false
+    if (m.education && (!validKnowledge(m.education) || !m.resolution?.selected || m.prescription ||
+      !m.education.citations.every(r => m.resolution!.selected!.education_sources.includes(r.citation.span.document)))) return false
+    if (m.prescription) {
+      const p = m.prescription
+      if (p.kind !== 'synthetic_text_extract' || p.original_instructions_modified !== false || p.valid_prescription !== false ||
+        !Array.isArray(p.lines) || p.lines.length < 1 || p.lines.length > 6 || !p.lines.every(line =>
+          typeof line.raw === 'string' && typeof line.unparsed === 'string' && validResolution(line.resolution) &&
+          Array.isArray(line.uncertainties) && line.uncertainties.every(s => typeof s === 'string') &&
+          Array.isArray(line.extracts) && line.extracts.every(e =>
+            ['name', 'strength', 'form', 'dose_quantity', 'dispense_quantity', 'frequency', 'duration', 'abbreviation'].includes(e.field) &&
+            Number.isSafeInteger(e.start) && Number.isSafeInteger(e.end) && e.start >= 0 && e.end > e.start &&
+            e.end <= Array.from(line.raw).length && Array.from(line.raw).slice(e.start, e.end).join('') === e.text))) return false
+    }
+    return true
+  } catch { return false }
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
 export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[] }
@@ -221,8 +287,9 @@ async function chatRequest(path: string, options: RequestOptions): Promise<ChatH
       history.revision < 0 || !Array.isArray(history.turns) || history.turns.length > 8 ||
       !history.turns.every(turn => turn && typeof turn.turn_id === 'string' &&
         typeof turn.message === 'string' && turn.reply && typeof turn.reply.message === 'string' &&
-        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge'].includes(turn.reply.kind) &&
-        (turn.reply.kind === 'medical_knowledge' ? sessionIsStaff(options.session) && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge))) {
+        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication'].includes(turn.reply.kind) &&
+        (turn.reply.kind === 'medical_knowledge' ? sessionIsStaff(options.session) && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge) &&
+        (turn.reply.kind === 'medication' ? sessionIsStaff(options.session) && validMedication(turn.reply.medication!) : !turn.reply.medication))) {
     throw new ApiError(502)
   }
   return history

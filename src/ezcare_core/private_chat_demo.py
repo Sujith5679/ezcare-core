@@ -19,6 +19,7 @@ from .knowledge.documents import canonical, digest
 from .knowledge.evaluation.contracts import Span
 from .knowledge.realtime.contracts import Citation, Context, Evidence, Response
 from .main import create_app
+from .medications.fixtures import demo_medication_agent
 from .supabase import Caller, Claims
 
 TEXT = (
@@ -150,6 +151,7 @@ def demo_app(service=None):
         AppSettings(_env_file=None),
         supabase_service=service or SimulatedStaff(),
         knowledge_factory=demo_agent,
+        medication_factory=lambda service: demo_medication_agent(service, MockGroq()),
     )
 
 

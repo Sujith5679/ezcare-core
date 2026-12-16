@@ -13,6 +13,11 @@ from ..medications.contracts import MedicationResult
 class Word(Contract):
     text: str
     bbox: tuple[float, float, float, float] | None = None
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    start: int | None = None
+    end: int | None = None
+    block: int | None = None
+    layout_x: float | None = Field(default=None, ge=0)
 
 
 class Line(Contract):
@@ -22,11 +27,19 @@ class Line(Contract):
 
 class Page(Contract):
     number: int = Field(ge=1, le=3)
-    method: Literal["embedded_pdf_text", "plain_text", "windows_ocr"]
+    method: Literal["embedded_pdf_text", "plain_text", "windows_ocr", "tesseract_ocr"]
     confidence: float | None = Field(default=None, ge=0, le=1)
     width: int | None = None
     height: int | None = None
     lines: tuple[Line, ...] = Field(max_length=500)
+    rotation: int = Field(default=0, ge=0, le=359)
+    deskew: float = Field(default=0, ge=-7, le=7)
+    language: str | None = None
+    preprocessing: tuple[str, ...] = ()
+    confidence_source: Literal["tesseract_word_score", "unavailable"] = "unavailable"
+    coordinate_space: (
+        Literal["original_image_pixels", "exif_normalized_pixels", "rendered_page_pixels"] | None
+    ) = None
 
 
 class Extraction(Contract):
@@ -65,10 +78,44 @@ class Finding(Contract):
         "not_compared",
     ] = "not_compared"
     uncertainty: tuple[str, ...] = ()
+    confidence: float | None = Field(default=None, ge=0, le=1)
+
+
+class ReportCorrection(Contract):
+    finding_index: int = Field(ge=0, le=99)
+    field: Literal["test_name", "value", "unit", "reference_range", "report_flag"]
+    original: str | None
+    replacement: str | None = Field(max_length=200)
+    revision: int = Field(ge=1, le=64)
+    origin: Literal["user_reported_correction"] = "user_reported_correction"
+    clinically_verified: Literal[False] = False
+
+
+class ConfirmedReportFinding(Contract):
+    finding_index: int
+    test_name: str | None
+    value: str | None
+    unit: str | None
+    reference_range: str | None
+    report_flag: str | None
+    comparison: str
+    uncertainty: tuple[str, ...] = ()
+    confirmation: Literal["synthetic_user_transcription_review"] = (
+        "synthetic_user_transcription_review"
+    )
+    clinically_verified: Literal[False] = False
+
+
+class ReportReview(Contract):
+    document_id: UUID
+    source_sha256: str
+    revision: int = Field(ge=0, le=64)
+    corrections: tuple[ReportCorrection, ...] = Field(default=(), max_length=64)
+    confirmed_findings: tuple[ConfirmedReportFinding, ...] = Field(default=(), max_length=100)
 
 
 class ReportResult(Contract):
-    contract: Literal["ezcare.report.0.2.4.1"] = "ezcare.report.0.2.4.1"
+    contract: Literal["ezcare.report.0.2.4.1", "ezcare.report.0.3.3.1"] = "ezcare.report.0.3.3.1"
     document_id: UUID
     expires_at: int
     status: Literal["completed", "needs_review", "denied", "unavailable", "emergency"]
@@ -82,6 +129,7 @@ class ReportResult(Contract):
     education: AnswerResult | None = None
     medication: MedicationResult | None = None
     uncertainty: tuple[str, ...] = ()
+    review: ReportReview | None = None
     limitations: tuple[str, ...] = (
         "Private synthetic staff sandbox only. No patient or clinical use.",
         "Extracted fields and mathematical report-range comparisons are not diagnoses or treatment recommendations.",
@@ -129,6 +177,22 @@ class ReportResult(Contract):
                 raise ValueError(
                     "Report comparisons must match deterministic source-field analysis."
                 )
+        if self.review:
+            if (
+                not self.extraction
+                or self.review.document_id != self.document_id
+                or self.review.source_sha256 != self.extraction.sha256
+            ):
+                raise ValueError("Report review must bind the exact source document.")
+            for correction in self.review.corrections:
+                if (
+                    correction.finding_index >= len(self.findings)
+                    or correction.revision > self.review.revision
+                ):
+                    raise ValueError("Invalid report correction reference.")
+                original = getattr(self.findings[correction.finding_index], correction.field)
+                if correction.original != (original.text if original else None):
+                    raise ValueError("A correction must preserve the original extracted field.")
         if self.status in {"denied", "unavailable", "emergency"} and any(
             (self.extraction, self.findings, self.education, self.medication)
         ):

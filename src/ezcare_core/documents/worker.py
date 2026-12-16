@@ -11,6 +11,17 @@ from pypdf import PdfReader
 
 
 def native(path, kind):
+    # Select the replaceable open-source adapter when installed. An unavailable
+    # dependency falls back to Windows; invalid/failed OCR remains an explicit error.
+    from .ocr import executable, image_pages
+
+    if os.environ.get("EZCARE_OCR_ENGINE", "auto") != "windows" and executable() is not None:
+        try:
+            return image_pages(path, kind)
+        except ImportError:
+            # Missing optional local decoding/rendering dependencies may use the
+            # installed Windows adapter. Invalid documents and timeouts fail closed.
+            pass
     if os.name != "nt":
         raise ValueError("OCR dependency unavailable")
     result = subprocess.run(
@@ -64,7 +75,7 @@ def extract(path, mime):
         for number, page in enumerate(reader.pages, 1):
             if "/AA" in page or "/Annots" in page:
                 raise ValueError("Active page not accepted")
-            text = page.extract_text() or ""
+            text = page.extract_text(extraction_mode="layout") or ""
             pages.append(
                 {
                     "number": number,

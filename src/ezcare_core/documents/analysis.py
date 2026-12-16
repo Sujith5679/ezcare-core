@@ -31,7 +31,7 @@ def compare(value, unit, interval, *, ocr=False, qualified=False):
     if ocr:
         return (
             "not_compared",
-            "OCR transcription requires source confirmation; no numeric confidence is available.",
+            "OCR transcription requires source confirmation; confidence is not calibrated clinical correctness.",
         )
     if qualified:
         return (
@@ -83,6 +83,7 @@ def fields(extraction):
     findings, headings, dates, qualifications = [], [], [], []
     for page in extraction.pages:
         table_schema = None
+        table_anchors = None
         for index, line in enumerate(page.lines):
             text = line.text
             full = locate(page.number, index, text)
@@ -111,25 +112,59 @@ def fields(extraction):
                     break
                 values[key] = locate(page.number, index, text, *match.span(2))
             # Only a recognized header establishes table column meaning/order.
-            if not values and "|" in text:
-                columns = list(re.finditer(r"(?:^|\|)([^|]*)", text))
-                if text.startswith("|"):
+            if not values and ("|" in text or re.search(r"\s{2,}", text)):
+                pipe = "|" in text
+                columns = (
+                    list(re.finditer(r"(?:^|\|)([^|]*)", text))
+                    if pipe
+                    else list(re.finditer(r"\S.*?(?=\s{2,}|$)", text))
+                )
+                if pipe and text.startswith("|"):
                     columns = columns[1:]
-                if text.endswith("|"):
+                if pipe and text.endswith("|"):
                     columns = columns[:-1]
                 mapping = {
                     "test": "test",
                     "test name": "test",
                     "analyte": "test",
+                    "parameter": "test",
+                    "investigation": "test",
                     "result": "value",
                     "value": "value",
                     "unit": "unit",
                     "units": "unit",
                     "range": "range",
                     "reference range": "range",
+                    "reference interval": "range",
+                    "ref. range": "range",
+                    "ref range": "range",
+                    "जांच": "test",
+                    "परीक्षण": "test",
+                    "परिणाम": "value",
+                    "इकाई": "unit",
+                    "संदर्भ सीमा": "range",
                     "flag": "flag",
                 }
-                names = [mapping.get(m[1].strip().casefold()) for m in columns]
+                names = [mapping.get((m[1] if pipe else m[0]).strip().casefold()) for m in columns]
+
+                def anchor(column, *, pipe=pipe, line=line):
+                    start, end = column.span(1 if pipe else 0)
+                    word = next(
+                        (
+                            w
+                            for w in line.words
+                            if w.start is not None and w.start >= start and w.start < end
+                        ),
+                        None,
+                    )
+                    return (
+                        word.layout_x
+                        if word and word.layout_x is not None
+                        else word.bbox[0]
+                        if word and word.bbox
+                        else start
+                    )
+
                 if (
                     "test" in names
                     and "value" in names
@@ -137,12 +172,30 @@ def fields(extraction):
                     and len(set(names)) == len(names)
                 ):
                     table_schema = names
+                    table_anchors = [anchor(m) for m in columns]
                     continue
-                if table_schema and len(columns) == len(table_schema):
+                if table_schema and pipe and len(columns) == len(table_schema):
                     values = {
-                        key: locate(page.number, index, text, *m.span(1))
+                        key: locate(page.number, index, text, *m.span(1 if pipe else 0))
                         for key, m in zip(table_schema, columns, strict=True)
                     }
+                elif (
+                    table_schema
+                    and not pipe
+                    and table_anchors
+                    and 2 <= len(columns) <= len(table_schema)
+                ):
+                    values = {}
+                    for column in columns:
+                        index_key = min(
+                            range(len(table_anchors)),
+                            key=lambda i: abs(table_anchors[i] - anchor(column)),
+                        )
+                        key = table_schema[index_key]
+                        if key in values:
+                            values = {}
+                            break
+                        values[key] = locate(page.number, index, text, *column.span())
             if not values.get("test"):
                 continue
             finding = Finding(
@@ -152,7 +205,26 @@ def fields(extraction):
                 reference_range=values.get("range"),
                 report_flag=values.get("flag"),
             )
-            findings.append((finding, page.method == "windows_ocr"))
+            scores = []
+            uncertain_score = False
+            for located in values.values():
+                if located is None:
+                    continue
+                for word in line.words:
+                    if (
+                        word.start is not None
+                        and word.end is not None
+                        and word.start < located.end
+                        and word.end > located.start
+                    ):
+                        if word.confidence is None:
+                            uncertain_score = True
+                        else:
+                            scores.append(word.confidence)
+            finding = finding.model_copy(
+                update={"confidence": min(scores) if scores and not uncertain_score else None}
+            )
+            findings.append((finding, page.method in {"windows_ocr", "tesseract_ocr"}))
     result = []
     qualified = any(
         re.search(r"\b(?:female|male|children|pregnan\w*|age|fasting|nonfasting)\b", q.text, re.I)
@@ -168,6 +240,10 @@ def fields(extraction):
             qualified=qualified,
         )
         uncertainty = (reason,) if reason else ()
+        if ocr and finding.confidence is not None and finding.confidence < 0.8:
+            uncertainty += (
+                "Low engine word score in a report field; explicit source review/correction is required.",
+            )
         flag = finding.report_flag.text.upper() if finding.report_flag else ""
         if comparison == "within_report_range" and flag in {"H", "L", "HIGH", "LOW"}:
             uncertainty += (
@@ -194,7 +270,7 @@ async def understand(caller, entry, *, education=None, medication=None):
         )
     if MARKER.match(text):
         result = await medication.answer(caller, text) if medication and len(text) <= 1000 else None
-        ocr = any(p.method == "windows_ocr" for p in extraction.pages)
+        ocr = any(p.method in {"windows_ocr", "tesseract_ocr"} for p in extraction.pages)
         if result and result.prescription and ocr:
             from ..medications.contracts import Resolution
 

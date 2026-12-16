@@ -27,6 +27,9 @@ from scripts.generate_document_fixtures import main as generate
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
+    # Preserve focused compatibility coverage of the Windows fallback. V0.3.3's
+    # separate OCR checks exercise the installed open-source adapter directly.
+    monkeypatch.setenv("EZCARE_OCR_ENGINE", "windows")
     async def reject(*args, **kwargs):
         pytest.fail("Document development attempted network I/O")
 

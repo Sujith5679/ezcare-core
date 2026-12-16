@@ -1,5 +1,17 @@
 # Core development plan
 
+## Current scope — V0.3.3 triage, hybrid intake and advanced OCR — 2026-12-16
+
+Owner authorizes implementation from `54f8e39a85b3c05ae57217384d4c6d3576ea17e5`: extend the existing chatbot/LangGraph with deterministic emergency interruption, structured synthetic urgency/reasons/evidence/missing facts, authorized memory and explicitly confirmed report context; add bounded Gateway-assisted intake with validated source spans and deterministic fallbacks. Live providers, clinical/patient execution, diagnoses and treatment remain closed. Published emergency guidance informs unreviewed prototype rules; no independent clinical accuracy claim.
+
+Evaluate PaddleOCR/Tesseract and integrate local open-source OCR with preprocessing/orientation, layout/table/numeric extraction, genuine confidence and explicit source-preserving corrections. Preserve Windows fallback, upload screening/isolation/expiry/deletion and all historical knowledge/index/vector artifacts. Owner approved up to 150 MB of Tesseract 5.5.3 Windows binaries, official eng/hin/osd data and pinned Pillow/PDFium packages; no Paddle runtime/model or LLM downloads/live calls are authorized. Record licenses, hashes and remaining handwriting/language/clinical limitations. Focused safety/functional/integration checks and a complete private synthetic browser demonstration only. Stop after V0.3.3, without V0.3.4, commits or pushes. The earlier OCR backlog below is historical; update its remaining items after verification.
+
+Outcome: V0.3.3 is implemented in the unified private chatbot. **174 focused backend checks (22 V0.3.3, including actual OCR and PostgreSQL integration), 57 frontend checks, build/typecheck, lint and a complete headless Edge demonstration passed.** The demonstration exercised source correction/confirmation, memory plus reports, adaptive negation/correction and emergency guidance with the whole backend stopped. The approved local install used 55,847,612 unique download bytes, INR 0; no live provider or Paddle runtime/models. [Run and limitations](docs/V0_3_3.md). Stop after V0.3.3, ready for owner review; V0.3.4 is not started. No commit/push or historical knowledge/index/vector changes.
+
+### Remaining OCR and clinical improvement backlog
+
+The nine original OCR backlog categories below remain historical. This milestone adds portable Tesseract engine integration (request containment remains Windows-specific), a documented Paddle/Tesseract capability assessment, simple tables/layout, preprocessing/orientation, literal numeric/unit/range extraction, genuine scores/corrections and exercised English/Hindi printed OCR. Remaining: independent medical numeric/unit and clinical accuracy validation; calibrated confidence and uncertain-digit verification; complex tables/multi-column documents; reliable handwritten prescriptions; additional languages; performance optimization; non-Windows worker containment; any future separately approved Paddle runtime/model comparison. The scanned-PDF `?`→`2` error is recorded explicitly; unreadable values remain unknown after review. Broader natural-language/model integration and clinically reviewed triage rules remain unvalidated. Keep existing clinical/security/release gates closed.
+
 ## Current scope — V0.3.2 clinical memory and patient context — 2026-12-16
 
 Owner accepts V0.3.1 at `1d33706c8d1c3c24d6b261047c627c8d478d59eb` and authorizes consented synthetic persistence/context in the existing chatbot. Use a separate socket-only PostgreSQL development database with the pinned Supabase image, forced RLS and an explicit owner-created synthetic-profile boundary. Reuse live account/session/MFA checks and the existing consent scope/revision pattern; existing patient RPCs grant staff no delegated access and remain unchanged. New profiles are fictional scenario profiles owned by their creator, not implicit access to application patient profiles. No real records, public RAG mixing, provider forwarding, diagnosis/drafts, OCR work or dependencies are enabled.
@@ -18,7 +30,7 @@ Outcome: implemented in the unified private chatbot with deterministic English e
 
 ### Persistent improvement backlog — deferred OCR
 
-Preserve the replaceable OCR interface and current safeguards. Do not implement now: portable open-source OCR; PaddleOCR/Tesseract evaluation; medical numeric and unit extraction accuracy; confidence scoring and uncertain-field verification; complex table and multi-column extraction; image preprocessing; handwritten prescription recognition; multilingual OCR; performance optimization.
+Original V0.3.1 deferral (preserved): portable open-source OCR; PaddleOCR/Tesseract evaluation; medical numeric and unit extraction accuracy; confidence scoring and uncertain-field verification; complex table and multi-column extraction; image preprocessing; handwritten prescription recognition; multilingual OCR; performance optimization. V0.3.3 separately authorizes the implemented subset and records remaining work above; preserve the replaceable OCR interface and safeguards.
 
 ## Current scope — V0.2.4 document/report understanding — 2026-12-15
 

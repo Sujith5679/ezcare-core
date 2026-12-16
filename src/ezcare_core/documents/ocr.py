@@ -1,0 +1,242 @@
+"""Replaceable local OCR adapter. No downloads, networking or clinical inference.
+
+Tesseract word scores are engine scores, not calibrated medical correctness. Boxes
+are mapped back to original image/rendered-page pixels after preprocessing.
+"""
+
+import csv
+import io
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+from typing import Protocol
+
+
+class OCRAdapter(Protocol):
+    def image(self, image, number: int) -> dict: ...
+
+
+def executable():
+    explicit = os.environ.get("EZCARE_TESSERACT_PATH")
+    if explicit:
+        return Path(explicit)
+    root = Path(__file__).resolve().parents[3]
+    receipt = root / "local-data/ocr/installation.json"
+    if receipt.is_file():
+        path = (root / json.loads(receipt.read_text(encoding="utf-8"))["engine_path"]).resolve()
+        if path.is_relative_to((root / "local-data/ocr").resolve()) and path.is_file():
+            return path
+    found = shutil.which("tesseract")
+    return Path(found) if found else None
+
+
+class TesseractOCR:
+    def __init__(self, language=None):
+        self.binary = executable()
+        if self.binary is None:
+            raise ValueError("Local open-source OCR unavailable")
+        # Explicit installed languages only. No language or model auto-download.
+        self.language = language or os.environ.get("EZCARE_OCR_LANGUAGES", "eng")
+        if not re.fullmatch(r"(?:eng|hin)(?:\+(?:eng|hin))?", self.language):
+            raise ValueError("OCR language not allowlisted")
+        self.environment = {**os.environ, "OMP_THREAD_LIMIT": "1", "OMP_NUM_THREADS": "1"}
+
+    def run(self, image, *options):
+        result = subprocess.run(
+            [str(self.binary), str(image), "stdout", *options],
+            env=self.environment,
+            capture_output=True,
+            timeout=8,
+            check=False,
+        )
+        if result.returncode or len(result.stdout) > 1_200_000:
+            raise ValueError("Bounded local OCR failed")
+        return result.stdout.decode("utf-8")
+
+    def image(self, image, number, *, temp_parent=None):
+        from PIL import Image, ImageFilter, ImageOps
+
+        has_exif_rotation = image.getexif().get(274, 1) != 1
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        width, height = image.size
+        if not 0 < width <= 2600 or not 0 < height <= 2600 or width * height > 8_000_000:
+            raise ValueError("Image dimension limit")
+        original = (width, height)
+        rotation = 0
+        skew = 0.0
+        with tempfile.TemporaryDirectory(prefix="ocr-", dir=temp_parent) as home:
+            home = Path(home)
+            raw = home / "source.png"
+            image.save(raw)
+            # Orientation is accepted only when the engine supplies a meaningful score.
+            try:
+                osd = self.run(raw, "--psm", "0", "-l", "osd")
+                angle = re.search(r"Rotate:\s*(\d+)", osd)
+                confidence = re.search(r"Orientation confidence:\s*([\d.]+)", osd)
+                if (
+                    angle
+                    and confidence
+                    and float(confidence[1]) >= 5
+                    and int(angle[1]) in (0, 90, 180, 270)
+                ):
+                    rotation = int(angle[1])
+            except (ValueError, subprocess.TimeoutExpired):
+                pass
+            oriented = image.rotate(-rotation, expand=True)
+            grayscale = ImageOps.autocontrast(ImageOps.grayscale(oriented)).filter(
+                ImageFilter.MedianFilter(3)
+            )
+            # Small deterministic deskew uses horizontal projection, with a bounded
+            # angle search. The score is geometry, never fabricated OCR confidence.
+            thumb = grayscale.copy()
+            thumb.thumbnail((650, 650))
+
+            def projection(angle):
+                sample = thumb.rotate(angle, resample=Image.Resampling.BILINEAR, fillcolor=255)
+                pixels = sample.load()
+                rows = [
+                    sum(255 - pixels[x, y] for x in range(sample.width))
+                    for y in range(sample.height)
+                ]
+                return sum((b - a) ** 2 for a, b in zip(rows, rows[1:], strict=False))
+
+            scored = [(projection(a), a) for a in (-4, -2, 0, 2, 4)]
+            best = max(scored)
+            baseline = next(score for score, angle in scored if angle == 0)
+            if best[1] and best[0] > baseline * 1.15:
+                skew = float(best[1])
+                grayscale = grayscale.rotate(skew, resample=Image.Resampling.BICUBIC, fillcolor=255)
+            path = home / "prepared.png"
+            grayscale.save(path, dpi=(300, 300))
+            rows = csv.DictReader(
+                io.StringIO(self.run(path, "-l", self.language, "--oem", "1", "--psm", "3", "tsv")),
+                delimiter="\t",
+            )
+            groups = defaultdict(list)
+            for row in rows:
+                if row.get("level") != "5" or not row.get("text", "").strip():
+                    continue
+                groups[(int(row["block_num"]), int(row["par_num"]), int(row["line_num"]))].append(
+                    row
+                )
+            lines = []
+
+            def back(x, y):
+                # Invert deskew around the unchanged oriented canvas centre.
+                if skew:
+                    a = math.radians(skew)
+                    cx = grayscale.width / 2
+                    cy = grayscale.height / 2
+                    dx, dy = x - cx, y - cy
+                    x = cx + math.cos(a) * dx - math.sin(a) * dy
+                    y = cy + math.sin(a) * dx + math.cos(a) * dy
+                if rotation == 90:
+                    x, y = y, original[1] - x
+                elif rotation == 180:
+                    x, y = original[0] - x, original[1] - y
+                elif rotation == 270:
+                    x, y = original[0] - y, x
+                return max(0, min(original[0], x)), max(0, min(original[1], y))
+
+            for (block, _, _), words in groups.items():
+                words.sort(key=lambda w: int(w["left"]))
+                text = ""
+                output = []
+                for word in words:
+                    x, y, w, h = (int(word[k]) for k in ("left", "top", "width", "height"))
+                    # Keep geometry-derived column gaps; all recognized characters
+                    # remain literal and independently located in this reconstructed line.
+                    previous = output[-1]["processed_right"] if output else None
+                    separator = (
+                        "   "
+                        if previous is not None and x - previous > max(18, h * 1.4)
+                        else " "
+                        if text
+                        else ""
+                    )
+                    text += separator
+                    start = len(text)
+                    text += word["text"]
+                    corners = [
+                        back(px, py) for px, py in ((x, y), (x + w, y), (x, y + h), (x + w, y + h))
+                    ]
+                    left = min(c[0] for c in corners)
+                    top = min(c[1] for c in corners)
+                    right = max(c[0] for c in corners)
+                    bottom = max(c[1] for c in corners)
+                    confidence = float(word["conf"])
+                    output.append(
+                        {
+                            "text": word["text"],
+                            "bbox": (left, top, right - left, bottom - top),
+                            "confidence": confidence / 100 if 0 <= confidence <= 100 else None,
+                            "start": start,
+                            "end": len(text),
+                            "block": block,
+                            "layout_x": x,
+                            "processed_right": x + w,
+                        }
+                    )
+                for word in output:
+                    word.pop("processed_right")
+                if len(text) > 2000 or len(lines) >= 500:
+                    raise ValueError("OCR line budget exceeded")
+                lines.append({"text": text, "words": output})
+            return {
+                "number": number,
+                "method": "tesseract_ocr",
+                "confidence": None,
+                "confidence_source": "tesseract_word_score",
+                "coordinate_space": "exif_normalized_pixels"
+                if has_exif_rotation
+                else "original_image_pixels",
+                "width": original[0],
+                "height": original[1],
+                "rotation": rotation,
+                "deskew": skew,
+                "language": self.language,
+                "preprocessing": [
+                    "exif_orientation",
+                    "grayscale",
+                    "autocontrast",
+                    "median_filter",
+                    "bounded_deskew",
+                ],
+                "lines": lines,
+            }
+
+
+def image_pages(path, kind):
+    from PIL import Image
+
+    adapter = TesseractOCR()
+    if kind == "image":
+        with Image.open(path) as image:
+            # Decode only after dimensions are checked; reject decompression bombs.
+            if image.width * image.height > 8_000_000 or max(image.size) > 2600:
+                raise ValueError("Image dimension limit")
+            return [adapter.image(image, 1, temp_parent=path.parent)]
+    import pypdfium2 as pdfium
+
+    pages = []
+    with pdfium.PdfDocument(str(path)) as document:
+        if not 1 <= len(document) <= 3:
+            raise ValueError("Page limit")
+        for index in range(len(document)):
+            page = document[index]
+            scale = min(2.5, 2500 / max(page.get_size()))
+            bitmap = page.render(scale=scale)
+            try:
+                result = adapter.image(bitmap.to_pil(), index + 1, temp_parent=path.parent)
+                result["coordinate_space"] = "rendered_page_pixels"
+                pages.append(result)
+            finally:
+                bitmap.close()
+                page.close()
+    return pages

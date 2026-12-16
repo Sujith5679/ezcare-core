@@ -18,10 +18,13 @@ from ezcare_core.ai import AIService, ChatIntent, OfflineChatProvider
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.schemas import Input
 from ezcare_core.documents.contracts import ReportResult
+from ezcare_core.emergency import GUIDANCE, EmergencySignal, contextual_screen
+from ezcare_core.emergency import screen as emergency_screen
 from ezcare_core.intake import IntakeState
 from ezcare_core.knowledge.answers.contracts import AnswerResult
 from ezcare_core.medications.contracts import MedicationResult
 from ezcare_core.supabase import Caller
+from ezcare_core.triage import ReportReference, TriageResult
 
 MAX_MESSAGE_CHARS = 1000
 MAX_TURNS = 8
@@ -47,10 +50,7 @@ _HELP = {
     HelpTopic.CONVERSATION: "Choose New conversation at the top of the chat to clear this conversation and start again.",
 }
 
-_EMERGENCY = (
-    "If this is happening now, call 112 in India or your local emergency number elsewhere. "
-    "Do not wait for a chat reply. EzCare cannot contact emergency services for you."
-)
+_EMERGENCY = GUIDANCE
 _UNSUPPORTED = "I couldn’t match this to a supported request. Try asking how to use your demo profile, consent, or chat."
 _UNAVAILABLE = {
     ChatIntent.MEDICAL_KNOWLEDGE: "Medical information",
@@ -61,14 +61,6 @@ _UNAVAILABLE = {
     ChatIntent.MONITORING: "Health monitoring",
 }
 
-# These English phrases are a preliminary escalation check, not a triage tool.
-_URGENT = re.compile(
-    r"\b(?:(?:can't|can not|cannot|unable to) breathe|(?:not|stopped) breathing|"
-    r"(?:trouble|difficulty) breathing|shortness of breath|chest (?:pain|pressure)|"
-    r"pain in (?:my|the|their) chest|unconscious|unresponsive|"
-    r"(?:heavy|severe|uncontrolled) bleeding|bleeding (?:heavily|won't stop)|"
-    r"face droop(?:ing)?|slurred speech|overdose|choking)\b"
-)
 _INTENT_CUES = {
     ChatIntent.REPORT_INTERPRETATION: r"\b(?:reports?|lab results?|test results?|blood tests?|scan results?|pdf)\b",
     ChatIntent.MEDICATION_INFORMATION: r"\b(?:medications?|medicines?|tablets?|drugs?|dose|dosages?|side effects?|take paracetamol)\b",
@@ -95,18 +87,19 @@ class ChatMessage(ConversationId):
     turn_id: UUID
     revision: int = Field(strict=True, ge=0, le=2**53 - 1)
     document_id: UUID | None = None
-    intake_action: Literal["start", "answer", "summary", "continue"] | None = None
+    intake_action: Literal["start", "answer", "summary", "continue", "triage"] | None = None
     synthetic_consent: bool = Field(default=False, strict=True)
     use_memory: bool = Field(default=False, strict=True)
     memory_profile: UUID | None = None
     memory_revision: int | None = Field(default=None, strict=True, ge=0)
+    report_context: tuple[ReportReference, ...] = Field(default=(), max_length=2)
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
 
     @model_validator(mode="after")
     def memory_confirmation(self):
         if self.use_memory:
             if (
-                self.intake_action != "start"
+                self.intake_action not in {"start", "triage"}
                 or self.memory_profile is None
                 or self.memory_revision is None
             ):
@@ -140,6 +133,7 @@ class ChatReply(BaseModel):
         "medication",
         "report",
         "intake",
+        "triage",
     ]
     intent: ChatIntent | None = None
     topic: HelpTopic | None = None
@@ -149,9 +143,13 @@ class ChatReply(BaseModel):
     medication: MedicationResult | None = None
     report: ReportResult | None = None
     intake: IntakeState | None = None
+    emergency_signals: tuple[EmergencySignal, ...] = ()
+    triage: TriageResult | None = None
 
     @model_validator(mode="after")
     def validated_medical(self):
+        if (self.kind == "triage") != (self.triage is not None):
+            raise ValueError("Triage replies require a complete bounded result.")
         if (self.kind == "intake") != (self.intake is not None):
             raise ValueError("Intake replies require validated intake state.")
         if (self.kind == "medical_knowledge") != (self.knowledge is not None):
@@ -176,11 +174,12 @@ class ChatTurn(BaseModel):
     message: str
     reply: ChatReply
     document_id: UUID | None = None
-    intake_action: Literal["start", "answer", "summary", "continue"] | None = None
+    intake_action: Literal["start", "answer", "summary", "continue", "triage"] | None = None
     synthetic_consent: bool = False
     use_memory: bool = False
     memory_profile: UUID | None = None
     memory_revision: int | None = None
+    report_context: tuple[ReportReference, ...] = ()
 
 
 class ChatHistory(BaseModel):
@@ -193,6 +192,7 @@ class ChatHistory(BaseModel):
 
 class SupervisorState(TypedDict):
     urgent: bool
+    emergency_signals: NotRequired[tuple[EmergencySignal, ...]]
     cues: tuple[ChatIntent, ...]
     topic: HelpTopic | None
     intent: NotRequired[ChatIntent | None]
@@ -202,6 +202,7 @@ class SupervisorState(TypedDict):
     medication_question: NotRequired[str | None]
     document_id: NotRequired[UUID | None]
     intake_result: NotRequired[IntakeState | None]
+    triage_result: NotRequired[TriageResult | None]
 
 
 @dataclass(frozen=True)
@@ -212,8 +213,9 @@ class ChatRun:
 def _signals(text: str, recent: Sequence[ChatTurn]) -> SupervisorState:
     normalized = unicodedata.normalize("NFKC", text).casefold().replace("’", "'")
     normalized = " ".join(normalized.split())
-    if _URGENT.search(normalized):
-        return {"urgent": True, "cues": (), "topic": None}
+    signals = emergency_screen(text)
+    if signals:
+        return {"urgent": True, "cues": (), "topic": None, "emergency_signals": signals}
     cues = tuple(
         intent for intent, pattern in _INTENT_CUES.items() if re.search(pattern, normalized)
     )
@@ -232,7 +234,11 @@ def _signals(text: str, recent: Sequence[ChatTurn]) -> SupervisorState:
 
 def _expected_reply(state: SupervisorState) -> ChatReply | None:
     if state["urgent"]:
-        return ChatReply(kind="emergency", message=_EMERGENCY)
+        return ChatReply(
+            kind="emergency",
+            message=_EMERGENCY,
+            emergency_signals=state.get("emergency_signals", ()),
+        )
     intent = state.get("intent")
     if intent == ChatIntent.APPLICATION_ASSISTANCE and state["topic"] is not None:
         return ChatReply(
@@ -267,14 +273,18 @@ class Supervisor:
         medication=None,
         documents=None,
         intake=None,
+        triage=None,
     ) -> None:
         self.knowledge = knowledge
         self.medication = medication
         self.documents = documents
         self.intake = intake
+        self.triage = triage
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         async def classify(state: SupervisorState) -> dict:
+            if state.get("triage_result") is not None:
+                return {"intent": ChatIntent.SYMPTOM_ASSESSMENT}
             if state.get("intake_result") is not None:
                 return {"intent": ChatIntent.SYMPTOM_ASSESSMENT}
             if state.get("document_id") is not None:
@@ -295,6 +305,15 @@ class Supervisor:
             return {"reply": _expected_reply(state)}
 
         def validate(state: SupervisorState) -> dict:
+            if state.get("triage_result") is not None and not state["urgent"]:
+                reply = state.get("reply")
+                return {
+                    "reply": ChatReply.model_validate(reply.model_dump())
+                    if reply is not None
+                    and reply.kind == "triage"
+                    and reply.triage == state["triage_result"]
+                    else None
+                }
             if state.get("intake_result") is not None and not state["urgent"]:
                 reply = state.get("reply")
                 return {
@@ -404,6 +423,17 @@ class Supervisor:
                 )
             }
 
+        def assess(state: SupervisorState) -> dict:
+            result = state["triage_result"]
+            return {
+                "reply": ChatReply(
+                    kind="triage",
+                    intent=ChatIntent.SYMPTOM_ASSESSMENT,
+                    message=result.message,
+                    triage=result,
+                )
+            }
+
         graph = StateGraph(SupervisorState, context_schema=ChatRun)
         graph.add_node("screen", screen)
         graph.add_node("classify", classify)
@@ -415,6 +445,7 @@ class Supervisor:
         graph.add_node("medication", medicines)
         graph.add_node("report", report)
         graph.add_node("intake", collect)
+        graph.add_node("triage", assess)
         graph.add_node("validate", validate)
         graph.add_edge(START, "screen")
         graph.add_conditional_edges(
@@ -430,7 +461,9 @@ class Supervisor:
         graph.add_conditional_edges(
             "classify",
             lambda state: (
-                "intake"
+                "triage"
+                if state.get("triage_result") is not None
+                else "intake"
                 if state.get("intake_result") is not None
                 else "report"
                 if state.get("document_id") is not None
@@ -449,6 +482,7 @@ class Supervisor:
                 "medication",
                 "report",
                 "intake",
+                "triage",
             ],
         )
         for node in (
@@ -460,6 +494,7 @@ class Supervisor:
             "medication",
             "report",
             "intake",
+            "triage",
         ):
             graph.add_edge(node, "validate")
         graph.add_edge("validate", END)
@@ -480,11 +515,19 @@ class Supervisor:
         intake_action=None,
         synthetic_consent=False,
         memory_seed=None,
+        triage_memory=None,
+        triage_reports=(),
     ):
         state = _signals(text, recent)
         # Emergency interruption precedes every agent, consent question and model call.
         if state["urgent"]:
             return _expected_reply(state)
+        if intake_action == "triage":
+            if not medical_allowed or self.triage is None or not self.triage.enabled:
+                raise ServiceError(Failure.DENIED)
+            state["triage_result"] = self.triage.assess(
+                intake_state, memory=triage_memory, reports=triage_reports
+            )
         if intake_state is not None and intake_action is None:
             if re.fullmatch(
                 r"(?:show (?:the )?(?:intake )?summary|summari[sz]e(?: intake)?)[.!? ]*", text, re.I
@@ -497,6 +540,10 @@ class Supervisor:
             and (
                 intake_state.status == "collecting"
                 or re.match(r"(?:correct|clarify|actually)\s+[a-z_ ]+:", text, re.I)
+                or (
+                    hasattr(self.intake, "routes_correction")
+                    and self.intake.routes_correction(text)
+                )
             )
             and document_id is None
             and ChatIntent.APPLICATION_ASSISTANCE not in state["cues"]
@@ -507,6 +554,9 @@ class Supervisor:
             )
         )
         if wants_intake:
+            if intake_action == "triage":
+                wants_intake = False
+        if wants_intake:
             if not (medical_allowed and self.intake is not None and self.intake.enabled):
                 raise ServiceError(Failure.DENIED)
             if document_id is not None:
@@ -516,11 +566,12 @@ class Supervisor:
                     raise ServiceError(Failure.DENIED)
             elif intake_state is None:
                 raise ServiceError(Failure.DENIED)
-            state["intake_result"] = self.intake.advance(
-                memory_seed if memory_seed is not None else intake_state,
-                text,
-                action="continue" if memory_seed is not None else intake_action or "answer",
-            )
+            arguments = (memory_seed if memory_seed is not None else intake_state, text)
+            action = "continue" if memory_seed is not None else intake_action or "answer"
+            if hasattr(self.intake, "advance_async"):
+                state["intake_result"] = await self.intake.advance_async(*arguments, action=action)
+            else:
+                state["intake_result"] = self.intake.advance(*arguments, action=action)
         if (
             document_id is not None
             and medical_allowed
@@ -531,6 +582,7 @@ class Supervisor:
         if (
             medical_allowed
             and not wants_intake
+            and intake_action != "triage"
             and self.medication is not None
             and self.medication.enabled
             and (
@@ -565,6 +617,7 @@ class Supervisor:
         if (
             not state.get("medication_question")
             and not wants_intake
+            and intake_action != "triage"
             and medical_allowed
             and self.knowledge is not None
             and self.knowledge.settings.enabled
@@ -685,12 +738,40 @@ class ChatService:
                     }
                 )
                 if turn.document_id == identity
+                or (
+                    turn.reply.triage
+                    and any(r.document_id == identity for r in turn.reply.triage.report_references)
+                )
                 else turn
                 for turn in conversation.turns
             ]
 
     def forget(self, caller: Caller) -> None:
         self._discard(self._key(caller))
+
+    def emergency_for(self, caller, text):
+        current = self._find(caller)
+        symptoms = location = ""
+        if current and current.intake:
+            intake = current.intake
+            symptoms = intake.facts["symptoms"].value or ""
+            if intake.observations:
+                symptoms = " ".join(
+                    o.value
+                    for o in intake.observations
+                    if o.field == "symptoms"
+                    and o.assertion in {"present", "uncertain"}
+                    and not o.superseded
+                )
+            location = (
+                text if intake.pending == "location" else intake.facts["location"].value or ""
+            )
+        signals = contextual_screen(text, symptoms, location)
+        return (
+            ChatReply(kind="emergency", message=_EMERGENCY, emergency_signals=signals)
+            if signals
+            else None
+        )
 
     def close(self) -> None:
         for key in tuple(self._conversations):
@@ -754,6 +835,7 @@ class ChatService:
         reauthorize: Callable[[], Awaitable[None]],
         *,
         medical_allowed=False,
+        emergency_override=None,
     ) -> ChatHistory:
         conversation = self._find(caller)
         if conversation is None or conversation.conversation_id != message.conversation_id:
@@ -772,6 +854,7 @@ class ChatService:
                     turn.use_memory,
                     turn.memory_profile,
                     turn.memory_revision,
+                    turn.report_context,
                 ) != (
                     message.message,
                     message.revision,
@@ -781,6 +864,7 @@ class ChatService:
                     message.use_memory,
                     message.memory_profile,
                     message.memory_revision,
+                    message.report_context,
                 ):
                     raise ServiceError(Failure.CHAT_CHANGED)
                 await reauthorize()
@@ -794,14 +878,48 @@ class ChatService:
         self._pending.add(key)
         try:
             seed = None
-            if message.use_memory:
+            triage_memory = None
+            triage_reports = []
+            if emergency_override is not None:
+                pass
+            elif message.intake_action == "triage":
+                if not medical_allowed:
+                    raise ServiceError(Failure.DENIED)
+                if message.use_memory:
+                    if self.memory is None:
+                        raise ServiceError(Failure.DENIED)
+                    view = await self.memory.view(
+                        caller,
+                        conversation.intake.facts["symptoms"].value if conversation.intake else "",
+                    )
+                    if (
+                        not view["active"]
+                        or not view["context"]
+                        or view["active"]["id"] != str(message.memory_profile)
+                        or view["active"]["revision"] != message.memory_revision
+                    ):
+                        raise ServiceError(Failure.CONFLICT)
+                    triage_memory = view["context"]
+                for ref in message.report_context:
+                    documents = getattr(self._supervisor, "documents", None)
+                    if documents is None:
+                        raise ServiceError(Failure.DENIED)
+                    review, expires = await documents.triage_findings(
+                        caller, ref.document_id, ref.review_revision
+                    )
+                    triage_reports.append((review, expires))
+            elif message.report_context:
+                raise ServiceError(Failure.INVALID)
+            elif message.use_memory:
                 if self.memory is None or not medical_allowed:
                     raise ServiceError(Failure.DENIED)
                 seed = await self.memory.seed(
                     caller, message.memory_profile, message.memory_revision
                 )
             recent = tuple(conversation.turns[-CONTEXT_TURNS:])
-            if isinstance(self._supervisor, Supervisor):
+            if emergency_override is not None:
+                reply = emergency_override
+            elif isinstance(self._supervisor, Supervisor):
                 reply = await self._supervisor.reply_authorized(
                     caller,
                     message.message,
@@ -812,12 +930,18 @@ class ChatService:
                     intake_action=message.intake_action,
                     synthetic_consent=message.synthetic_consent,
                     memory_seed=seed,
+                    triage_memory=triage_memory,
+                    triage_reports=tuple(triage_reports),
                 )
             else:
                 reply = await self._supervisor.reply(message.message, recent)
             if reply is None:
                 raise ServiceError(Failure.CHAT_UNAVAILABLE)
             await reauthorize()
+            for ref in () if reply.kind == "emergency" else message.report_context:
+                await self._supervisor.documents.triage_findings(
+                    caller, ref.document_id, ref.review_revision
+                )
             if (
                 message.document_id
                 and getattr(self._supervisor, "documents", None)
@@ -849,6 +973,7 @@ class ChatService:
                     use_memory=message.use_memory,
                     memory_profile=message.memory_profile,
                     memory_revision=message.memory_revision,
+                    report_context=message.report_context,
                 )
             )
             del conversation.turns[:-MAX_TURNS]

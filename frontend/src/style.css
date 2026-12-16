@@ -207,3 +207,9 @@ button:enabled { cursor: pointer; }
 .memory-panel textarea { width: 100%; }
 .memory-panel details { margin: .75rem 0; }
 .memory-fact { border-top: 1px solid #d6ddd0; padding: .75rem 0; }
+.triage-answer, .report-review { border-top: 1px solid #d6ddd0; padding: 1rem 0; overflow-wrap: anywhere; }
+.triage-answer h2 { font-size: 1.15rem; }
+.triage-answer h3, .report-review h3 { margin-top: .75rem; font-weight: 600; }
+.triage-answer a { text-decoration: underline; }
+.report-review label { display: block; margin: .75rem 0; }
+.report-review input:not([type=checkbox]), .report-review select { padding: .5rem; border: 1px solid #9eb0a3; max-width: 100%; }

@@ -9,7 +9,7 @@ from starlette.requests import ClientDisconnect
 
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.v1 import Service, Verified
-from ezcare_core.chat import ChatHistory, ChatMessage, ChatService, ConversationId, emergency_reply
+from ezcare_core.chat import ChatHistory, ChatMessage, ChatService, ConversationId
 from ezcare_core.supabase import Caller
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
@@ -82,7 +82,8 @@ async def reset(request: Request, caller: ChatCaller, chat: Chat) -> ChatHistory
 @router.post("/messages", openapi_extra=_body_schema(ChatMessage))
 async def send(request: Request, caller: ChatCaller, chat: Chat, supabase: Service) -> ChatHistory:
     body = await _read(request, ChatMessage)
-    urgent = emergency_reply(body.message) is not None
+    override = chat.emergency_for(caller, body.message)
+    urgent = override is not None
     guard = None
     if chat.memory:
         if urgent:
@@ -116,7 +117,13 @@ async def send(request: Request, caller: ChatCaller, chat: Chat, supabase: Servi
 
     disconnect = asyncio.create_task(watch_disconnect())
     reply = asyncio.create_task(
-        chat.reply(caller, body, reauthorize, medical_allowed=request.state.medical_allowed)
+        chat.reply(
+            caller,
+            body,
+            reauthorize,
+            medical_allowed=request.state.medical_allowed,
+            emergency_override=override,
+        )
     )
     try:
         done, _ = await asyncio.wait((disconnect, reply), return_when=asyncio.FIRST_COMPLETED)

@@ -14,7 +14,7 @@ from .api.errors import Failure, ServiceError
 from .api.schemas import Account
 from .config import Settings as AppSettings
 from .documents.fixtures import demo_documents
-from .intake import IntakeAgent
+from .hybrid_intake import HybridIntakeAgent, OfflineIntakeProvider
 from .knowledge.answers import MedicalKnowledgeAgent, Settings, Topic
 from .knowledge.answers.authorization import ApplicationAuthorization
 from .knowledge.documents import canonical, digest
@@ -23,6 +23,7 @@ from .knowledge.realtime.contracts import Citation, Context, Evidence, Response
 from .main import create_app
 from .medications.fixtures import demo_medication_agent
 from .supabase import Caller, Claims
+from .triage import TriageAgent
 
 TEXT = (
     "SYNTHETIC FIXTURE: Asthma may affect the blue marker. Evidence is uncertain and "
@@ -157,7 +158,8 @@ def demo_app(service=None, *, memory_store=None):
         knowledge_factory=demo_agent,
         medication_factory=lambda service: demo_medication_agent(service, MockGroq()),
         document_factory=lambda service: demo_documents(service, MockGroq()),
-        intake_factory=lambda service: IntakeAgent(),
+        intake_factory=lambda service: HybridIntakeAgent(OfflineIntakeProvider()),
+        triage_factory=lambda service: TriageAgent(),
         memory_factory=(lambda service: ClinicalMemory(service, memory_store))
         if memory_store is not None
         else None,
@@ -189,7 +191,8 @@ def main():
     service = SimulatedStaff(actor_id=actor)
     print("PRIVATE FICTIONAL DEMO ONLY: simulated staff/MFA, synthetic evidence, mocked Groq.")
     print(
-        "No database, real retrieval, clinical approval or live provider. Session lasts 10 minutes."
+        ("Isolated synthetic PostgreSQL memory enabled. " if args.memory else "No database. ")
+        + "No real corpus retrieval, clinical approval or live provider. Session lasts 10 minutes."
     )
     print("Paste this ephemeral token into Private staff sandbox on the sign-in page:")
     print(service.token)

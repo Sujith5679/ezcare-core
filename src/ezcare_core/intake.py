@@ -48,6 +48,25 @@ class Fact(BaseModel):
         return self
 
 
+class Observation(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    field: IntakeField
+    value: str = Field(min_length=1, max_length=1000)
+    source: str = Field(min_length=1, max_length=1000)
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    source_turn: int = Field(ge=1, le=MAX_INTAKE_TURNS)
+    assertion: Literal["present", "absent", "uncertain", "historical"]
+    origin: Literal["user_reported", "extracted"] = "extracted"
+    superseded: bool = False
+
+    @model_validator(mode="after")
+    def literal(self):
+        if self.source[self.start : self.end] != self.value:
+            raise ValueError("An intake observation must retain its exact source span.")
+        return self
+
+
 class IntakeState(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     contract: Literal["ezcare.intake.0.3.1.1"] = "ezcare.intake.0.3.1.1"
@@ -56,6 +75,9 @@ class IntakeState(BaseModel):
     facts: dict[IntakeField, Fact] = Field(default_factory=lambda: {f: Fact() for f in IntakeField})
     pending: IntakeField | None = None
     question: str | None = None
+    observations: tuple[Observation, ...] = Field(default=(), max_length=48)
+    extraction_mode: Literal["deterministic", "gateway_assisted", "fallback"] = "deterministic"
+    model_calls: int = Field(default=0, ge=0, le=12)
     notice: str = (
         "Synthetic intake only. All supplied facts are unverified; no assessment or diagnosis."
     )
@@ -237,4 +259,7 @@ class IntakeAgent:
             pending=pending if status == "collecting" else None,
             question=question,
             notice=notice,
+            observations=state.observations,
+            extraction_mode=state.extraction_mode,
+            model_calls=state.model_calls,
         )

@@ -181,7 +181,7 @@ describe('patient chat', () => {
     expect(attempts[1]).toEqual(attempts[0])
   })
 
-  it('stops an in-flight reply and can render explicit emergency guidance on retry', async () => {
+  it('stops an in-flight reply and can render a report emergency escalation on retry', async () => {
     let signal: AbortSignal | null = null
     let tries = 0
     chatApi((path, options) => {
@@ -194,7 +194,7 @@ describe('patient chat', () => {
     })
     await openChat()
     await screen.findByRole('heading', { name: 'How can I help?' })
-    submitChat('I cannot breathe')
+    submitChat('Review a synthetic report')
     fireEvent.click(await screen.findByRole('button', { name: 'Stop waiting' }))
     expect(signal).toMatchObject({ aborted: true })
     expect(await screen.findByText(/stopped waiting/)).toBeTruthy()
@@ -543,6 +543,7 @@ function api(route: MockRoute) {
   fetchHealth.mockImplementation(async (input, options = {}) => {
     const path = new URL(input.toString()).pathname.replace('/api/v1', '')
     if (path === '/health') return healthyResponse()
+    if (path === '/safety/emergency') return Response.json({ urgent: false, message: null, signals: [], clinical_use_enabled: false })
     return route(path, options)
   })
 }

@@ -7,7 +7,7 @@ import os
 import shutil
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 from uuid import UUID, uuid4
@@ -53,6 +53,9 @@ class Entry:
     timer: object = None
     extraction: object = None
     error: bool = False
+    review_revision: int = 0
+    corrections: list = field(default_factory=list)
+    confirmed: set = field(default_factory=set)
 
 
 def private_root(parent):
@@ -248,7 +251,61 @@ class DocumentService:
             caller, entry, education=self.education, medication=self.medication
         )
         await self.check(caller, identity)
-        return result
+        if result.extraction is not None:
+            from .review import reviewed
+
+            result = result.model_copy(update={"review": reviewed(entry)})
+        return type(result).model_validate(result.model_dump())
+
+    async def review(self, caller, identity, change):
+        from .analysis import fields
+        from .contracts import ReportCorrection
+        from .review import reviewed
+
+        entry = await self.check(caller, identity)
+        if entry.extraction is None or change.source_sha256 != entry.extraction.sha256:
+            raise ServiceError(Failure.INVALID)
+        if change.expected_revision != entry.review_revision or entry.review_revision >= 64:
+            raise ServiceError(Failure.CONFLICT)
+        findings = fields(entry.extraction)[0]
+        if change.action == "correct":
+            if (
+                change.finding_index is None
+                or change.finding_index >= len(findings)
+                or change.field is None
+            ):
+                raise ServiceError(Failure.INVALID)
+            original = getattr(findings[change.finding_index], change.field)
+            entry.corrections.append(
+                ReportCorrection(
+                    finding_index=change.finding_index,
+                    field=change.field,
+                    original=original.text if original else None,
+                    replacement=change.replacement,
+                    revision=entry.review_revision + 1,
+                )
+            )
+            entry.confirmed.discard(change.finding_index)
+        else:
+            if not change.confirm_indices or any(
+                i < 0 or i >= len(findings) for i in change.confirm_indices
+            ):
+                raise ServiceError(Failure.INVALID)
+            entry.confirmed.update(change.confirm_indices)
+        entry.review_revision += 1
+        self.on_delete(entry.key, entry.id)
+        return reviewed(entry)
+
+    async def triage_findings(self, caller, identity, revision):
+        from .review import reviewed
+
+        entry = await self.check(caller, identity)
+        if entry.extraction is None or entry.review_revision != revision:
+            raise ServiceError(Failure.CONFLICT)
+        review = reviewed(entry)
+        if not review.confirmed_findings:
+            raise ServiceError(Failure.DENIED)
+        return review, entry.expires_at
 
     def retire(self, entry):
         if self.entries.pop(entry.id, None) is None:

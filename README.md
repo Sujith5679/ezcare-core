@@ -1,5 +1,11 @@
 # EzCare Core
 
+## Private synthetic triage, hybrid intake and OCR — V0.3.3
+
+The existing private chatbot now combines explicitly authorized clinical memory and user-confirmed temporary report transcriptions for structured synthetic urgency assessment. Hybrid intake uses a bounded, validated Gateway path with a mocked provider and deterministic fallback. Local Tesseract adds actual English/Hindi printed OCR, orientation/layout extraction, engine scores and source-preserving correction controls. Emergency guidance runs locally even when the entire backend is unavailable.
+
+[Launch the complete journey, installation/licenses and remaining limitations](docs/V0_3_3.md). No clinical accuracy claim, diagnosis, treatment, patient clinical delivery or live provider is enabled. Stop after V0.3.3; V0.3.4 has not started.
+
 ## Private synthetic clinical memory — V0.3.2
 
 With Docker Desktop running and the existing pinned Supabase image cached, run from Core:

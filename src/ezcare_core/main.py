@@ -21,6 +21,7 @@ from ezcare_core.api.errors import (
     service_error,
     validation_error,
 )
+from ezcare_core.api.safety import router as safety_router
 from ezcare_core.api.v1 import router
 from ezcare_core.chat import ChatService, Supervisor
 from ezcare_core.config import Settings
@@ -40,6 +41,7 @@ def create_app(
     document_factory: Callable | None = None,
     intake_factory: Callable | None = None,
     memory_factory: Callable | None = None,
+    triage_factory: Callable | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -62,6 +64,7 @@ def create_app(
                     medication=medication,
                     documents=documents,
                     intake=intake_factory(service) if intake_factory else None,
+                    triage=triage_factory(service) if triage_factory else None,
                 ),
                 memory=memory,
             )
@@ -116,6 +119,7 @@ def create_app(
     app.include_router(router)
     app.include_router(chat_router)
     app.include_router(memory_router)
+    app.include_router(safety_router)
     app.include_router(documents_router)
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
@@ -126,7 +130,7 @@ def create_app(
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PUT", "DELETE"]
         if settings.supabase_url or supabase_service
-        else ["GET"],
+        else ["GET", "POST"],
         allow_headers=["Authorization", "X-EzCare-Synthetic", "X-Document-ID"]
         if settings.supabase_url or supabase_service
         else [],

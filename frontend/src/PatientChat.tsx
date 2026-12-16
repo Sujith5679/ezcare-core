@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, getChat, intakeFields, maxChatMessage, resetChat, sendChat, sessionDenied } from './api/client'
-import type { ChatHistory, ChatMessage, GroundedAnswer, IntakeField, IntakeState, MedicationResult, Medicine, MemoryView, ReportResult, Session, SessionDenied } from './api/client'
+import { ApiError, getChat, intakeFields, maxChatMessage, resetChat, screenEmergency, sendChat, sessionDenied } from './api/client'
+import type { ChatHistory, ChatMessage, GroundedAnswer, IntakeField, IntakeState, MedicationResult, Medicine, MemoryView, ReportReference, ReportResult, Session, SessionDenied } from './api/client'
 import { ClinicalMemory } from './ClinicalMemory'
 import { DocumentAttachment } from './DocumentAttachment'
 import { Arrow, Icon, Messages } from './ui'
 import type { Navigate } from './ui'
 import { WorkspaceLayout } from './Workspace'
+import { localEmergency } from './safety'
+import type { EmergencyScreen } from './safety'
+import { ReportReviewControls } from './ReportReviewControls'
+import { TriageAnswer } from './TriageAnswer'
 
 const starters = [
   'How do I update my profile?',
@@ -21,6 +25,10 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
   const [documentId, setDocumentId] = useState<string | null>(null)
   const [intakeConsent, setIntakeConsent] = useState(false)
   const [memoryView, setMemoryView] = useState<MemoryView | null>(null)
+  const [urgent, setUrgent] = useState<EmergencyScreen | null>(null)
+  const [reportRefs, setReportRefs] = useState<ReportReference[]>([])
+  const [includeMemory, setIncludeMemory] = useState(false)
+  const [includeReports, setIncludeReports] = useState(false)
   const [history, setHistory] = useState<ChatHistory | null>(null)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState<ChatMessage | null>(null)
@@ -34,7 +42,11 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
   const memoryChanged = useCallback(() => {
     active.current?.abort(); active.current = null
     setMemoryView(null); setDocumentId(null); setPending(null); setDraft(''); setIntakeConsent(false)
+    setReportRefs([]); setIncludeReports(false); setIncludeMemory(false)
     setHistory(null); setActivity('loading'); setAttempt(value => value + 1)
+  }, [])
+  const reportReviewed = useCallback((ref: ReportReference, confirmed: boolean) => {
+    setReportRefs(old => [...old.filter(r => r.document_id !== ref.document_id), ...(confirmed ? [ref] : [])].slice(-2))
   }, [])
 
   useEffect(() => {
@@ -75,6 +87,21 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
     setError('')
     setNotice('')
     try {
+      // A local positive cannot be suppressed by a server/model result. Public
+      // screening adds backend rules without requiring Auth or clinical storage.
+      const intake = history?.intake
+      const symptoms = intake?.observations?.length ? intake.observations.filter(o => o.field === 'symptoms' && !o.superseded && ['present', 'uncertain'].includes(o.assertion)).map(o => o.value).join(' ') : intake?.facts.symptoms.value ?? ''
+      const location = intake?.pending === 'location' ? message.message : intake?.facts.location.value ?? ''
+      let screened = localEmergency(message.message, symptoms, location)
+      if (!screened.urgent) {
+        try { screened = await screenEmergency(message.message, controller.signal, symptoms, location) }
+        catch { /* The offline escalation floor and fixed guidance remain available. */ }
+      }
+      if (screened.urgent && !controller.signal.aborted) {
+        setUrgent(screened); setPending(null); setMemoryView(null); setReportRefs([])
+        setHistory(old => old ? { ...old, turns: [], intake: null } : old)
+        return
+      }
       const updated = await sendChat(session, message, controller.signal)
       if (!controller.signal.aborted) {
         setHistory(updated)
@@ -121,6 +148,12 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
       ...(action === 'start' ? { synthetic_consent: intakeConsent } : {}),
       ...(useMemory && memoryView?.active ? { use_memory: true, memory_profile: memoryView.active.id, memory_revision: memoryView.active.revision } : {}) })
   }
+  function assessUrgency() {
+    if (!history || active.current || pending || urgent) return
+    void send({ conversation_id: history.conversation_id, revision: history.revision, turn_id: crypto.randomUUID(), message: 'Assess synthetic urgency', intake_action: 'triage',
+      ...(includeMemory && memoryView?.active ? { use_memory: true, memory_profile: memoryView.active.id, memory_revision: memoryView.active.revision } : {}),
+      report_context: includeReports ? reportRefs : [] })
+  }
 
   function stopReply() {
     active.current?.abort()
@@ -144,6 +177,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
         setDraft('')
         setPending(null)
         setIntakeConsent(false)
+        setUrgent(null); setReportRefs([]); setIncludeReports(false); setIncludeMemory(false)
         setNotice('New conversation started.')
       }
     } catch (failure) {
@@ -177,6 +211,9 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
         {staff && <p>Research only. Candidate sources are unreviewed. No patient delivery, clinical decisions, personalized treatment or prescription generation. Prescription text is an unverified synthetic extract only. Offline demo sessions simulate staff MFA and use fictional evidence and a mocked model.</p>}
       </div>
       <Messages error={error} notice={notice} />
+      {urgent && <section className="chat-urgent" role="alert" aria-label="Emergency interruption"><h2>Urgent help</h2><p>{urgent.message}</p>
+        <ul>{urgent.signals.map((s, i) => <li key={i}>{s.reason} Reported wording: {s.matched_text}</li>)}</ul>
+        <p>Intake is paused. Start a new conversation after addressing the emergency.</p></section>}
       {!history ? <div className="chat-loading">
         {activity === 'loading' ? <p role="status">Opening chat…</p>
           : <button className="button secondary" onClick={() => { setError(''); reload() }}>Try loading again</button>}
@@ -196,7 +233,8 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             <div className={turn.reply.kind === 'emergency' ? 'chat-assistant chat-urgent' : 'chat-assistant'}>
               <strong>{turn.reply.kind === 'emergency' ? 'Urgent help' : 'EzCare assistant'}</strong><p>{turn.reply.message}</p>
               {staff && turn.reply.kind === 'medical_knowledge' && turn.reply.knowledge && <MedicalAnswer value={turn.reply.knowledge} turnId={turn.turn_id} />}
-              {staff && turn.reply.kind === 'report' && turn.reply.report && <ReportAnswer value={turn.reply.report} turnId={turn.turn_id} />}
+              {staff && turn.reply.kind === 'report' && turn.reply.report && <ReportAnswer value={turn.reply.report} turnId={turn.turn_id} session={session} end={end} onReviewed={reportReviewed} />}
+              {staff && turn.reply.kind === 'triage' && turn.reply.triage && <TriageAnswer value={turn.reply.triage} />}
               {staff && turn.reply.kind === 'medication' && turn.reply.medication && <MedicationAnswer value={turn.reply.medication} turnId={turn.turn_id} choose={medicine => {
                 setDraft(`${medicine.brand} ${medicine.strength} ${medicine.form}`); textbox.current?.focus()
               }} disabled={activity !== 'idle' || pending !== null} />}
@@ -213,7 +251,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           <button className="button secondary" onClick={() => void send(pending)}>Retry message</button>
         </div>}
 
-        {staff && <section className="intake-panel" aria-label="Synthetic symptom intake">
+        {staff && !urgent && <section className="intake-panel" aria-label="Synthetic symptom intake">
           <h2>Adaptive symptom intake · Private sandbox</h2>
           {!history.intake ? <>
             <label><input type="checkbox" checked={intakeConsent} onChange={event => setIntakeConsent(event.target.checked)} /> I confirm this is a synthetic case and agree to temporary session-only intake processing.</label>
@@ -225,24 +263,29 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             }} />
             {history.intake.status === 'collecting' && <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => intakeAction('summary')}>Show intake summary</button>}
             {history.intake.status === 'summary' && intakeFields.some(key => !history.intake!.facts[key].addressed) && <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => intakeAction('continue')}>Continue intake</button>}
-            <p>Choose New conversation to clear this intake and withdraw temporary processing consent. Reports and medication references stay separate; no records are imported.</p>
+            <p>Choose New conversation to clear this intake and withdraw temporary processing consent. Urgency context requires the explicit selections below; no records are persisted automatically.</p>
+            <div aria-label="Synthetic urgency controls">
+              {memoryView?.active?.consent && <label><input type="checkbox" checked={includeMemory} onChange={e => setIncludeMemory(e.target.checked)} /> Use this authorized profile’s memory for urgency context</label>}
+              {!!reportRefs.length && <label><input type="checkbox" checked={includeReports} onChange={e => setIncludeReports(e.target.checked)} /> Use explicitly confirmed report transcriptions</label>}
+              <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null || history.intake.status === 'interrupted'} onClick={assessUrgency}>Assess synthetic urgency</button>
+            </div>
           </>}
         </section>}
 
-        {staff && history.memory_enabled && history.turns.at(-1)?.reply.kind !== 'emergency' && <ClinicalMemory session={session} end={end} disabled={activity !== 'idle' || pending !== null} changed={memoryChanged} onView={setMemoryView} history={history} />}
+        {staff && !urgent && history.memory_enabled && history.turns.at(-1)?.reply.kind !== 'emergency' && <ClinicalMemory session={session} end={end} disabled={activity !== 'idle' || pending !== null} changed={memoryChanged} onView={setMemoryView} history={history} />}
 
         {staff && <DocumentAttachment key={history.conversation_id} session={session} end={end} ready={setDocumentId} removed={() => {
           active.current?.abort(); active.current = null
-          setDocumentId(null); setPending(null); reload()
+          setDocumentId(null); setPending(null); setReportRefs([]); reload()
         }} disabled={activity !== 'idle' || pending !== null} />}
         <form className="chat-form" onSubmit={submit}>
           <label htmlFor="chat-message">Your message</label>
           <textarea id="chat-message" ref={textbox} maxLength={maxChatMessage} rows={2} value={draft}
-            readOnly={activity !== 'idle' || pending !== null} onChange={event => setDraft(event.currentTarget.value)}
+            readOnly={!!urgent || activity !== 'idle' || pending !== null} onChange={event => setDraft(event.currentTarget.value)}
             aria-describedby="chat-hint" />
           <div className="chat-form-bottom">
             <p id="chat-hint">{staff ? 'Knowledge questions: 400 characters. Medication/synthetic prescription text: 1,000 characters. ' : 'Up to 1,000 characters. '}Messages stay in this session.</p>
-            <button className="button primary" disabled={!draft.trim() || activity !== 'idle' || pending !== null}>Send message <Arrow /></button>
+            <button className="button primary" disabled={!!urgent || !draft.trim() || activity !== 'idle' || pending !== null}>Send message <Arrow /></button>
           </div>
         </form>
       </>}
@@ -258,6 +301,8 @@ function IntakeSummary({ value, disabled, correct }: { value: IntakeState; disab
     {value.status === 'interrupted' ? <p role="alert">Intake interrupted. Follow the emergency guidance above. Do not wait for more intake questions.</p> : value.question && <p role="status">{value.question}</p>}
     {value.status === 'limit_reached' && <p>Turn limit reached. This summary may be incomplete.</p>}
     <p>Reported facts are not clinician verified. Extracted details need confirmation. AI inferences: none generated.</p>
+    {value.extraction_mode && <p>Extraction: {value.extraction_mode.replaceAll('_', ' ')} · Gateway calls {value.model_calls ?? 0}/12 · Live providers disabled</p>}
+    {!!value.observations?.length && <details><summary>Symptom assertions, timing and corrections</summary><ul>{value.observations.map((o, i) => <li key={i}>{o.value} · {o.assertion} · {o.superseded ? 'Superseded by correction' : 'Unverified source extract'} · turn {o.source_turn}, characters {o.start}–{o.end}</li>)}</ul></details>}
     <details open={value.status !== 'collecting'}><summary>Review intake facts and corrections</summary>
     <div className="report-table"><table>
       <caption>Session-only intake facts and unknown information</caption>
@@ -273,7 +318,7 @@ function IntakeSummary({ value, disabled, correct }: { value: IntakeState; disab
   </section>
 }
 
-function ReportAnswer({ value, turnId }: { value: ReportResult; turnId: string }) {
+function ReportAnswer({ value, turnId, session, end, onReviewed }: { value: ReportResult; turnId: string; session: Session; end: SessionDenied; onReviewed: (ref: ReportReference, confirmed: boolean) => void }) {
   const [expired, setExpired] = useState(() => value.expires_at * 1000 <= Date.now())
   useEffect(() => {
     const check = () => { if (value.expires_at * 1000 <= Date.now()) setExpired(true) }
@@ -298,10 +343,11 @@ function ReportAnswer({ value, turnId }: { value: ReportResult; turnId: string }
         <td>{f.comparison.replaceAll('_', ' ')}</td><td>Page {f.test_name.page}, line {f.test_name.line + 1}. {f.uncertainty.join(' ')}</td>
       </tr>)}</tbody></table></div>}
     {value.extraction?.pages.map(page => <details key={page.number}><summary>Original extracted text — page {page.number} ({page.method.replaceAll('_', ' ')})</summary>
-      <p>Extraction confidence: {page.confidence === null ? 'Unavailable; not assumed correct' : page.confidence}. Source locations: page/line characters{page.method === 'windows_ocr' ? ' and word pixel bounding boxes' : ''}.</p>
+      <p>Page confidence: {page.confidence === null ? 'Unavailable; not assumed correct' : page.confidence}. Language {page.language ?? 'unspecified'}; orientation correction {page.rotation ?? 0}°; deskew {page.deskew ?? 0}°. Source locations: page/line characters; coordinates {page.coordinate_space?.replaceAll('_', ' ') ?? 'unavailable'}.</p>
       <pre>{page.lines.map(line => line.text).join('\n')}</pre>
-      {page.method === 'windows_ocr' && <details><summary>OCR word locations</summary><pre>{page.lines.flatMap(l => l.words).map(w => `${w.text}: ${w.bbox?.join(', ') ?? 'not available'}`).join('\n')}</pre></details>}
+      {['windows_ocr', 'tesseract_ocr'].includes(page.method) && <details><summary>OCR word locations and engine scores</summary><pre>{page.lines.flatMap(l => l.words).map(w => `${w.text}: ${w.bbox?.join(', ') ?? 'not available'}; engine score ${w.confidence == null ? 'unavailable' : w.confidence} (not clinical correctness)`).join('\n')}</pre></details>}
     </details>)}
+    {value.extraction && !!value.findings.length && <ReportReviewControls value={value} session={session} end={end} onReviewed={onReviewed} />}
     {value.medication && <MedicationAnswer value={value.medication} turnId={turnId} choose={() => {}} disabled />}
     {value.education && <><h3>General terminology education — not a diagnosis of this report</h3><MedicalAnswer value={value.education} turnId={turnId} /></>}
     <h3>Report limitations</h3><ul>{value.limitations.map((text, i) => <li key={i}>{text}</li>)}</ul>

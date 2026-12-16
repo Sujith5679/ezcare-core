@@ -95,3 +95,12 @@ async def status(identity: UUID, caller: Verified, service: Documents):
 async def delete(identity: UUID, caller: Verified, service: Documents):
     await service.delete(caller, identity)
     return Response(status_code=204)
+
+
+@router.post("/{identity}/review")
+async def review(identity: UUID, request: Request, caller: Verified, service: Documents):
+    from ..documents.review import ReviewChange
+    from .chat import _read
+
+    body = await _read(request, ReviewChange)
+    return await service.review(caller, identity, body)

@@ -1,4 +1,16 @@
 const DEFAULT_API_BASE_URL = 'http://127.0.0.1:8000'
+import type { EmergencyScreen } from '../safety'
+import { emergencyGuidance } from '../safety'
+
+export async function screenEmergency(message: string, signal: AbortSignal, current_symptoms = '', current_location = ''): Promise<EmergencyScreen> {
+  const value = await request<EmergencyScreen>('/safety/emergency', { method: 'POST', body: { message, current_symptoms, current_location }, signal, timeoutMs: 2000 })
+  if (!value || typeof value.urgent !== 'boolean' || value.clinical_use_enabled !== false ||
+      value.message !== (value.urgent ? emergencyGuidance : null) || !Array.isArray(value.signals) || value.signals.length > 12 ||
+      value.signals.some(s => !s || typeof s.rule_id !== 'string' || typeof s.reason !== 'string' || typeof s.matched_text !== 'string' || typeof s.evidence_url !== 'string' || !s.evidence_url.startsWith('https://www.nhs.uk/'))) {
+    throw new Error('Unexpected emergency screening response.')
+  }
+  return value
+}
 
 function endpoint(path: string) {
   const base = new URL(import.meta.env.VITE_API_BASE_URL ?? DEFAULT_API_BASE_URL)
@@ -154,12 +166,13 @@ export const changeConsent = (session: Session, action: ConsentAction, body: Con
 export const maxChatMessage = 1000
 
 export type ChatReply = {
-  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake'
+  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake' | 'triage'
   message: string
   knowledge?: GroundedAnswer | null
   medication?: MedicationResult | null
   report?: ReportResult | null
   intake?: IntakeState | null
+  triage?: TriageResult | null
 }
 export const intakeFields = ['symptoms', 'onset', 'duration', 'severity', 'location', 'progression', 'associated_symptoms', 'medical_history', 'allergies', 'medications', 'risk_factors'] as const
 export type IntakeField = typeof intakeFields[number]
@@ -172,6 +185,22 @@ export type IntakeState = {
   contract: 'ezcare.intake.0.3.1.1'; status: 'collecting' | 'summary' | 'limit_reached' | 'interrupted'
   turns: number; facts: Record<IntakeField, IntakeFact>; pending: IntakeField | null
   question: string | null; notice: string; patient_delivery_enabled: false; clinical_use_enabled: false
+  observations?: { field: IntakeField; value: string; source: string; start: number; end: number; source_turn: number; assertion: 'present' | 'absent' | 'historical' | 'uncertain'; origin: string; superseded: boolean }[]
+  extraction_mode?: 'deterministic' | 'gateway_assisted' | 'fallback'; model_calls?: number
+}
+export type ReportReference = { document_id: string; review_revision: number; expires_at: number }
+export type TriageResult = {
+  contract: 'ezcare.triage.0.3.3.1'; urgency: 'emergency' | 'urgent_review' | 'clinical_review' | 'insufficient_information'
+  message: string; reasons: { rule_id: string; reason: string; source_ref: string; evidence_url: string | null }[]
+  missing_information: string[]; uncertainty: string[]; context_used: string[]; report_references: ReportReference[]
+  memory_profile: string | null; memory_revision: number | null; rules_review_status: 'prototype_not_clinically_validated'
+  patient_delivery_enabled: false; clinical_use_enabled: false
+}
+function validTriage(value: TriageResult): boolean {
+  return !!value && value.contract === 'ezcare.triage.0.3.3.1' && value.patient_delivery_enabled === false && value.clinical_use_enabled === false &&
+    value.rules_review_status === 'prototype_not_clinically_validated' && ['emergency', 'urgent_review', 'clinical_review', 'insufficient_information'].includes(value.urgency) &&
+    typeof value.message === 'string' && Array.isArray(value.reasons) && value.reasons.length <= 32 && value.reasons.every(r => typeof r.reason === 'string' && typeof r.source_ref === 'string' && (r.evidence_url === null || /^https:\/\/www\.nhs\.uk\//.test(r.evidence_url))) &&
+    Array.isArray(value.missing_information) && Array.isArray(value.uncertainty) && Array.isArray(value.context_used) && value.context_used.length <= 32 && Array.isArray(value.report_references) && value.report_references.length <= 2
 }
 function validIntake(value: IntakeState): boolean {
   if (!value || value.contract !== 'ezcare.intake.0.3.1.1' || value.patient_delivery_enabled !== false ||
@@ -179,6 +208,13 @@ function validIntake(value: IntakeState): boolean {
       !Number.isInteger(value.turns) || value.turns < 0 || value.turns > 24 || !value.facts ||
       typeof value.notice !== 'string' || !(value.question === null || typeof value.question === 'string') ||
       !(value.pending === null || intakeFields.includes(value.pending))) return false
+  if (value.model_calls !== undefined && (!Number.isInteger(value.model_calls) || value.model_calls < 0 || value.model_calls > 12) ||
+      value.extraction_mode !== undefined && !['deterministic', 'gateway_assisted', 'fallback'].includes(value.extraction_mode) ||
+      value.observations !== undefined && (!Array.isArray(value.observations) || value.observations.length > 48 || value.observations.some(o =>
+        !o || !intakeFields.includes(o.field) || typeof o.source !== 'string' || o.source.length > 1000 || typeof o.value !== 'string' ||
+        !Number.isInteger(o.start) || !Number.isInteger(o.end) || o.start < 0 || o.end <= o.start || o.end > Array.from(o.source).length ||
+        Array.from(o.source).slice(o.start, o.end).join('') !== o.value || !['present', 'absent', 'historical', 'uncertain'].includes(o.assertion) ||
+        !['user_reported', 'extracted'].includes(o.origin) || typeof o.superseded !== 'boolean' || !Number.isInteger(o.source_turn) || o.source_turn < 1 || o.source_turn > value.turns))) return false
   return Object.keys(value.facts).length === intakeFields.length && intakeFields.every(key => {
     const fact = value.facts[key]
     return fact && typeof fact.addressed === 'boolean' &&
@@ -191,15 +227,19 @@ function validIntake(value: IntakeState): boolean {
   })
 }
 type Located = { text: string; page: number; line: number; start: number; end: number }
+export type ReportReview = { document_id: string; source_sha256: string; revision: number;
+  corrections: { finding_index: number; field: string; original: string | null; replacement: string | null; revision: number; origin: 'user_reported_correction'; clinically_verified: false }[]
+  confirmed_findings: { finding_index: number; test_name: string | null; value: string | null; unit: string | null; reference_range: string | null; report_flag: string | null; comparison: string; uncertainty: string[]; confirmation: 'synthetic_user_transcription_review'; clinically_verified: false }[] }
 export type ReportResult = {
-  contract: 'ezcare.report.0.2.4.1'; document_id: string; expires_at: number
+  contract: 'ezcare.report.0.2.4.1' | 'ezcare.report.0.3.3.1'; document_id: string; expires_at: number
   status: 'completed' | 'needs_review' | 'denied' | 'unavailable' | 'emergency'; message: string
   report_type: 'laboratory' | 'printed_prescription' | 'unknown'
-  extraction: { sha256: string; pages: { number: number; method: string; confidence: number | null; lines: { text: string; words: { text: string; bbox: number[] | null }[] }[] }[] } | null
+  extraction: { sha256: string; pages: { number: number; method: string; confidence: number | null; language?: string | null; rotation?: number; deskew?: number; preprocessing?: string[]; confidence_source?: string; coordinate_space?: string | null; lines: { text: string; words: { text: string; bbox: number[] | null; confidence?: number | null; start?: number; end?: number; block?: number }[] }[] }[] } | null
   headings: Located[]; dates: Located[]; qualifications: Located[]
-  findings: { test_name: Located; value: Located | null; unit: Located | null; reference_range: Located | null; report_flag: Located | null; comparison: string; uncertainty: string[] }[]
+  findings: { test_name: Located; value: Located | null; unit: Located | null; reference_range: Located | null; report_flag: Located | null; comparison: string; uncertainty: string[]; confidence?: number | null }[]
   education: GroundedAnswer | null; medication: MedicationResult | null; limitations: string[]
   uncertainty: string[]
+  review?: ReportReview | null
   patient_delivery_enabled: false; clinical_use_enabled: false
 }
 export type DocumentStatus = { id: string; state: 'processing' | 'ready' | 'failed'; expires_at: number; message: string; screening: 'synthetic_allowlist_only' | 'verified_scanner' }
@@ -214,6 +254,13 @@ export async function uploadDocument(session: Session, file: File, signal: Abort
 }
 export const getDocument = (session: Session, id: string, signal: AbortSignal) => request<DocumentStatus>(`/documents/${encodeURIComponent(id)}`, { session, signal })
 export const deleteDocument = (session: Session, id: string) => request<void>(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE', session })
+export async function reviewDocument(session: Session, id: string, source_sha256: string, body: object, signal: AbortSignal) {
+  const result = await request<ReportReview>(`/documents/${encodeURIComponent(id)}/review`, { session, method: 'POST', signal, body: { ...body, source_sha256 } })
+  if (result.document_id !== id || result.source_sha256 !== source_sha256 || !Number.isInteger(result.revision) || result.revision > 64 ||
+      !Array.isArray(result.corrections) || !Array.isArray(result.confirmed_findings) || result.corrections.some(c => c.clinically_verified !== false || c.origin !== 'user_reported_correction') ||
+      result.confirmed_findings.some(f => f.clinically_verified !== false || f.confirmation !== 'synthetic_user_transcription_review')) throw new ApiError(502)
+  return result
+}
 type SourceSpan = { document: string; version: string; section: number; start: number; end: number; sha256: string }
 type EvidenceContext = { id: string; span: SourceSpan; text: string }
 export type Medicine = {
@@ -335,7 +382,7 @@ function validMedication(m: MedicationResult): boolean {
 
 function validReport(r: ReportResult): boolean {
   try {
-    if (!r || r.contract !== 'ezcare.report.0.2.4.1' || r.patient_delivery_enabled !== false || r.clinical_use_enabled !== false ||
+    if (!r || !['ezcare.report.0.2.4.1', 'ezcare.report.0.3.3.1'].includes(r.contract) || r.patient_delivery_enabled !== false || r.clinical_use_enabled !== false ||
       !['completed', 'needs_review', 'denied', 'unavailable', 'emergency'].includes(r.status) || typeof r.document_id !== 'string' ||
       !Array.isArray(r.findings) || r.findings.length > 100 || !Array.isArray(r.headings) || !Array.isArray(r.dates) || !Array.isArray(r.qualifications) ||
       !Array.isArray(r.limitations) || !r.limitations.every(s => typeof s === 'string') || typeof r.message !== 'string' || !Array.isArray(r.uncertainty) || !r.uncertainty.every(s => typeof s === 'string')) return false
@@ -343,7 +390,7 @@ function validReport(r: ReportResult): boolean {
     if (r.education && !validKnowledge(r.education) || r.medication && !validMedication(r.medication)) return false
     const pages = r.extraction?.pages
     if (pages && (!Array.isArray(pages) || pages.length > 3 || !pages.length || !pages.every(p => Array.isArray(p.lines) && p.lines.every(l => typeof l.text === 'string') &&
-      ['plain_text', 'embedded_pdf_text', 'windows_ocr'].includes(p.method) && (p.confidence === null || typeof p.confidence === 'number' && p.confidence >= 0 && p.confidence <= 1)))) return false
+      ['plain_text', 'embedded_pdf_text', 'windows_ocr', 'tesseract_ocr'].includes(p.method) && (p.confidence === null || typeof p.confidence === 'number' && p.confidence >= 0 && p.confidence <= 1)))) return false
     const fields = [...r.headings, ...r.dates, ...r.qualifications]
     for (const f of r.findings) {
       if (!['within_report_range', 'below_report_range', 'above_report_range', 'outside_report_range', 'not_compared'].includes(f.comparison) || !Array.isArray(f.uncertainty) || !f.uncertainty.every(s => typeof s === 'string')) return false
@@ -358,7 +405,7 @@ function validReport(r: ReportResult): boolean {
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
 export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean }
-export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number }
+export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue' | 'triage'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number; report_context?: ReportReference[] }
 
 export const memoryCategories = ['demographics', 'medical_history', 'allergies', 'current_medications', 'previous_medications', 'symptom_assessment', 'report_finding', 'document_reference', 'observation', 'risk_factors'] as const
 export type MemoryCategory = typeof memoryCategories[number]
@@ -414,7 +461,8 @@ async function chatRequest(path: string, options: RequestOptions): Promise<ChatH
       (history.intake != null && !(sessionIsStaff(options.session) && validIntake(history.intake))) ||
       !history.turns.every(turn => turn && typeof turn.turn_id === 'string' &&
         typeof turn.message === 'string' && turn.reply && typeof turn.reply.message === 'string' &&
-        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake'].includes(turn.reply.kind) &&
+        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake', 'triage'].includes(turn.reply.kind) &&
+        (turn.reply.kind === 'triage' ? sessionIsStaff(options.session) && validTriage(turn.reply.triage!) : !turn.reply.triage) &&
         (turn.reply.kind === 'intake' ? sessionIsStaff(options.session) && validIntake(turn.reply.intake!) : !turn.reply.intake) &&
         (turn.reply.kind === 'medical_knowledge' ? sessionIsStaff(options.session) && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge) &&
         (turn.reply.kind === 'medication' ? sessionIsStaff(options.session) && validMedication(turn.reply.medication!) : !turn.reply.medication) &&

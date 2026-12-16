@@ -294,6 +294,9 @@ class DocumentService:
             entry.confirmed.update(change.confirm_indices)
         entry.review_revision += 1
         self.on_delete(entry.key, entry.id)
+        hook = getattr(self, "on_invalidate_async", None)
+        if hook:
+            await hook(entry.key, entry.id)
         return reviewed(entry)
 
     async def triage_findings(self, caller, identity, revision):
@@ -365,6 +368,9 @@ class DocumentService:
     async def delete(self, caller, identity):
         entry = await self.check(caller, identity)
         task = self.retire(entry)
+        hook = getattr(self, "on_invalidate_async", None)
+        if hook:
+            await hook(entry.key, entry.id)
         if task:
             await task
 

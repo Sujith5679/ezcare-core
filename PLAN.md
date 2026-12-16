@@ -1,5 +1,15 @@
 # Core development plan
 
+## Current scope — V0.4.1 onboarding, matching and case assignment — 2026-12-16
+
+Owner authorizes implementation from `a925434103174d52dc86e94da411fde48edca126`. Add fictional doctor profiles, admin/MFA-controlled simulated verification/rejection/suspension, deterministic preference-based matching and explicit patient confirmation in the existing app. Reuse V0.3.4 ReviewTarget and the isolated PostgreSQL/RLS development database; no registry calls, providers, payment or clinical approval/execution.
+
+Case handoff preserves existing clinician-owned scenario profiles: a doctor offers an exact awaiting-review draft to a distinct synthetic patient's own application profile. Patient consent authorizes only that case snapshot to the chosen eligible doctor; it never transfers record ownership or grants longitudinal access. Store offers as metadata only; materialize clinical snapshots only after patient confirmation. Recheck original source authorization/consent/revisions/expiry and receiving patient authorization; source-session loss/restart fails closed. Separate payload RLS excludes patients/admins/unassigned doctors. Support version-bound reassignment, withdrawal/cancellation and source/verification invalidation; no automatic assignment or specialty inference.
+
+Acceptance: real PostgreSQL/RLS checks for role/MFA, source/consent drift, exact-target binding and reassignment; complete distinct patient/doctor/admin browser journey. Use existing dependencies and INR 0, preserve historical artifacts and all OCR/clinical/model backlogs. Update launch/status; stop after V0.4.1 without clinical approvals, prescriptions, V0.5, commit or push.
+
+Outcome: implemented fictional onboarding/verification, deterministic matching with transparent exclusions and patient choice, and consented exact-version case assignment/reassignment/withdrawal/cancellation. Separate forced-RLS clinical payloads grant only assigned-doctor access and recheck live source/patient authorization; no record ownership transfer. **161 focused backend checks (nine V0.4.1), 63 frontend checks, build/typecheck/lint and a complete four-identity Edge demonstration passed.** [Launch/contracts/limits](docs/V0_4_1.md). Stop after V0.4.1, ready for owner review; no clinical approval/prescription/V0.5, commit or push. Existing OCR/clinical/model backlogs remain; defer real registration/availability verification, actual Auth-stack/release acceptance and durable/multiworker clinical review.
+
 ## Current scope — V0.3.4 clinical draft generation — 2026-12-16
 
 Owner authorizes FR-05/WF-03 from `ca80cba5b213620d4e8d12b9dbde39b7f7097bd9`. Extend the existing supervisor/chat with a bounded, offline Gateway draft agent combining consented synthetic profile context, intake, confirmed reports, fresh deterministic triage and F-grounded fictional evidence. Produce versioned case summaries, fictional differential considerations, source support/conflicts, non-actionable mock investigation/treatment proposals, allergy/medication considerations, missing information and uncertainty. Abstain on missing required facts/evidence; emergency overrides generation.

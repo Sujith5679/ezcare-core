@@ -1,0 +1,10 @@
+from ..clinical_memory.postgres import PostgresMemoryStore
+
+
+class PostgresCareStore(PostgresMemoryStore):
+    runtime_role = "ezcare_care_runtime"
+    context_setting = "ezcare.care_context"
+    dispatcher = "care_private.dispatch"
+
+    async def dispatch(self, identity, action, body=None):
+        return await super().call(identity, None, action, body)

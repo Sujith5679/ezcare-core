@@ -98,6 +98,9 @@ async def logout(request: Request, service: Service, caller: Verified) -> Respon
     if memory:
         memory.forget(memory.key(caller))
     request.app.state.chat.forget(caller)
+    care = getattr(request.app.state, "care", None)
+    if care:
+        await care.invalidate_document((caller.claims.sub, caller.claims.session_id), None)
     await service.logout(caller)
     return Response(status_code=204)
 

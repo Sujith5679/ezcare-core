@@ -150,7 +150,8 @@ def demo_agent(service):
     )
 
 
-def demo_app(service=None, *, memory_store=None):
+def demo_app(service=None, *, memory_store=None, care_store=None):
+    from .care.service import Care
     from .clinical_memory.service import ClinicalMemory
 
     return create_app(
@@ -164,6 +165,9 @@ def demo_app(service=None, *, memory_store=None):
         draft_factory=demo_draft_agent if memory_store is not None else None,
         memory_factory=(lambda service: ClinicalMemory(service, memory_store))
         if memory_store is not None
+        else None,
+        care_factory=(lambda service, chat: Care(service, chat, care_store))
+        if care_store is not None
         else None,
     )
 
@@ -179,7 +183,14 @@ def main():
     parser.add_argument(
         "--memory", action="store_true", help="Enable isolated synthetic PostgreSQL memory"
     )
+    parser.add_argument(
+        "--care",
+        action="store_true",
+        help="Enable distinct synthetic patient/doctor/admin case journey",
+    )
     args = parser.parse_args()
+    if args.care:
+        args.memory = True
     store = actor = None
     if args.memory:
         from .clinical_memory.postgres import PostgresMemoryStore
@@ -191,15 +202,31 @@ def main():
             path.write_text(str(uuid4()), encoding="ascii")
         actor = UUID(path.read_text(encoding="ascii").strip())
     service = SimulatedStaff(actor_id=actor)
+    care_store = None
+    if args.care:
+        from .care.demo import SyntheticIdentities
+        from .care.store import PostgresCareStore
+
+        service = SyntheticIdentities()
+        care_store = PostgresCareStore()
     print("PRIVATE FICTIONAL DEMO ONLY: simulated staff/MFA, synthetic evidence, mocked Groq.")
     print(
         ("Isolated synthetic PostgreSQL memory enabled. " if args.memory else "No database. ")
         + "No real corpus retrieval, clinical approval or live provider. Session lasts 10 minutes."
     )
     print("Paste this ephemeral token into Private staff sandbox on the sign-in page:")
-    print(service.token)
+    if args.care:
+        for name, (person, role) in service.people.items():
+            print(f"SYNTHETIC {name} ({role}) token: {person.token}")
+            if role == "patient":
+                print(f"Synthetic patient receiving ID: {person.claims.sub}")
+    else:
+        print(service.token)
     uvicorn.run(
-        demo_app(service, memory_store=store), host="127.0.0.1", port=8000, access_log=False
+        demo_app(service, memory_store=store, care_store=care_store),
+        host="127.0.0.1",
+        port=8000,
+        access_log=False,
     )
 
 

@@ -1,5 +1,16 @@
 # EzCare Core
 
+## Fictional doctor onboarding and case assignment — V0.4.1
+
+With Docker Desktop running, start the distinct patient/doctor/admin journey from Core:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/prepare_care.py
+.\.venv\Scripts\python.exe -m ezcare_core.private_chat_demo --care
+```
+
+Run `npm.cmd run dev` in `frontend`. At the loopback sign-in page, open **Private staff sandbox**, check the **V0.4 fictional identities** option and paste the role's launcher token. Use separate tabs for the patient, two doctors and admin. [Complete onboarding, matching and assignment walkthrough](docs/V0_4_1.md). Source sessions must remain active; verification and cases are fictional, with no clinical approval, prescription or execution.
+
 ## Clinician-only synthetic clinical drafts — V0.3.4
 
 The unified chatbot now generates versioned fictional drafts from adaptive intake, explicitly authorized profile memory, confirmed report transcriptions, deterministic triage and source-bound fictional evidence. Bodies remain outside ordinary chat history behind doctor/MFA and source-revision checks. Generated drafts can move to an exact-version **awaiting review** handoff; no approval or clinical release is enabled.

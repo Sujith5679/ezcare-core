@@ -198,6 +198,7 @@ class ChatHistory(BaseModel):
     intake: IntakeState | None = None
     memory_enabled: bool = False
     drafts_enabled: bool = False
+    care_enabled: bool = False
 
 
 class SupervisorState(TypedDict):
@@ -878,6 +879,7 @@ class ChatService:
             intake=conversation.intake,
             memory_enabled=self.memory is not None and conversation.medical_allowed,
             drafts_enabled=self.drafts is not None and conversation.clinician_allowed,
+            care_enabled=getattr(self, "care_enabled", False),
         )
 
     def history(

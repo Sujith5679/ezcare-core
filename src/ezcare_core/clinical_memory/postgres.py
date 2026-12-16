@@ -64,6 +64,10 @@ def verify_container():
 
 
 class PostgresMemoryStore:
+    runtime_role = "ezcare_memory_runtime"
+    context_setting = "ezcare.memory_context"
+    dispatcher = "memory_private.dispatch"
+
     def __init__(self):
         verify_container()
         self._slots = asyncio.Semaphore(4)
@@ -85,14 +89,14 @@ class PostgresMemoryStore:
             (
                 "\\set VERBOSITY sqlstate",
                 "begin;",
-                "set local role ezcare_memory_runtime;",
+                f"set local role {self.runtime_role};",
                 "set local statement_timeout=2000;",
                 "set local lock_timeout=1000;",
                 "set local idle_in_transaction_session_timeout=3000;",
-                "select set_config('ezcare.memory_context',convert_from(decode($1,'base64'),'UTF8'),true) is not null",
+                f"select set_config('{self.context_setting}',convert_from(decode($1,'base64'),'UTF8'),true) is not null",
                 "\\bind " + encode(envelope),
                 "\\g",
-                "select memory_private.dispatch(convert_from(decode($1,'base64'),'UTF8')::jsonb)",
+                f"select {self.dispatcher}(convert_from(decode($1,'base64'),'UTF8')::jsonb)",
                 "\\bind "
                 + encode({"action": action, "profile_id": envelope["profile"], "body": body or {}}),
                 "\\g",

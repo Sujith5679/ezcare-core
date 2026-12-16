@@ -408,10 +408,19 @@ def test_cors_allows_json_and_bearer_only_for_explicit_origins(auth):
     )
     assert (
         client.options(
-            PROFILE, headers={**headers, "Access-Control-Request-Method": "DELETE"}
+            PROFILE, headers={**headers, "Access-Control-Request-Method": "PATCH"}
         ).status_code
         == 400
     )
+    # Temporary document deletion was enabled in V0.2.4. CORS preflight is
+    # application-wide; an allowed method does not create a patient-profile route.
+    assert (
+        client.options(
+            PROFILE, headers={**headers, "Access-Control-Request-Method": "DELETE"}
+        ).status_code
+        == 200
+    )
+    assert client.delete(PROFILE).status_code == 405
     assert (
         client.options(
             PROFILE, headers={**headers, "Access-Control-Request-Headers": "x-role"}

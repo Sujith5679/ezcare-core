@@ -1,5 +1,20 @@
 # EzCare Core
 
+## Private synthetic clinical memory — V0.3.2
+
+With Docker Desktop running and the existing pinned Supabase image cached, run from Core:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/prepare_clinical_memory.py
+.\.venv\Scripts\python.exe -m ezcare_core.private_chat_demo --memory
+```
+
+Run `npm.cmd run dev` from `frontend` in another terminal. Open `http://127.0.0.1:5173/sign-in`, use **Private staff sandbox** with the ephemeral launcher token, then **Chat**. The launcher simulates staff/MFA; its stable fictional owner ID lives in ignored `local-data/clinical-memory-demo-actor.txt`, while tokens and active-profile selection remain temporary. Normal startup keeps clinical memory disabled. The helper creates/starts only `ezcare-clinical-memory-v032`, retains its named volume, uses no published ports and never downloads or resets an existing database.
+
+In **Clinical memory**, create **Alpha**, grant explicit synthetic storage/retrieval consent, and add an `allergies` fact with made-up wording and a `synthetic:` source reference. Create **Beta** to see a separate empty profile; switch back to Alpha. Confirm temporary intake processing, choose **Start intake and confirm displayed history**, and describe `I have mild pain in my left knee since yesterday for two days, getting worse.` Complete the adaptive follow-ups; the confirmed allergy is reused. **Correct record allergies** appends a revision; **Revision history allergies** retains the original. **Persist selected intake facts** saves only selected, newly supplied facts; unchanged imported history is not duplicated. Memory mutations clear derived chat so a new intake uses current context.
+
+**Revoke memory consent** clears derived views and prevents subsequent retrieval; regrant does not reopen old consent epochs. **Erase profile and all recorded revisions** removes its live records/history, including revoked records. Logout clears session selection, while consented records persist across app/database restarts. Report/document facts can be recorded explicitly with provenance; this milestone does not automatically import uploads or extend their expiry. The contract reserves clinician verification, but the request API cannot issue it. [Storage, limits and deferred deployment work](docs/DATABASE_DESIGN.md#v032-isolated-synthetic-clinical-memory) · [Verification/readiness](STATUS.md).
+
 ## Private synthetic intake — V0.3.1
 
 The owner accepted V0.2's private synthetic functional PoC. Adaptive intake now runs in the same chatbot; [current scope and limits](PLAN.md) and [verification](STATUS.md) supersede the historical milestone notes below. Normal startup leaves intake disabled.

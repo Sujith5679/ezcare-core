@@ -33,11 +33,11 @@ TEXT = (
 class SimulatedStaff:
     """One ephemeral synthetic session with explicitly simulated MFA; no OTP/provisioning."""
 
-    def __init__(self):
+    def __init__(self, *, actor_id=None):
         now = int(time.time())
         self.token = secrets.token_urlsafe(32)
         self.claims = Claims(
-            sub=str(uuid4()),
+            sub=str(actor_id or uuid4()),
             session_id=str(uuid4()),
             email="staff@example.test",
             role="authenticated",
@@ -148,7 +148,9 @@ def demo_agent(service):
     )
 
 
-def demo_app(service=None):
+def demo_app(service=None, *, memory_store=None):
+    from .clinical_memory.service import ClinicalMemory
+
     return create_app(
         AppSettings(_env_file=None),
         supabase_service=service or SimulatedStaff(),
@@ -156,20 +158,44 @@ def demo_app(service=None):
         medication_factory=lambda service: demo_medication_agent(service, MockGroq()),
         document_factory=lambda service: demo_documents(service, MockGroq()),
         intake_factory=lambda service: IntakeAgent(),
+        memory_factory=(lambda service: ClinicalMemory(service, memory_store))
+        if memory_store is not None
+        else None,
     )
 
 
 def main():
+    import argparse
+    from pathlib import Path
+    from uuid import UUID
+
     import uvicorn
 
-    service = SimulatedStaff()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--memory", action="store_true", help="Enable isolated synthetic PostgreSQL memory"
+    )
+    args = parser.parse_args()
+    store = actor = None
+    if args.memory:
+        from .clinical_memory.postgres import PostgresMemoryStore
+
+        store = PostgresMemoryStore()
+        path = Path("local-data/clinical-memory-demo-actor.txt")
+        path.parent.mkdir(exist_ok=True)
+        if not path.exists():
+            path.write_text(str(uuid4()), encoding="ascii")
+        actor = UUID(path.read_text(encoding="ascii").strip())
+    service = SimulatedStaff(actor_id=actor)
     print("PRIVATE FICTIONAL DEMO ONLY: simulated staff/MFA, synthetic evidence, mocked Groq.")
     print(
         "No database, real retrieval, clinical approval or live provider. Session lasts 10 minutes."
     )
     print("Paste this ephemeral token into Private staff sandbox on the sign-in page:")
     print(service.token)
-    uvicorn.run(demo_app(service), host="127.0.0.1", port=8000, access_log=False)
+    uvicorn.run(
+        demo_app(service, memory_store=store), host="127.0.0.1", port=8000, access_log=False
+    )
 
 
 if __name__ == "__main__":

@@ -357,8 +357,55 @@ function validReport(r: ReportResult): boolean {
   } catch { return false }
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
-export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null }
-export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue'; synthetic_consent?: boolean }
+export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean }
+export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number }
+
+export const memoryCategories = ['demographics', 'medical_history', 'allergies', 'current_medications', 'previous_medications', 'symptom_assessment', 'report_finding', 'document_reference', 'observation', 'risk_factors'] as const
+export type MemoryCategory = typeof memoryCategories[number]
+export type MemoryProfile = { id: string; label: string; synthetic: true; revision: number; consent: boolean; consent_epoch: number; created_at: string }
+export type ClinicalRecord = {
+  profile_id: string; fact_id: string; revision: number; category: MemoryCategory; key: string; value: string
+  origin: 'patient_reported' | 'extracted' | 'ai_inference' | 'clinician_verified'
+  source: string; source_ref: string; uncertainty: string; verification: 'unverified' | 'review_required' | 'verified_simulated'
+  recorded_at: string; observed_at: string; review_after: string | null; source_expires_at: string | null; tags: string[]
+  consent_scope: 'synthetic_record_storage_and_access'; consent_epoch: number
+}
+export type ClinicalContext = {
+  contract: 'ezcare.clinical-context.0.3.2.1'; profile_id: string; revision: number; consent_epoch: number
+  items: { fact: ClinicalRecord; stale: boolean; conflicting: boolean; confirmation_required: true; source_unavailable: boolean }[]
+  missing: string[]; truncated: boolean; patient_delivery_enabled: false; clinical_use_enabled: false
+}
+export type MemoryView = { profiles: MemoryProfile[]; active: MemoryProfile | null; records: ClinicalRecord[]; context: ClinicalContext | null }
+
+function validRecord(f: ClinicalRecord, profile: MemoryProfile): boolean {
+  return !!f && f.profile_id === profile.id && f.consent_epoch === profile.consent_epoch &&
+    typeof f.fact_id === 'string' && Number.isInteger(f.revision) && f.revision > 0 &&
+    memoryCategories.includes(f.category) && typeof f.key === 'string' && typeof f.value === 'string' && f.value.length <= 1000 &&
+    typeof f.source === 'string' && f.source.length <= 1000 && typeof f.source_ref === 'string' && f.source_ref.startsWith('synthetic:') &&
+    ['patient_reported', 'extracted', 'ai_inference', 'clinician_verified'].includes(f.origin) &&
+    ['unverified', 'review_required', 'verified_simulated'].includes(f.verification) &&
+    f.consent_scope === 'synthetic_record_storage_and_access' &&
+    Number.isFinite(Date.parse(f.recorded_at)) && Number.isFinite(Date.parse(f.observed_at)) && Array.isArray(f.tags)
+}
+export async function memoryRequest(session: Session, path = '', body?: object, signal?: AbortSignal): Promise<MemoryView> {
+  const value = await request<MemoryView>(`/chat/memory${path}`, { session, signal, ...(body ? { method: 'POST', body } : {}) })
+  const profile = value?.active
+  if (!sessionIsStaff(session) || !value || !Array.isArray(value.profiles) || value.profiles.length > 8 ||
+      !value.profiles.every(p => p.synthetic === true && typeof p.id === 'string' && p.label.startsWith('SYNTHETIC ') && Number.isInteger(p.revision)) ||
+      !Array.isArray(value.records) || value.records.length > 512 ||
+      (profile ? profile.synthetic !== true || !value.profiles.some(p => p.id === profile.id) || !value.records.every(f => validRecord(f, profile)) || (!profile.consent && (value.records.length > 0 || value.context !== null)) : value.records.length > 0 || value.context !== null) ||
+      (value.context && (!profile || value.context.contract !== 'ezcare.clinical-context.0.3.2.1' || value.context.profile_id !== profile.id ||
+        value.context.revision !== profile.revision || value.context.patient_delivery_enabled !== false || value.context.clinical_use_enabled !== false ||
+        !Array.isArray(value.context.items) || value.context.items.length > 20 || !value.context.items.every(i => validRecord(i.fact, profile) && i.confirmation_required === true)))) throw new ApiError(502)
+  return value
+}
+export const createMemoryProfile = (session: Session, label: string, operation_id: string, signal: AbortSignal) =>
+  request<{ profile_id: string }>('/chat/memory/profiles', { session, signal, method: 'POST', body: { label, operation_id, synthetic: true } })
+export async function memoryHistory(session: Session, fact: string, profile: MemoryProfile, signal: AbortSignal) {
+  const result = await request<{ facts: ClinicalRecord[] }>('/chat/memory/facts/' + encodeURIComponent(fact) + '/history', { session, signal })
+  if (!sessionIsStaff(session) || !Array.isArray(result.facts) || result.facts.length > 20 || !result.facts.every(f => f.fact_id === fact && validRecord(f, profile))) throw new ApiError(502)
+  return result
+}
 
 async function chatRequest(path: string, options: RequestOptions): Promise<ChatHistory> {
   const history = await request<ChatHistory>(path, { ...options, timeoutMs: 70_000 })

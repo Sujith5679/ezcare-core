@@ -97,7 +97,25 @@ class ChatMessage(ConversationId):
     document_id: UUID | None = None
     intake_action: Literal["start", "answer", "summary", "continue"] | None = None
     synthetic_consent: bool = Field(default=False, strict=True)
+    use_memory: bool = Field(default=False, strict=True)
+    memory_profile: UUID | None = None
+    memory_revision: int | None = Field(default=None, strict=True, ge=0)
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+
+    @model_validator(mode="after")
+    def memory_confirmation(self):
+        if self.use_memory:
+            if (
+                self.intake_action != "start"
+                or self.memory_profile is None
+                or self.memory_revision is None
+            ):
+                raise ValueError(
+                    "Historical reuse requires explicit profile/revision confirmation."
+                )
+        elif self.memory_profile is not None or self.memory_revision is not None:
+            raise ValueError("Memory references require confirmation.")
+        return self
 
     @field_validator("message")
     @classmethod
@@ -160,6 +178,9 @@ class ChatTurn(BaseModel):
     document_id: UUID | None = None
     intake_action: Literal["start", "answer", "summary", "continue"] | None = None
     synthetic_consent: bool = False
+    use_memory: bool = False
+    memory_profile: UUID | None = None
+    memory_revision: int | None = None
 
 
 class ChatHistory(BaseModel):
@@ -167,6 +188,7 @@ class ChatHistory(BaseModel):
     revision: int
     turns: list[ChatTurn]
     intake: IntakeState | None = None
+    memory_enabled: bool = False
 
 
 class SupervisorState(TypedDict):
@@ -457,6 +479,7 @@ class Supervisor:
         intake_state=None,
         intake_action=None,
         synthetic_consent=False,
+        memory_seed=None,
     ):
         state = _signals(text, recent)
         # Emergency interruption precedes every agent, consent question and model call.
@@ -494,7 +517,9 @@ class Supervisor:
             elif intake_state is None:
                 raise ServiceError(Failure.DENIED)
             state["intake_result"] = self.intake.advance(
-                intake_state, text, action=intake_action or "answer"
+                memory_seed if memory_seed is not None else intake_state,
+                text,
+                action="continue" if memory_seed is not None else intake_action or "answer",
             )
         if (
             document_id is not None
@@ -616,8 +641,9 @@ class _Conversation:
 
 
 class ChatService:
-    def __init__(self, supervisor: Supervisor) -> None:
+    def __init__(self, supervisor: Supervisor, *, memory=None) -> None:
         self._supervisor = supervisor
+        self.memory = memory
         self._conversations: dict[SessionKey, _Conversation] = {}
         self._pending: set[SessionKey] = set()
         self.on_forget = lambda key: None
@@ -696,13 +722,13 @@ class ChatService:
         self._conversations[key] = conversation
         return conversation
 
-    @staticmethod
-    def _history(conversation: _Conversation) -> ChatHistory:
+    def _history(self, conversation: _Conversation) -> ChatHistory:
         return ChatHistory(
             conversation_id=conversation.conversation_id,
             revision=conversation.revision,
             turns=list(conversation.turns),
             intake=conversation.intake,
+            memory_enabled=self.memory is not None and conversation.medical_allowed,
         )
 
     def history(self, caller: Caller, *, medical_allowed=False) -> ChatHistory:
@@ -743,12 +769,18 @@ class ChatService:
                     turn.document_id,
                     turn.intake_action,
                     turn.synthetic_consent,
+                    turn.use_memory,
+                    turn.memory_profile,
+                    turn.memory_revision,
                 ) != (
                     message.message,
                     message.revision,
                     message.document_id,
                     message.intake_action,
                     message.synthetic_consent,
+                    message.use_memory,
+                    message.memory_profile,
+                    message.memory_revision,
                 ):
                     raise ServiceError(Failure.CHAT_CHANGED)
                 await reauthorize()
@@ -761,6 +793,13 @@ class ChatService:
 
         self._pending.add(key)
         try:
+            seed = None
+            if message.use_memory:
+                if self.memory is None or not medical_allowed:
+                    raise ServiceError(Failure.DENIED)
+                seed = await self.memory.seed(
+                    caller, message.memory_profile, message.memory_revision
+                )
             recent = tuple(conversation.turns[-CONTEXT_TURNS:])
             if isinstance(self._supervisor, Supervisor):
                 reply = await self._supervisor.reply_authorized(
@@ -772,6 +811,7 @@ class ChatService:
                     intake_state=conversation.intake,
                     intake_action=message.intake_action,
                     synthetic_consent=message.synthetic_consent,
+                    memory_seed=seed,
                 )
             else:
                 reply = await self._supervisor.reply(message.message, recent)
@@ -806,6 +846,9 @@ class ChatService:
                     document_id=message.document_id,
                     intake_action=message.intake_action,
                     synthetic_consent=message.synthetic_consent,
+                    use_memory=message.use_memory,
+                    memory_profile=message.memory_profile,
+                    memory_revision=message.memory_revision,
                 )
             )
             del conversation.turns[:-MAX_TURNS]

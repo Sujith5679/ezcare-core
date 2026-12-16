@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException
 
 from ezcare_core.ai import AIService
 from ezcare_core.api.chat import router as chat_router
+from ezcare_core.api.clinical_memory import router as memory_router
 from ezcare_core.api.documents import router as documents_router
 from ezcare_core.api.errors import (
     ServiceError,
@@ -38,6 +39,7 @@ def create_app(
     medication_factory: Callable[[Supabase], MedicationAgent] | None = None,
     document_factory: Callable | None = None,
     intake_factory: Callable | None = None,
+    memory_factory: Callable | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -51,6 +53,8 @@ def create_app(
             app.state.medication = medication
             documents = document_factory(service) if document_factory else None
             app.state.documents = documents
+            memory = memory_factory(service) if memory_factory else None
+            app.state.clinical_memory = memory
             app.state.chat = ChatService(
                 Supervisor(
                     AIService(chat_provider) if chat_provider is not None else None,
@@ -58,13 +62,18 @@ def create_app(
                     medication=medication,
                     documents=documents,
                     intake=intake_factory(service) if intake_factory else None,
-                )
+                ),
+                memory=memory,
             )
+            if memory:
+                memory.on_invalidate = app.state.chat._discard
             if documents:
                 documents.on_delete = app.state.chat.redact_document
                 app.state.chat.on_forget = documents.forget_key
 
         async def disconnect():
+            if app.state.clinical_memory:
+                app.state.clinical_memory.close()
             if app.state.documents:
                 await app.state.documents.close()
             app.state.chat.close()
@@ -106,6 +115,7 @@ def create_app(
     )
     app.include_router(router)
     app.include_router(chat_router)
+    app.include_router(memory_router)
     app.include_router(documents_router)
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)

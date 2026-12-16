@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, getChat, intakeFields, maxChatMessage, resetChat, sendChat, sessionDenied } from './api/client'
-import type { ChatHistory, ChatMessage, GroundedAnswer, IntakeField, IntakeState, MedicationResult, Medicine, ReportResult, Session, SessionDenied } from './api/client'
+import type { ChatHistory, ChatMessage, GroundedAnswer, IntakeField, IntakeState, MedicationResult, Medicine, MemoryView, ReportResult, Session, SessionDenied } from './api/client'
+import { ClinicalMemory } from './ClinicalMemory'
 import { DocumentAttachment } from './DocumentAttachment'
 import { Arrow, Icon, Messages } from './ui'
 import type { Navigate } from './ui'
@@ -19,6 +20,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
   const staff = session.account.role !== 'patient'
   const [documentId, setDocumentId] = useState<string | null>(null)
   const [intakeConsent, setIntakeConsent] = useState(false)
+  const [memoryView, setMemoryView] = useState<MemoryView | null>(null)
   const [history, setHistory] = useState<ChatHistory | null>(null)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState<ChatMessage | null>(null)
@@ -29,6 +31,11 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
   const active = useRef<AbortController | null>(null)
   const textbox = useRef<HTMLTextAreaElement>(null)
   const transcript = useRef<HTMLOListElement>(null)
+  const memoryChanged = useCallback(() => {
+    active.current?.abort(); active.current = null
+    setMemoryView(null); setDocumentId(null); setPending(null); setDraft(''); setIntakeConsent(false)
+    setHistory(null); setActivity('loading'); setAttempt(value => value + 1)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,6 +78,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
       const updated = await sendChat(session, message, controller.signal)
       if (!controller.signal.aborted) {
         setHistory(updated)
+        if (updated.turns.at(-1)?.reply.kind === 'emergency') setMemoryView(null)
         setPending(null)
       }
     } catch (failure) {
@@ -105,12 +113,13 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
       ...(documentId ? { document_id: documentId } : intakeAnswer ? { intake_action: 'answer' as const } : {}) })
   }
 
-  function intakeAction(action: 'start' | 'summary' | 'continue') {
+  function intakeAction(action: 'start' | 'summary' | 'continue', useMemory = false) {
     if (!history || active.current || pending) return
     setDocumentId(null)
     void send({ conversation_id: history.conversation_id, revision: history.revision, turn_id: crypto.randomUUID(),
       message: action === 'start' ? 'Start synthetic intake' : action === 'continue' ? 'Continue intake' : 'Show intake summary', intake_action: action,
-      ...(action === 'start' ? { synthetic_consent: intakeConsent } : {}) })
+      ...(action === 'start' ? { synthetic_consent: intakeConsent } : {}),
+      ...(useMemory && memoryView?.active ? { use_memory: true, memory_profile: memoryView.active.id, memory_revision: memoryView.active.revision } : {}) })
   }
 
   function stopReply() {
@@ -209,6 +218,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           {!history.intake ? <>
             <label><input type="checkbox" checked={intakeConsent} onChange={event => setIntakeConsent(event.target.checked)} /> I confirm this is a synthetic case and agree to temporary session-only intake processing.</label>
             <button type="button" className="button secondary" disabled={!intakeConsent || activity !== 'idle' || pending !== null} onClick={() => intakeAction('start')}>Start synthetic intake</button>
+            {memoryView?.active?.consent && !!memoryView.context?.items.length && <button type="button" className="button secondary" disabled={!intakeConsent || activity !== 'idle' || pending !== null} onClick={() => intakeAction('start', true)}>Start intake and confirm displayed history</button>}
           </> : <>
             <IntakeSummary value={history.intake} disabled={activity !== 'idle' || pending !== null} correct={key => {
               setDocumentId(null); setDraft(`Correct ${key}: `); textbox.current?.focus()
@@ -218,6 +228,8 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             <p>Choose New conversation to clear this intake and withdraw temporary processing consent. Reports and medication references stay separate; no records are imported.</p>
           </>}
         </section>}
+
+        {staff && history.memory_enabled && history.turns.at(-1)?.reply.kind !== 'emergency' && <ClinicalMemory session={session} end={end} disabled={activity !== 'idle' || pending !== null} changed={memoryChanged} onView={setMemoryView} history={history} />}
 
         {staff && <DocumentAttachment key={history.conversation_id} session={session} end={end} ready={setDocumentId} removed={() => {
           active.current?.abort(); active.current = null

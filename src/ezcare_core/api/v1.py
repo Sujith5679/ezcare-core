@@ -94,6 +94,9 @@ async def verify_otp(body: OtpVerification, service: Service) -> BrowserSession:
 
 @router.post("/auth/logout", status_code=204)
 async def logout(request: Request, service: Service, caller: Verified) -> Response:
+    memory = getattr(request.app.state, "clinical_memory", None)
+    if memory:
+        memory.forget(memory.key(caller))
     request.app.state.chat.forget(caller)
     await service.logout(caller)
     return Response(status_code=204)

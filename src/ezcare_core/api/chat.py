@@ -9,7 +9,7 @@ from starlette.requests import ClientDisconnect
 
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.v1 import Service, Verified
-from ezcare_core.chat import ChatHistory, ChatMessage, ChatService, ConversationId
+from ezcare_core.chat import ChatHistory, ChatMessage, ChatService, ConversationId, emergency_reply
 from ezcare_core.supabase import Caller
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
@@ -68,6 +68,8 @@ def _body_schema(model: type[ConversationId]) -> dict:
 
 @router.get("")
 async def history(request: Request, caller: ChatCaller, chat: Chat) -> ChatHistory:
+    if chat.memory:
+        await chat.memory.guard(caller)
     return chat.history(caller, medical_allowed=request.state.medical_allowed)
 
 
@@ -80,6 +82,19 @@ async def reset(request: Request, caller: ChatCaller, chat: Chat) -> ChatHistory
 @router.post("/messages", openapi_extra=_body_schema(ChatMessage))
 async def send(request: Request, caller: ChatCaller, chat: Chat, supabase: Service) -> ChatHistory:
     body = await _read(request, ChatMessage)
+    urgent = emergency_reply(body.message) is not None
+    guard = None
+    if chat.memory:
+        if urgent:
+            # Do not consult a failed/revoked memory store before emergency guidance,
+            # and do not return previously retrieved clinical context with that reply.
+            current = chat._find(caller)
+            if current:
+                current.turns.clear()
+                current.intake = None
+            body = body.model_copy(update={"use_memory": False})
+        else:
+            guard = await chat.memory.guard(caller)
     disconnected = asyncio.Event()
 
     async def watch_disconnect() -> None:
@@ -96,6 +111,8 @@ async def send(request: Request, caller: ChatCaller, chat: Chat, supabase: Servi
             raise ServiceError(Failure.DENIED)
         if disconnected.is_set():
             raise ServiceError(Failure.CHAT_CANCELLED)
+        if chat.memory and not urgent:
+            await chat.memory.recheck(caller, guard)
 
     disconnect = asyncio.create_task(watch_disconnect())
     reply = asyncio.create_task(

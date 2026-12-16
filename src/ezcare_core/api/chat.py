@@ -30,6 +30,9 @@ async def chat_caller(request: Request, caller: Verified, supabase: Service, cha
         raise ServiceError(Failure.DENIED)
     request.state.chat_account = account
     request.state.medical_allowed = staff and chat.private_medical_enabled
+    request.state.clinician_allowed = (
+        account.role == "doctor" and account.assurance_level == "aal2" and chat.drafts is not None
+    )
     documents = getattr(request.app.state, "documents", None)
     if documents:
         documents.prune()
@@ -70,13 +73,22 @@ def _body_schema(model: type[ConversationId]) -> dict:
 async def history(request: Request, caller: ChatCaller, chat: Chat) -> ChatHistory:
     if chat.memory:
         await chat.memory.guard(caller)
-    return chat.history(caller, medical_allowed=request.state.medical_allowed)
+    return chat.history(
+        caller,
+        medical_allowed=request.state.medical_allowed,
+        clinician_allowed=request.state.clinician_allowed,
+    )
 
 
 @router.post("/reset", openapi_extra=_body_schema(ConversationId))
 async def reset(request: Request, caller: ChatCaller, chat: Chat) -> ChatHistory:
     body = await _read(request, ConversationId)
-    return chat.reset(caller, body.conversation_id, medical_allowed=request.state.medical_allowed)
+    return chat.reset(
+        caller,
+        body.conversation_id,
+        medical_allowed=request.state.medical_allowed,
+        clinician_allowed=request.state.clinician_allowed,
+    )
 
 
 @router.post("/messages", openapi_extra=_body_schema(ChatMessage))
@@ -123,6 +135,7 @@ async def send(request: Request, caller: ChatCaller, chat: Chat, supabase: Servi
             reauthorize,
             medical_allowed=request.state.medical_allowed,
             emergency_override=override,
+            clinician_allowed=request.state.clinician_allowed,
         )
     )
     try:

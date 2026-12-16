@@ -18,6 +18,7 @@ from ezcare_core.ai import AIService, ChatIntent, OfflineChatProvider
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.schemas import Input
 from ezcare_core.documents.contracts import ReportResult
+from ezcare_core.drafts.contracts import DraftOutcome
 from ezcare_core.emergency import GUIDANCE, EmergencySignal, contextual_screen
 from ezcare_core.emergency import screen as emergency_screen
 from ezcare_core.intake import IntakeState
@@ -87,7 +88,9 @@ class ChatMessage(ConversationId):
     turn_id: UUID
     revision: int = Field(strict=True, ge=0, le=2**53 - 1)
     document_id: UUID | None = None
-    intake_action: Literal["start", "answer", "summary", "continue", "triage"] | None = None
+    intake_action: Literal["start", "answer", "summary", "continue", "triage", "draft"] | None = (
+        None
+    )
     synthetic_consent: bool = Field(default=False, strict=True)
     use_memory: bool = Field(default=False, strict=True)
     memory_profile: UUID | None = None
@@ -99,7 +102,7 @@ class ChatMessage(ConversationId):
     def memory_confirmation(self):
         if self.use_memory:
             if (
-                self.intake_action not in {"start", "triage"}
+                self.intake_action not in {"start", "triage", "draft"}
                 or self.memory_profile is None
                 or self.memory_revision is None
             ):
@@ -134,6 +137,7 @@ class ChatReply(BaseModel):
         "report",
         "intake",
         "triage",
+        "clinical_draft",
     ]
     intent: ChatIntent | None = None
     topic: HelpTopic | None = None
@@ -145,9 +149,12 @@ class ChatReply(BaseModel):
     intake: IntakeState | None = None
     emergency_signals: tuple[EmergencySignal, ...] = ()
     triage: TriageResult | None = None
+    draft: DraftOutcome | None = None
 
     @model_validator(mode="after")
     def validated_medical(self):
+        if (self.kind == "clinical_draft") != (self.draft is not None):
+            raise ValueError("Draft chat replies contain only a validated outcome/reference.")
         if (self.kind == "triage") != (self.triage is not None):
             raise ValueError("Triage replies require a complete bounded result.")
         if (self.kind == "intake") != (self.intake is not None):
@@ -174,7 +181,9 @@ class ChatTurn(BaseModel):
     message: str
     reply: ChatReply
     document_id: UUID | None = None
-    intake_action: Literal["start", "answer", "summary", "continue", "triage"] | None = None
+    intake_action: Literal["start", "answer", "summary", "continue", "triage", "draft"] | None = (
+        None
+    )
     synthetic_consent: bool = False
     use_memory: bool = False
     memory_profile: UUID | None = None
@@ -188,6 +197,7 @@ class ChatHistory(BaseModel):
     turns: list[ChatTurn]
     intake: IntakeState | None = None
     memory_enabled: bool = False
+    drafts_enabled: bool = False
 
 
 class SupervisorState(TypedDict):
@@ -203,11 +213,13 @@ class SupervisorState(TypedDict):
     document_id: NotRequired[UUID | None]
     intake_result: NotRequired[IntakeState | None]
     triage_result: NotRequired[TriageResult | None]
+    draft_requested: NotRequired[bool]
 
 
 @dataclass(frozen=True)
 class ChatRun:
     caller: Caller | None = None
+    draft: object = None
 
 
 def _signals(text: str, recent: Sequence[ChatTurn]) -> SupervisorState:
@@ -274,15 +286,19 @@ class Supervisor:
         documents=None,
         intake=None,
         triage=None,
+        draft_agent=None,
     ) -> None:
         self.knowledge = knowledge
         self.medication = medication
         self.documents = documents
         self.intake = intake
         self.triage = triage
+        self.draft_agent = draft_agent
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         async def classify(state: SupervisorState) -> dict:
+            if state.get("draft_requested"):
+                return {"intent": ChatIntent.SYMPTOM_ASSESSMENT}
             if state.get("triage_result") is not None:
                 return {"intent": ChatIntent.SYMPTOM_ASSESSMENT}
             if state.get("intake_result") is not None:
@@ -305,6 +321,13 @@ class Supervisor:
             return {"reply": _expected_reply(state)}
 
         def validate(state: SupervisorState) -> dict:
+            if state.get("draft_requested") and not state["urgent"]:
+                reply = state.get("reply")
+                return {
+                    "reply": ChatReply.model_validate(reply.model_dump())
+                    if reply is not None and reply.kind in {"clinical_draft", "emergency"}
+                    else None
+                }
             if state.get("triage_result") is not None and not state["urgent"]:
                 reply = state.get("reply")
                 return {
@@ -434,6 +457,27 @@ class Supervisor:
                 )
             }
 
+        async def draft(state: SupervisorState, runtime) -> dict:
+            from .drafts.service import ClinicalDrafts
+
+            run = runtime.context.draft
+            result = await self.draft_agent.generate(
+                runtime.context.caller, run.intake, run.memory, run.reports, run.triage
+            )
+            outcome = ClinicalDrafts.build(run, result)
+            if outcome is None:
+                return {"reply": ChatReply(kind="emergency", message=_EMERGENCY)}
+            return {
+                "reply": ChatReply(
+                    kind="clinical_draft",
+                    intent=ChatIntent.SYMPTOM_ASSESSMENT,
+                    message="Synthetic draft generated. Open the clinician-only view; future review is required."
+                    if outcome.reference
+                    else "Draft abstained. Required information or source-bound evidence is missing.",
+                    draft=outcome,
+                )
+            }
+
         graph = StateGraph(SupervisorState, context_schema=ChatRun)
         graph.add_node("screen", screen)
         graph.add_node("classify", classify)
@@ -446,6 +490,7 @@ class Supervisor:
         graph.add_node("report", report)
         graph.add_node("intake", collect)
         graph.add_node("triage", assess)
+        graph.add_node("clinical_draft", draft)
         graph.add_node("validate", validate)
         graph.add_edge(START, "screen")
         graph.add_conditional_edges(
@@ -461,7 +506,9 @@ class Supervisor:
         graph.add_conditional_edges(
             "classify",
             lambda state: (
-                "triage"
+                "clinical_draft"
+                if state.get("draft_requested")
+                else "triage"
                 if state.get("triage_result") is not None
                 else "intake"
                 if state.get("intake_result") is not None
@@ -483,6 +530,7 @@ class Supervisor:
                 "report",
                 "intake",
                 "triage",
+                "clinical_draft",
             ],
         )
         for node in (
@@ -495,6 +543,7 @@ class Supervisor:
             "report",
             "intake",
             "triage",
+            "clinical_draft",
         ):
             graph.add_edge(node, "validate")
         graph.add_edge("validate", END)
@@ -517,11 +566,16 @@ class Supervisor:
         memory_seed=None,
         triage_memory=None,
         triage_reports=(),
+        draft_run=None,
     ):
         state = _signals(text, recent)
         # Emergency interruption precedes every agent, consent question and model call.
         if state["urgent"]:
             return _expected_reply(state)
+        if intake_action == "draft":
+            if not medical_allowed or self.draft_agent is None or draft_run is None:
+                raise ServiceError(Failure.DENIED)
+            state["draft_requested"] = True
         if intake_action == "triage":
             if not medical_allowed or self.triage is None or not self.triage.enabled:
                 raise ServiceError(Failure.DENIED)
@@ -554,7 +608,7 @@ class Supervisor:
             )
         )
         if wants_intake:
-            if intake_action == "triage":
+            if intake_action in {"triage", "draft"}:
                 wants_intake = False
         if wants_intake:
             if not (medical_allowed and self.intake is not None and self.intake.enabled):
@@ -582,7 +636,7 @@ class Supervisor:
         if (
             medical_allowed
             and not wants_intake
-            and intake_action != "triage"
+            and intake_action not in {"triage", "draft"}
             and self.medication is not None
             and self.medication.enabled
             and (
@@ -617,7 +671,7 @@ class Supervisor:
         if (
             not state.get("medication_question")
             and not wants_intake
-            and intake_action != "triage"
+            and intake_action not in {"triage", "draft"}
             and medical_allowed
             and self.knowledge is not None
             and self.knowledge.settings.enabled
@@ -665,12 +719,14 @@ class Supervisor:
                     if state.get("medication_question")
                     else self.knowledge.settings.seconds + GRAPH_TIMEOUT_SECONDS
                     if state.get("medical_question")
+                    else 8
+                    if state.get("draft_requested")
                     else GRAPH_TIMEOUT_SECONDS
                 )
                 async with asyncio.timeout(seconds):
                     result = await self._graph.ainvoke(
                         state,
-                        context=ChatRun(caller),
+                        context=ChatRun(caller, draft_run),
                         config={"recursion_limit": 8, "callbacks": []},
                     )
             return result.get("reply")
@@ -691,12 +747,15 @@ class _Conversation:
     turns: list[ChatTurn] = field(default_factory=list)
     medical_allowed: bool = False
     intake: IntakeState | None = None
+    clinician_allowed: bool = False
+    draft_attempts: int = 0
 
 
 class ChatService:
     def __init__(self, supervisor: Supervisor, *, memory=None) -> None:
         self._supervisor = supervisor
         self.memory = memory
+        self.drafts = None
         self._conversations: dict[SessionKey, _Conversation] = {}
         self._pending: set[SessionKey] = set()
         self.on_forget = lambda key: None
@@ -719,12 +778,20 @@ class ChatService:
         return caller.claims.sub, caller.claims.session_id
 
     def _discard(self, key: SessionKey) -> None:
+        if self.drafts:
+            self.drafts.forget(key)
         previous = self._conversations.pop(key, None)
         if previous is not None:
             previous.timer.cancel()
         self.on_forget(key)
 
     def redact_document(self, key, identity):
+        if self.drafts and any(
+            e.key == key
+            and any(str(r["document_id"]) == str(identity) for r in e.draft.sources.reports)
+            for e in self.drafts.entries.values()
+        ):
+            self.drafts.invalidate(key)
         conversation = self._conversations.get(key)
         if conversation:
             conversation.turns[:] = [
@@ -810,23 +877,34 @@ class ChatService:
             turns=list(conversation.turns),
             intake=conversation.intake,
             memory_enabled=self.memory is not None and conversation.medical_allowed,
+            drafts_enabled=self.drafts is not None and conversation.clinician_allowed,
         )
 
-    def history(self, caller: Caller, *, medical_allowed=False) -> ChatHistory:
+    def history(
+        self, caller: Caller, *, medical_allowed=False, clinician_allowed=False
+    ) -> ChatHistory:
         current = self._find(caller)
-        if current is not None and current.medical_allowed != medical_allowed:
+        if current is not None and (
+            current.medical_allowed != medical_allowed
+            or current.clinician_allowed != clinician_allowed
+        ):
             self.forget(caller)
             current = None
         current = current or self._start(caller)
         current.medical_allowed = medical_allowed
+        current.clinician_allowed = clinician_allowed
         return self._history(current)
 
-    def reset(self, caller: Caller, expected: UUID, *, medical_allowed=False) -> ChatHistory:
+    def reset(
+        self, caller: Caller, expected: UUID, *, medical_allowed=False, clinician_allowed=False
+    ) -> ChatHistory:
         current = self._find(caller)
         if current is None or current.conversation_id != expected:
             raise ServiceError(Failure.CHAT_CHANGED)
         self.forget(caller)
-        return self.history(caller, medical_allowed=medical_allowed)
+        return self.history(
+            caller, medical_allowed=medical_allowed, clinician_allowed=clinician_allowed
+        )
 
     async def reply(
         self,
@@ -836,11 +914,15 @@ class ChatService:
         *,
         medical_allowed=False,
         emergency_override=None,
+        clinician_allowed=False,
     ) -> ChatHistory:
         conversation = self._find(caller)
         if conversation is None or conversation.conversation_id != message.conversation_id:
             raise ServiceError(Failure.CHAT_CHANGED)
-        if conversation.medical_allowed != medical_allowed:
+        if (
+            conversation.medical_allowed != medical_allowed
+            or conversation.clinician_allowed != clinician_allowed
+        ):
             self.forget(caller)
             raise ServiceError(Failure.DENIED)
         for turn in conversation.turns:
@@ -880,10 +962,15 @@ class ChatService:
             seed = None
             triage_memory = None
             triage_reports = []
+            draft_run = None
             if emergency_override is not None:
                 pass
-            elif message.intake_action == "triage":
+            elif message.intake_action in {"triage", "draft"}:
                 if not medical_allowed:
+                    raise ServiceError(Failure.DENIED)
+                if message.intake_action == "draft" and (
+                    not clinician_allowed or self.drafts is None
+                ):
                     raise ServiceError(Failure.DENIED)
                 if message.use_memory:
                     if self.memory is None:
@@ -908,6 +995,10 @@ class ChatService:
                         caller, ref.document_id, ref.review_revision
                     )
                     triage_reports.append((review, expires))
+                if message.intake_action == "draft":
+                    draft_run = await self.drafts.prepare(
+                        caller, message, conversation, triage_memory, tuple(triage_reports)
+                    )
             elif message.report_context:
                 raise ServiceError(Failure.INVALID)
             elif message.use_memory:
@@ -932,6 +1023,7 @@ class ChatService:
                     memory_seed=seed,
                     triage_memory=triage_memory,
                     triage_reports=tuple(triage_reports),
+                    draft_run=draft_run,
                 )
             else:
                 reply = await self._supervisor.reply(message.message, recent)
@@ -952,6 +1044,8 @@ class ChatService:
             if self._find(caller) is not conversation:
                 raise ServiceError(Failure.CHAT_CHANGED)
             if reply.intake is not None:
+                if self.drafts:
+                    self.drafts.invalidate(key)
                 conversation.intake = reply.intake
             elif reply.kind == "emergency" and conversation.intake is not None:
                 conversation.intake = conversation.intake.model_copy(
@@ -961,6 +1055,10 @@ class ChatService:
                         "question": None,
                     }
                 )
+            if reply.kind == "emergency" and self.drafts:
+                self.drafts.invalidate(key)
+            if draft_run and draft_run.candidate and reply.kind == "clinical_draft":
+                await self.drafts.commit(caller, draft_run)
             conversation.turns.append(
                 ChatTurn(
                     turn_id=message.turn_id,

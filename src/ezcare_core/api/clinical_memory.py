@@ -83,7 +83,9 @@ async def erase(request: Request, caller: ChatCaller, service: Memory):
 async def save_intake(request: Request, caller: ChatCaller, service: Memory):
     body = await _read(request, SaveIntake)
     guard = await service.guard(caller)
-    current = request.app.state.chat.history(caller, medical_allowed=True)
+    current = request.app.state.chat.history(
+        caller, medical_allowed=True, clinician_allowed=request.state.clinician_allowed
+    )
     payload = service.intake_payload(body, current)
     await service.mutate(caller, "write_intake", payload, expected_guard=guard)
     return await service.view(caller)

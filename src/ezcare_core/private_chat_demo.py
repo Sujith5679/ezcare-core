@@ -14,6 +14,7 @@ from .api.errors import Failure, ServiceError
 from .api.schemas import Account
 from .config import Settings as AppSettings
 from .documents.fixtures import demo_documents
+from .drafts.fixtures import demo_draft_agent
 from .hybrid_intake import HybridIntakeAgent, OfflineIntakeProvider
 from .knowledge.answers import MedicalKnowledgeAgent, Settings, Topic
 from .knowledge.answers.authorization import ApplicationAuthorization
@@ -160,6 +161,7 @@ def demo_app(service=None, *, memory_store=None):
         document_factory=lambda service: demo_documents(service, MockGroq()),
         intake_factory=lambda service: HybridIntakeAgent(OfflineIntakeProvider()),
         triage_factory=lambda service: TriageAgent(),
+        draft_factory=demo_draft_agent if memory_store is not None else None,
         memory_factory=(lambda service: ClinicalMemory(service, memory_store))
         if memory_store is not None
         else None,

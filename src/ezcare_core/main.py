@@ -14,6 +14,7 @@ from ezcare_core.ai import AIService
 from ezcare_core.api.chat import router as chat_router
 from ezcare_core.api.clinical_memory import router as memory_router
 from ezcare_core.api.documents import router as documents_router
+from ezcare_core.api.drafts import router as drafts_router
 from ezcare_core.api.errors import (
     ServiceError,
     http_error,
@@ -42,6 +43,7 @@ def create_app(
     intake_factory: Callable | None = None,
     memory_factory: Callable | None = None,
     triage_factory: Callable | None = None,
+    draft_factory: Callable | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -65,9 +67,14 @@ def create_app(
                     documents=documents,
                     intake=intake_factory(service) if intake_factory else None,
                     triage=triage_factory(service) if triage_factory else None,
+                    draft_agent=draft_factory(service) if draft_factory else None,
                 ),
                 memory=memory,
             )
+            if draft_factory and memory:
+                from .drafts.service import ClinicalDrafts
+
+                app.state.chat.drafts = ClinicalDrafts(app.state.chat, service)
             if memory:
                 memory.on_invalidate = app.state.chat._discard
             if documents:
@@ -121,6 +128,7 @@ def create_app(
     app.include_router(memory_router)
     app.include_router(safety_router)
     app.include_router(documents_router)
+    app.include_router(drafts_router)
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     app.add_exception_handler(ServiceError, service_error)

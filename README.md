@@ -1,5 +1,11 @@
 # EzCare Core
 
+## Clinician-only synthetic clinical drafts — V0.3.4
+
+The unified chatbot now generates versioned fictional drafts from adaptive intake, explicitly authorized profile memory, confirmed report transcriptions, deterministic triage and source-bound fictional evidence. Bodies remain outside ordinary chat history behind doctor/MFA and source-revision checks. Generated drafts can move to an exact-version **awaiting review** handoff; no approval or clinical release is enabled.
+
+[Launch the complete fictional journey and review the contracts/limitations](docs/V0_3_4.md). Uses the existing `private_chat_demo --memory`, local OCR and offline Gateway providers, with no new downloads or cost. V0.3 is complete as a private synthetic foundation, ready for owner review. V0.4 has not started.
+
 ## Private synthetic triage, hybrid intake and OCR — V0.3.3
 
 The existing private chatbot now combines explicitly authorized clinical memory and user-confirmed temporary report transcriptions for structured synthetic urgency assessment. Hybrid intake uses a bounded, validated Gateway path with a mocked provider and deterministic fallback. Local Tesseract adds actual English/Hindi printed OCR, orientation/layout extraction, engine scores and source-preserving correction controls. Emergency guidance runs locally even when the entire backend is unavailable.

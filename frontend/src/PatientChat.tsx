@@ -11,6 +11,8 @@ import { localEmergency } from './safety'
 import type { EmergencyScreen } from './safety'
 import { ReportReviewControls } from './ReportReviewControls'
 import { TriageAnswer } from './TriageAnswer'
+import { ClinicalDraftView } from './ClinicalDraftView'
+import type { DraftReference } from './api/client'
 
 const starters = [
   'How do I update my profile?',
@@ -29,6 +31,8 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
   const [reportRefs, setReportRefs] = useState<ReportReference[]>([])
   const [includeMemory, setIncludeMemory] = useState(false)
   const [includeReports, setIncludeReports] = useState(false)
+  const [draftConsent, setDraftConsent] = useState(false)
+  const [openDraft, setOpenDraft] = useState<DraftReference | null>(null)
   const [history, setHistory] = useState<ChatHistory | null>(null)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState<ChatMessage | null>(null)
@@ -43,9 +47,11 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
     active.current?.abort(); active.current = null
     setMemoryView(null); setDocumentId(null); setPending(null); setDraft(''); setIntakeConsent(false)
     setReportRefs([]); setIncludeReports(false); setIncludeMemory(false)
+    setOpenDraft(null); setDraftConsent(false)
     setHistory(null); setActivity('loading'); setAttempt(value => value + 1)
   }, [])
   const reportReviewed = useCallback((ref: ReportReference, confirmed: boolean) => {
+    setOpenDraft(null)
     setReportRefs(old => [...old.filter(r => r.document_id !== ref.document_id), ...(confirmed ? [ref] : [])].slice(-2))
   }, [])
 
@@ -80,6 +86,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
 
   async function send(message: ChatMessage) {
     if (active.current) return
+    setOpenDraft(null)
     const controller = new AbortController()
     active.current = controller
     setPending(message)
@@ -155,7 +162,15 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
       report_context: includeReports ? reportRefs : [] })
   }
 
+  function generateDraft() {
+    if (!history || active.current || pending || urgent || !draftConsent || !includeMemory || !memoryView?.active?.consent) return
+    setDocumentId(null)
+    void send({ conversation_id: history.conversation_id, revision: history.revision, turn_id: crypto.randomUUID(), message: 'Generate fictional-marker-v1 synthetic clinical draft', intake_action: 'draft', synthetic_consent: true,
+      use_memory: true, memory_profile: memoryView.active.id, memory_revision: memoryView.active.revision, report_context: includeReports ? reportRefs : [] })
+  }
+
   function stopReply() {
+    setOpenDraft(null)
     active.current?.abort()
     active.current = null
     setActivity('idle')
@@ -178,6 +193,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
         setPending(null)
         setIntakeConsent(false)
         setUrgent(null); setReportRefs([]); setIncludeReports(false); setIncludeMemory(false)
+        setOpenDraft(null); setDraftConsent(false)
         setNotice('New conversation started.')
       }
     } catch (failure) {
@@ -235,6 +251,9 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
               {staff && turn.reply.kind === 'medical_knowledge' && turn.reply.knowledge && <MedicalAnswer value={turn.reply.knowledge} turnId={turn.turn_id} />}
               {staff && turn.reply.kind === 'report' && turn.reply.report && <ReportAnswer value={turn.reply.report} turnId={turn.turn_id} session={session} end={end} onReviewed={reportReviewed} />}
               {staff && turn.reply.kind === 'triage' && turn.reply.triage && <TriageAnswer value={turn.reply.triage} />}
+              {session.account.role === 'doctor' && turn.reply.kind === 'clinical_draft' && turn.reply.draft && <>
+                {turn.reply.draft.reference ? <button type="button" className="button secondary" disabled={activity !== 'idle' || !!urgent} onClick={() => setOpenDraft(turn.reply.draft!.reference)}>Open clinician-only draft version {turn.reply.draft.reference.version}</button> : <p>Missing: {turn.reply.draft.missing_information.join(', ')}. {turn.reply.draft.uncertainty.join(' ')}</p>}
+              </>}
               {staff && turn.reply.kind === 'medication' && turn.reply.medication && <MedicationAnswer value={turn.reply.medication} turnId={turn.turn_id} choose={medicine => {
                 setDraft(`${medicine.brand} ${medicine.strength} ${medicine.form}`); textbox.current?.focus()
               }} disabled={activity !== 'idle' || pending !== null} />}
@@ -269,6 +288,11 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
               {!!reportRefs.length && <label><input type="checkbox" checked={includeReports} onChange={e => setIncludeReports(e.target.checked)} /> Use explicitly confirmed report transcriptions</label>}
               <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null || history.intake.status === 'interrupted'} onClick={assessUrgency}>Assess synthetic urgency</button>
             </div>
+            {session.account.role === 'doctor' && history.drafts_enabled && <section aria-label="Synthetic clinical draft controls">
+              <label><input type="checkbox" checked={draftConsent} onChange={e => setDraftConsent(e.target.checked)} /> I confirm the fictional-marker-v1 case and consent to a temporary clinician-only synthetic draft using the selected profile and report sources. No diagnosis, prescription or release.</label>
+              <button type="button" className="button secondary" disabled={!draftConsent || !includeMemory || !memoryView?.active?.consent || activity !== 'idle' || pending !== null || history.intake.status === 'interrupted'} onClick={generateDraft}>Generate synthetic clinical draft</button>
+              <p>Required fixture: reported “SYNTHETIC blue marker”, complete intake and a user-confirmed DemoMarkerA report. At most three generation attempts per conversation. Missing sources produce abstention.</p>
+            </section>}
           </>}
         </section>}
 
@@ -278,6 +302,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           active.current?.abort(); active.current = null
           setDocumentId(null); setPending(null); setReportRefs([]); reload()
         }} disabled={activity !== 'idle' || pending !== null} />}
+        {session.account.role === 'doctor' && !urgent && openDraft && <ClinicalDraftView reference={openDraft} session={session} end={end} close={() => setOpenDraft(null)} />}
         <form className="chat-form" onSubmit={submit}>
           <label htmlFor="chat-message">Your message</label>
           <textarea id="chat-message" ref={textbox} maxLength={maxChatMessage} rows={2} value={draft}

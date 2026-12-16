@@ -25,6 +25,7 @@ from .intake import (
     CONTEXT_PATTERNS,
     PATTERNS,
     QUESTIONS,
+    UNKNOWN,
     UNSAFE,
     Fact,
     IntakeAgent,
@@ -42,6 +43,8 @@ SYMPTOMS = re.compile(
 
 
 def assertion(text, start, end):
+    if UNKNOWN.fullmatch(text[start:end].strip()):
+        return "uncertain"
     clause = re.split(r"[.;\n]|\bbut\b", text[:start], flags=re.I)[-1]
     suffix = re.split(r"[.;\n]|\bbut\b", text[end:], flags=re.I)[0]
     if re.search(
@@ -245,7 +248,12 @@ class HybridIntakeAgent(IntakeAgent):
         explicit_fields = {e.field for e in proposed}
         # A narrative containing new symptoms is not an answer to an unrelated
         # pending onset/history question. Preserve that unknown instead of misfiling it.
-        if old.pending and explicit_fields and old.pending not in explicit_fields:
+        if (
+            old.pending
+            and explicit_fields
+            and old.pending not in explicit_fields
+            and not re.search(rf"(?:^|[;\n])\s*{old.pending.value}\s*:", text, re.I)
+        ):
             facts[old.pending] = old.facts[old.pending]
         for e in proposed:
             value = text[e.start : e.end]
@@ -264,6 +272,16 @@ class HybridIntakeAgent(IntakeAgent):
                 assertion=e.assertion,
             )
             observations.append(observation)
+            if UNKNOWN.fullmatch(value.strip()):
+                facts[e.field] = Fact(
+                    value=None,
+                    origin="unknown",
+                    uncertainty="not_provided",
+                    source=text,
+                    source_turn=base.turns,
+                    addressed=True,
+                )
+                continue
             if e.assertion == "historical" and e.field not in {
                 IntakeField.HISTORY,
                 IntakeField.ALLERGIES,

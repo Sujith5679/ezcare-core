@@ -1,5 +1,11 @@
 # EzCare Core
 
+## Fictional doctor review and consultation — V0.4.2
+
+The assigned-case dashboard supports simulated approval, immutable modifications, rejection, clarification requests and private two-way fictional consultation. Decisions bind the exact content, assignment and context versions. Patients see permitted status/messages; clinical drafts and approval proofs remain assigned-doctor-only. Clinical release and prescriptions remain disabled.
+
+[Launch and complete the patient/doctor workflow](docs/V0_4_2.md). Use the existing `scripts/prepare_care.py`, `private_chat_demo --care` and frontend commands below; the helper installs the additive isolated review schema without resetting earlier data. All messages/proposals use non-actionable fictional fixtures, with no live provider or cost.
+
 ## Fictional doctor onboarding and case assignment — V0.4.1
 
 With Docker Desktop running, start the distinct patient/doctor/admin journey from Core:
@@ -9,13 +15,13 @@ With Docker Desktop running, start the distinct patient/doctor/admin journey fro
 .\.venv\Scripts\python.exe -m ezcare_core.private_chat_demo --care
 ```
 
-Run `npm.cmd run dev` in `frontend`. At the loopback sign-in page, open **Private staff sandbox**, check the **V0.4 fictional identities** option and paste the role's launcher token. Use separate tabs for the patient, two doctors and admin. [Complete onboarding, matching and assignment walkthrough](docs/V0_4_1.md). Source sessions must remain active; verification and cases are fictional, with no clinical approval, prescription or execution.
+Run `npm.cmd run dev` in `frontend`. At the loopback sign-in page, open **Private staff sandbox**, check the **V0.4 fictional identities** option and paste the role's launcher token. Use separate tabs for the patient, two doctors and admin. [Complete onboarding, matching and assignment walkthrough](docs/V0_4_1.md), then continue with [V0.4.2 review](docs/V0_4_2.md). Source sessions must remain active; verification and decisions are fictional. Prescriptions and clinical execution remain disabled.
 
 ## Clinician-only synthetic clinical drafts — V0.3.4
 
-The unified chatbot now generates versioned fictional drafts from adaptive intake, explicitly authorized profile memory, confirmed report transcriptions, deterministic triage and source-bound fictional evidence. Bodies remain outside ordinary chat history behind doctor/MFA and source-revision checks. Generated drafts can move to an exact-version **awaiting review** handoff; no approval or clinical release is enabled.
+The unified chatbot generates versioned fictional drafts from adaptive intake, explicitly authorized profile memory, confirmed report transcriptions, deterministic triage and source-bound fictional evidence. Bodies remain outside ordinary chat history behind doctor/MFA and source-revision checks. Generated drafts move to an exact-version **awaiting review** handoff. V0.4.2 adds separate case-scoped simulated review; clinical release remains disabled.
 
-[Launch the complete fictional journey and review the contracts/limitations](docs/V0_3_4.md). Uses the existing `private_chat_demo --memory`, local OCR and offline Gateway providers, with no new downloads or cost. V0.3 is complete as a private synthetic foundation, ready for owner review. V0.4 has not started.
+[Launch the fictional source-draft journey and review its contracts/limitations](docs/V0_3_4.md). Uses the existing `private_chat_demo --memory`, local OCR and offline Gateway providers, with no new downloads or cost. Earlier milestone documents describe their historical exit scope; current V0.4.2 behavior is documented above.
 
 ## Private synthetic triage, hybrid intake and OCR — V0.3.3
 

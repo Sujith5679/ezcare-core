@@ -10,6 +10,7 @@ from ..care.contracts import (
     OfferCase,
     VerifyDoctor,
 )
+from ..care.review_contracts import ConsultationMessage, DoctorDecision, PatientDecision
 from .chat import _read
 from .errors import Failure, ServiceError
 from .schemas import BrowserSession
@@ -75,3 +76,35 @@ async def end(case_id: UUID, request: Request, caller: Verified):
 @router.get("/cases/{case_id}")
 async def body(case_id: UUID, request: Request, caller: Verified):
     return await care(request).read_case(caller, case_id)
+
+
+@router.get("/cases/{case_id}/review")
+async def review_state(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).review.get(caller, case_id)
+
+
+@router.post("/cases/{case_id}/review/doctor")
+async def doctor_decision(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).review.action(
+        caller, case_id, await _read(request, DoctorDecision), "doctor"
+    )
+
+
+@router.post("/cases/{case_id}/review/patient")
+async def patient_response(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).review.action(
+        caller, case_id, await _read(request, PatientDecision), "patient"
+    )
+
+
+@router.post("/cases/{case_id}/consultation/messages")
+async def consultation_message(case_id: UUID, request: Request, caller: Verified):
+    body = await _read(request, ConsultationMessage)
+    service = care(request).review
+    urgent = service.interrupt(caller, case_id, body.text)
+    return urgent or await service.action(caller, case_id, body, "message")
+
+
+@router.get("/cases/{case_id}/approval-target")
+async def approval_target(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).review.approval_target(caller, case_id)

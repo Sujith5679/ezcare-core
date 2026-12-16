@@ -1,4 +1,4 @@
-"""Install only the isolated V0.4.1 schema, preserving existing database/artifacts."""
+"""Install isolated V0.4.1/V0.4.2 schemas, preserving existing database/artifacts."""
 
 import hashlib
 
@@ -39,6 +39,23 @@ def main():
     if run((*psql, "-c", "select sha from care_private.schema_receipt")).strip().decode() != sha:
         raise RuntimeError("Care schema changed; do not reset or overwrite existing data.")
     print("Isolated synthetic onboarding/assignment schema ready; existing records retained.")
+    source = (ROOT / "supabase/development/care_v042.sql").read_bytes()
+    sha = hashlib.sha256(source).hexdigest()
+    installed = run(
+        (*psql, "-c", "select to_regclass('care_private.review_schema_receipt') is not null")
+    ).strip()
+    if installed == b"f":
+        run(
+            (*psql, "-1", "-f", "-"),
+            source
+            + f"\ncreate table care_private.review_schema_receipt(sha text); insert into care_private.review_schema_receipt values('{sha}');".encode(),
+        )
+    if (
+        run((*psql, "-c", "select sha from care_private.review_schema_receipt")).strip().decode()
+        != sha
+    ):
+        raise RuntimeError("Review schema changed; existing records retained, no reset performed.")
+    print("Isolated fictional review/consultation schema ready; release remains disabled.")
 
 
 if __name__ == "__main__":

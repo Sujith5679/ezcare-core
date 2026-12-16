@@ -213,3 +213,16 @@ button:enabled { cursor: pointer; }
 .triage-answer a { text-decoration: underline; }
 .report-review label { display: block; margin: .75rem 0; }
 .report-review input:not([type=checkbox]), .report-review select { padding: .5rem; border: 1px solid #9eb0a3; max-width: 100%; }
+.case-review { margin-top: 1rem; border-top: 1px solid #d6ddd0; padding-top: 1rem; overflow-wrap: anywhere; }
+.case-review h3 { font-size: 1.2rem; font-weight: 600; }
+.case-review h4, .case-review legend { margin-top: 1rem; font-weight: 600; }
+.case-review p, .case-review details, .case-review label { display: block; margin: .75rem 0; }
+.case-review dt { font-weight: 600; }
+.case-review dd { margin-bottom: .75rem; }
+.case-review button { margin: .4rem .5rem .4rem 0; white-space: normal; text-align: left; }
+.case-review select, .case-review textarea { display: block; max-width: 100%; padding: .5rem; border: 1px solid #9eb0a3; border-radius: .4rem; }
+.case-review textarea { width: 100%; min-height: 5rem; }
+.case-review input[type=checkbox] { margin-right: .4rem; }
+.case-review pre { max-height: 24rem; overflow: auto; white-space: pre-wrap; }
+.case-review article { margin: .75rem 0; padding: .75rem; border: 1px solid #d6ddd0; border-radius: .5rem; }
+.case-review summary { cursor: pointer; font-weight: 600; }

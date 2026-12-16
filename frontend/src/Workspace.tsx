@@ -38,7 +38,7 @@ export function PrivilegedWorkspace({ role, go, session, end }: { role: 'doctor'
     <section className="panel workspace-panel">
       <span className="icon-tile"><Icon shape="lock" /></span>
       <h2>{doctor ? 'Clinical review' : 'Account operations'}</h2>
-      <p>{session.care_enabled ? 'Fictional onboarding and case-scoped assignment are available below. Clinical approval and release remain disabled.' : doctor ? 'Patient records and review actions are unavailable in this build.' : 'Verification, account changes and audit access are unavailable in this build.'}</p>
+      <p>{session.care_enabled ? doctor ? 'Fictional onboarding, assigned-case review and consultation are available below. Clinical release remains disabled.' : 'Fictional onboarding verification is available below. Patient case content remains restricted to assigned doctors.' : doctor ? 'Patient records and review actions are unavailable in this build.' : 'Verification, account changes and audit access are unavailable in this build.'}</p>
       <Link to="/chat" go={go} className="button secondary">Open private sandbox chat <Arrow /></Link>
     </section>
     {session.care_enabled && <CarePanel session={session} end={end} />}

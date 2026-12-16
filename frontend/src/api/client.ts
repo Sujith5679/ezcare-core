@@ -557,3 +557,23 @@ export async function loadAssignedDraft(session: Session, caseId: string, refere
   if (value.case_id !== caseId || value.clinical_execution_enabled !== false || !Number.isInteger(value.assignment_revision)) throw new ApiError(502)
   return validateClinicalDraft(value.draft, reference)
 }
+
+export type ReviewMessage = { id: string; sequence: number; role: 'doctor' | 'patient'; kind: 'info_request' | 'info_response' | 'consultation'; code: string; text: string; reply_to: string | null; recorded_at: string }
+export type ReviewSelection = { differentials: ('pattern_alpha' | 'pattern_beta')[]; include_investigation: boolean; include_mock_treatment: boolean; note: 'fixture_reviewed' | 'needs_reconciliation' }
+export type ReviewState = {
+  contract: 'ezcare.case-review.0.4.2.1'; case_id: string; assignment_revision: number; sequence: number; context_revision: number
+  review_state: 'pending' | 'modified' | 'simulated_approved' | 'rejected' | 'needs_information' | 'emergency_interrupted' | 'invalidated'
+  consultation: 'none' | 'requested' | 'accepted' | 'active' | 'completed'; emergency: boolean; emergency_message: string | null; fictional: true; release_enabled: false; prescription_enabled: false
+  messages: ReviewMessage[]; approval?: Record<string, unknown> | null
+  current_revision?: { id: string; revision: number; content_sha256: string; parent_sha256: string | null; created_at: string; content: { source_draft: ClinicalDraft; selection: ReviewSelection; modification_label: string } }
+  revision_history?: { id: string; revision: number; content_sha256: string; parent_sha256: string | null; created_at: string }[]
+  audit?: { sequence: number; actor: string; role: string; action: string; recorded_at: string; content_sha256: string | null }[]
+}
+export async function caseReviewRequest(session: Session, caseId: string, signal: AbortSignal, path = '', body?: object): Promise<ReviewState> {
+  const value = await careRequest<ReviewState>(session, `/cases/${encodeURIComponent(caseId)}/review${path}`, signal, body)
+  if (value.contract !== 'ezcare.case-review.0.4.2.1' || value.case_id !== caseId || value.fictional !== true || value.release_enabled !== false || value.prescription_enabled !== false || !Number.isInteger(value.sequence) || !Array.isArray(value.messages) || value.messages.length > 40 ||
+      !['pending', 'modified', 'simulated_approved', 'rejected', 'needs_information', 'emergency_interrupted', 'invalidated'].includes(value.review_state) || !['none', 'requested', 'accepted', 'active', 'completed'].includes(value.consultation) ||
+      value.messages.some(m => typeof m.text !== 'string' || !m.text.startsWith('SYNTHETIC ') || !['doctor', 'patient'].includes(m.role)) ||
+      (session.account.role === 'patient' && ['current_revision', 'approval', 'revision_history', 'audit'].some(key => key in value))) throw new ApiError(502)
+  return value
+}

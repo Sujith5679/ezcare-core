@@ -23,7 +23,7 @@ it('displays a restricted synthetic draft and sends the exact version to awaitin
   render(<ClinicalDraftView reference={reference} session={session} end={vi.fn()} close={vi.fn()} />)
   expect(await screen.findByText('Imaginary software-only care placeholder')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Mark exact version awaiting review' }))
-  expect(await screen.findByText(/Awaiting future clinician review/)).toBeTruthy()
+  expect(await screen.findByText(/Awaiting case-scoped clinician review/)).toBeTruthy()
   expect(load.mock.calls[1]?.[1]).toBe(reference)
   expect(load.mock.calls[1]?.[3]).toBe(true)
   expect(screen.queryByRole('button', { name: /^Approve|^Release/ })).toBeNull()

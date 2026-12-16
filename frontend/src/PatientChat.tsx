@@ -106,6 +106,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
         catch { /* The offline escalation floor and fixed guidance remain available. */ }
       }
       if (screened.urgent && !controller.signal.aborted) {
+        if (history?.care_enabled) window.dispatchEvent(new CustomEvent('ezcare:case-emergency', { detail: message.message }))
         setUrgent(screened); setPending(null); setMemoryView(null); setReportRefs([])
         setHistory(old => old ? { ...old, turns: [], intake: null } : old)
         return

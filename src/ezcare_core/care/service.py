@@ -16,6 +16,9 @@ class Care:
         self.origins = {}  # Ephemeral capabilities: never store bearer tokens in PostgreSQL.
         self.consenters = {}
         self.lock = asyncio.Lock()
+        from .review import Review
+
+        self.review = Review(self)
 
     async def identity(self, caller, roles=("patient", "doctor", "admin")):
         try:
@@ -117,6 +120,8 @@ class Care:
         return identity, case
 
     async def matches(self, caller, case_id, body):
+        if str(case_id) in self.review.emergency_cases:
+            raise ServiceError(Failure.CONFLICT)
         identity, case = await self.meta(caller, case_id, patient=True)
         if (
             str(body.profile_id) != case["patient_profile"]
@@ -226,6 +231,8 @@ class Care:
         return result
 
     async def read_case(self, caller, case_id):
+        if str(case_id) in self.review.emergency_cases:
+            raise ServiceError(Failure.CONFLICT)
         identity, case = await self.meta(caller, case_id)
         if (
             identity.role != "doctor"
@@ -283,6 +290,7 @@ class Care:
                     pass  # All HTTP reads still require the now-absent live source capability.
 
     async def close(self):
+        await self.review.close()
         for case_id, (caller, _, _) in tuple(self.origins.items()):
             try:
                 identity = await self.identity(caller, ("doctor",))

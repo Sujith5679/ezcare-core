@@ -55,7 +55,7 @@ export function ClinicalDraftView({ reference, session, end, close, caseId, care
     <button type="button" className="button secondary" onClick={close}>Close clinical draft</button>
     {message && <p role="status">{message}</p>}
     {value && <>
-      <h2>{value.label}</h2><p>Version {value.version} · {value.status.replaceAll('_', ' ')} · Future clinician review required. No clinical release or execution.</p>
+      <h2>{value.label}</h2>{caseId && <h3>Original source snapshot — unchanged by case-review revisions</h3>}<p>Version {value.version} · {value.status.replaceAll('_', ' ')} · Clinician review required. No clinical release or execution.</p>
       <p>Synthetic triage: {value.triage.urgency.replaceAll('_', ' ')}. {value.triage.message}</p>
       <h3>Clinical case summary</h3><dl>{value.clinical_case_summary.map((f, i) => <div key={i}><dt>{f.label.replaceAll('_', ' ')}</dt><dd>{f.value ?? 'Unknown'} · {f.origin.replaceAll('_', ' ')} · {f.verification.replaceAll('_', ' ')}. {f.uncertainty.join(' ')} <small>Source: {f.source_ref}</small></dd></div>)}</dl>
       <details><summary>Intake assertion and correction provenance</summary><ul>{value.intake_observations.map((o, i) => <li key={i}>{o.value} · {o.assertion} · {o.superseded ? 'Superseded' : 'Unverified extract'} · turn {o.source_turn}, characters {o.start}–{o.end}. Source wording: {o.source}</li>)}</ul></details>
@@ -71,7 +71,7 @@ export function ClinicalDraftView({ reference, session, end, close, caseId, care
       </details>
       {value.status === 'generated' && !caseId && <button type="button" className="button secondary" onClick={() => void queue()}>Mark exact version awaiting review</button>}
       {value.status === 'awaiting_review' && careEnabled && !caseId && <section aria-label="Offer exact synthetic case"><label>Patient synthetic receiving ID<input aria-label="Patient synthetic receiving ID" value={patient} onChange={e => setPatient(e.target.value)} /></label><button type="button" className="button secondary" disabled={!patient.trim()} onClick={() => void offer()}>Offer exact case to synthetic patient</button>{offered && <p role="status">{offered}</p>}</section>}
-      {value.status === 'awaiting_review' && <p>Awaiting future clinician review. Approval, modification, rejection and release are not available in V0.3.4.</p>}
+      {value.status === 'awaiting_review' && <p>{caseId ? 'Use the separate fictional case-review controls for decisions and modified review revisions. The original source snapshot remains unchanged; clinical release stays disabled.' : 'Awaiting case-scoped clinician review. Source drafts do not approve or release clinical content.'}</p>}
     </>}
   </section>
 }

@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, careRequest, getCareState, sessionDenied } from './api/client'
 import type { CareCase, CareDoctor, CareMatches, CareState, Session, SessionDenied } from './api/client'
-import { ClinicalDraftView } from './ClinicalDraftView'
 import { emergencyGuidance } from './safety'
+import { CaseReviewView } from './CaseReviewView'
 
 export function CarePanel({ session, end }: { session: Session; end: SessionDenied }) {
   const [data, setData] = useState<CareState | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState(''), [open, setOpen] = useState<CareCase | null>(null)
   const [adminReason, setAdminReason] = useState('SYNTHETIC credential review only; no registry lookup')
+  const [urgent, setUrgent] = useState(false)
   const active = useRef<AbortController | null>(null), stamp = useRef('')
   useEffect(() => {
     const controller = new AbortController()
     async function refresh() {
+      if (document.visibilityState === 'hidden') return
       try {
         const value = await getCareState(session, controller.signal)
         if (controller.signal.aborted) return
@@ -24,6 +26,17 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
     window.addEventListener('focus', refresh)
     return () => { controller.abort(); active.current?.abort(); clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [session, end])
+  useEffect(() => {
+    function interrupted(event: Event) {
+      const text = (event as CustomEvent<string>).detail
+      for (const c of data?.cases ?? []) if (c.state === 'assigned' && (session.account.role === 'patient' || c.doctor_id === data?.actor_id)) {
+        void careRequest(session, `/cases/${c.id}/consultation/messages`, AbortSignal.timeout(2000), { assignment_revision: c.revision, expected_sequence: 0, operation_id: crypto.randomUUID(), synthetic: true, text }).catch(() => {})
+      }
+      setOpen(null); setUrgent(true)
+    }
+    window.addEventListener('ezcare:case-emergency', interrupted)
+    return () => window.removeEventListener('ezcare:case-emergency', interrupted)
+  }, [data, session])
   async function perform(path: string, body: object) {
     if (active.current) return
     const controller = new AbortController(); active.current = controller; setBusy(true); setError(''); setOpen(null)
@@ -34,12 +47,13 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
     } catch (failure) { if (!controller.signal.aborted && !sessionDenied(failure, end)) setError('The operation was not confirmed. Recheck the current profile, source versions and consent; no clinical action was taken.') }
     finally { if (active.current === controller) { active.current = null; setBusy(false) } }
   }
+  if (urgent) return <section className="chat-urgent" aria-label="Case emergency interruption"><h2>Urgent help</h2><p>{emergencyGuidance}</p><p>Review and consultation are interrupted. No approval or release is available in this view.</p></section>
   if (!data) return <section aria-label="Synthetic care coordination"><p>{emergencyGuidance}</p><p>{error || 'Loading synthetic onboarding and cases…'}</p></section>
   const own = data.doctors.find(d => d.id === data.actor_id)
   const chosen = data.cases.find(c => c.id === selected)
   return <section className="panel workspace-panel care-panel" aria-label="Synthetic care coordination">
     <h2>{session.account.role === 'admin' ? 'Fictional doctor verification' : session.account.role === 'doctor' ? 'Doctor onboarding and assigned synthetic cases' : 'Choose a fictional doctor'}</h2>
-    <p>Private synthetic cases only. Verification is fictional, not actual medical registration. No clinical approval, prescription, payment or booking.</p>
+    <p>Private synthetic cases only. Verification is fictional, not actual medical registration. Review decisions are fictional. No prescription, clinical release, payment or booking.</p>
     <p>{emergencyGuidance}</p>
     {error && <p role="alert">{error}</p>}
     {session.account.role === 'doctor' && <DoctorForm key={own?.revision ?? 0} doctor={own} busy={busy} save={body => void perform('/doctors/profile', body)} />}
@@ -53,6 +67,7 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
       <p>Your synthetic receiving ID: <code>{data.actor_id}</code></p><p>Application profile: {data.profile_id}. Share the receiving ID only with the fictional submitting doctor.</p>
       <label>Offered synthetic case<select aria-label="Offered synthetic case" value={selected} onChange={e => { setSelected(e.target.value); setOpen(null) }}><option value="">Choose a case</option>{data.cases.map(c => <option key={c.id} value={c.id}>{c.id.slice(0, 8)} · {c.state} · revision {c.revision}</option>)}</select></label>
       {chosen && <PatientChoice key={`${chosen.id}:${chosen.revision}:${data.doctors.map(d => d.verification_revision).join(',')}`} value={chosen} state={data} session={session} busy={busy} perform={perform} />}
+      {chosen?.state === 'assigned' && <CaseReviewView key={`${chosen.id}:${chosen.revision}`} value={chosen} session={session} emergency={() => { setOpen(null); setUrgent(true) }} />}
       {!data.cases.length && <p>No case offered yet. The submitting doctor must offer an exact awaiting-review synthetic draft to your receiving ID.</p>}
     </>}
     {session.account.role === 'doctor' && <section aria-label="Assigned synthetic cases"><h3>Case queue</h3>
@@ -61,7 +76,8 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
         {c.doctor_id === data.actor_id && c.state === 'assigned' ? <button type="button" className="button secondary" onClick={() => setOpen(c)}>Open assigned synthetic case {c.id.slice(0, 8)}</button> : <p>Source-offer metadata only. Clinical case access requires explicit assignment to you.</p>}
       </article>)}
     </section>}
-    {open && <ClinicalDraftView key={`${open.id}:${open.revision}`} session={session} end={end} close={() => setOpen(null)} caseId={open.id} reference={{ id: open.target.draft_id, version: open.target.version, content_sha256: open.target.content_sha256, expires_at: Math.floor(new Date(open.access_expires).getTime() / 1000) }} />}
+    {open && <button type="button" className="button secondary" onClick={() => setOpen(null)}>Close assigned case review</button>}
+    {open && <CaseReviewView key={`review-${open.id}:${open.revision}`} value={open} session={session} emergency={() => { setOpen(null); setUrgent(true) }} />}
   </section>
 }
 

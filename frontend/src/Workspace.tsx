@@ -4,6 +4,7 @@ import { ApiError, changeConsent, getConsent, getProfile, saveProfile, sessionDe
 import type { ConsentAction, ConsentChange, ConsentHistory, Profile, Role, Session, SessionDenied } from './api/client'
 import { Arrow, Icon, Link, Messages, useRequestSignal } from './ui'
 import type { Navigate } from './ui'
+import { CarePanel } from './CarePanel'
 
 const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin' }
 
@@ -26,7 +27,7 @@ export function WorkspaceLayout({ role, path, go, profileReady, children }: {
   </div>
 }
 
-export function PrivilegedWorkspace({ role, go }: { role: 'doctor' | 'admin'; go: Navigate }) {
+export function PrivilegedWorkspace({ role, go, session, end }: { role: 'doctor' | 'admin'; go: Navigate; session: Session; end: SessionDenied }) {
   const doctor = role === 'doctor'
   return <WorkspaceLayout role={role} path="/workspace" go={go}>
     <section className="workspace-welcome">
@@ -37,9 +38,10 @@ export function PrivilegedWorkspace({ role, go }: { role: 'doctor' | 'admin'; go
     <section className="panel workspace-panel">
       <span className="icon-tile"><Icon shape="lock" /></span>
       <h2>{doctor ? 'Clinical review' : 'Account operations'}</h2>
-      <p>{doctor ? 'Patient records and review actions are unavailable in this build.' : 'Verification, account changes and audit access are unavailable in this build.'}</p>
+      <p>{session.care_enabled ? 'Fictional onboarding and case-scoped assignment are available below. Clinical approval and release remain disabled.' : doctor ? 'Patient records and review actions are unavailable in this build.' : 'Verification, account changes and audit access are unavailable in this build.'}</p>
       <Link to="/chat" go={go} className="button secondary">Open private sandbox chat <Arrow /></Link>
     </section>
+    {session.care_enabled && <CarePanel session={session} end={end} />}
   </WorkspaceLayout>
 }
 

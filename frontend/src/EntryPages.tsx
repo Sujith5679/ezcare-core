@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, attachStaffSession, sendCode, verifyCode } from './api/client'
+import { ApiError, attachCareSession, attachStaffSession, sendCode, verifyCode } from './api/client'
 import type { Session } from './api/client'
 import hero from './sandbox-hero.jpg'
 import { Arrow, Icon, Link, Messages, useRequestSignal } from './ui'
@@ -98,6 +98,7 @@ export function SignIn({ onSent, notice, onStaff }: { onSent: (email: string) =>
 
 function StaffSession({ onStaff }: { onStaff: (session: Session) => void }) {
   const [token, setToken] = useState('')
+  const [care, setCare] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const begin = useRequestSignal()
@@ -107,7 +108,7 @@ function StaffSession({ onStaff }: { onStaff: (session: Session) => void }) {
     const signal = begin()
     setBusy(true); setError('')
     try {
-      const session = await attachStaffSession(token.trim(), signal)
+      const session = await (care ? attachCareSession : attachStaffSession)(token.trim(), signal)
       setToken('')
       if (!signal.aborted) onStaff(session)
     } catch {
@@ -120,7 +121,8 @@ function StaffSession({ onStaff }: { onStaff: (session: Session) => void }) {
     <form className="form-stack" onSubmit={event => void submit(event)}>
       <label htmlFor="staff-token">Sandbox staff access token</label>
       <input id="staff-token" type="password" autoComplete="off" value={token} maxLength={8192} onChange={event => setToken(event.currentTarget.value)} />
-      <button className="button secondary" disabled={busy || !token.trim()}>{busy ? 'Checking session…' : 'Open staff workspace'}</button>
+      <label><input aria-label="V0.4 synthetic case identities" type="checkbox" checked={care} onChange={e => setCare(e.target.checked)} />Use V0.4 fictional patient/doctor/admin identities from the --care launcher. Staff still require simulated MFA.</label>
+      <button className="button secondary" disabled={busy || !token.trim()}>{busy ? 'Checking session…' : care ? 'Open synthetic case workspace' : 'Open staff workspace'}</button>
     </form>
   </details>
 }

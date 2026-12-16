@@ -150,7 +150,7 @@ export function App() {
         ? <PatientChat key={session.account.account_id} session={session} go={navigate} end={end} />
         : session.account.role === 'patient'
           ? <PatientWorkspace key={session.account.account_id} session={session} path={view} go={navigate} end={end} />
-        : <PrivilegedWorkspace role={session.account.role} go={navigate} />
+        : <PrivilegedWorkspace role={session.account.role} go={navigate} session={session} end={end} />
         : view === '/' ? <Landing go={navigate} />
         : view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
         : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}

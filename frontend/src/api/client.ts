@@ -54,7 +54,7 @@ export type Account = {
   status: 'active'
   assurance_level: 'aal1' | 'aal2'
 }
-export type Session = { access_token: string; expires_at: number; account: Account }
+export type Session = { access_token: string; expires_at: number; account: Account; care_enabled?: boolean }
 export type ProfileInput = { display_name: string; date_of_birth: string; preferred_language: 'en' }
 export type Profile = ProfileInput & { id: string }
 export type ConsentAction = 'grant' | 'revoke'
@@ -405,7 +405,7 @@ function validReport(r: ReportResult): boolean {
   } catch { return false }
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
-export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean }
+export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean }
 export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue' | 'triage' | 'draft'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number; report_context?: ReportReference[] }
 
 export const memoryCategories = ['demographics', 'medical_history', 'allergies', 'current_medications', 'previous_medications', 'symptom_assessment', 'report_finding', 'document_reference', 'observation', 'risk_factors'] as const
@@ -510,6 +510,10 @@ export async function loadClinicalDraft(session: Session, ref: DraftReference, s
   if (!sessionIsDoctor(session)) throw new ApiError(403)
   const result = await request<ClinicalDraft>(`/chat/drafts/${encodeURIComponent(ref.id)}${awaitReview ? '/await-review' : ''}`, { session, signal,
     ...(awaitReview ? { method: 'POST', body: { version: ref.version, content_sha256: ref.content_sha256 } } : {}) })
+  return validateClinicalDraft(result, ref)
+}
+
+function validateClinicalDraft(result: ClinicalDraft, ref: DraftReference): ClinicalDraft {
   try {
     if (result.contract !== 'ezcare.clinical-draft.0.3.4.1' || result.id !== ref.id || result.version !== ref.version || result.patient_delivery_enabled !== false || result.clinical_execution_enabled !== false ||
         !['generated', 'awaiting_review'].includes(result.status) || result.label !== 'SYNTHETIC CLINICAL DRAFT — NOT A DIAGNOSIS OR PRESCRIPTION' || result.expires_at * 1000 <= Date.now() || result.expires_at !== ref.expires_at ||
@@ -526,4 +530,30 @@ export async function loadClinicalDraft(session: Session, ref: DraftReference, s
     if (!groups.every((list, i) => Array.isArray(list) && list.length === (i ? 1 : 2) && list.every(p => p.kind === ['differential', 'mock_investigation', 'mock_treatment'][i] && p.synthetic_only === true && p.executable === false && p.valid_prescription === false && statements.get(p.citation_id) === p.text && Array.isArray(p.supporting_refs) && p.supporting_refs.length > 0 && p.supporting_refs.every(r => support.has(r)) && Array.isArray(p.conflicting_refs) && p.conflicting_refs.every(r => conflicts.has(r))))) throw new Error()
   } catch { throw new ApiError(502) }
   return result
+}
+
+export async function attachCareSession(token: string, signal: AbortSignal): Promise<Session> {
+  const session = await request<Session>('/care/session', { method: 'POST', session: { access_token: token } as Session, signal })
+  if (session.care_enabled !== true || session.access_token !== token || session.account?.status !== 'active' || !['patient', 'doctor', 'admin'].includes(session.account.role) ||
+      !['aal1', 'aal2'].includes(session.account.assurance_level) || session.account.role !== 'patient' && session.account.assurance_level !== 'aal2' || !Number.isSafeInteger(session.expires_at) || session.expires_at * 1000 <= Date.now()) throw new ApiError(403)
+  return session
+}
+export type CareDoctor = { id: string; revision: number; verification_revision: number; status: 'pending' | 'simulated_verified' | 'rejected' | 'suspended'; verification_label: string;
+  profile: { synthetic: true; display_name: string; qualifications: string; registration: string; specialties: string[]; languages: string[]; location: string; fee_inr: number; available_from: string | null; available_until: string | null } }
+export type CareCase = { id: string; patient_id: string; patient_profile: string; creator: string; source_profile: string; access_expires: string; target: ClinicalDraft['review_target']; state: 'offered' | 'assigned' | 'withdrawn' | 'cancelled' | 'invalidated'; revision: number; doctor_id: string | null; consent: boolean; consent_revision: number }
+export type CareState = { enabled: true; synthetic_only: true; actor_id: string; profile_id: string | null; doctors: CareDoctor[]; cases: CareCase[]; clinical_execution_enabled: false }
+export type CareMatches = { eligible: (CareDoctor & { preferred: boolean; reasons: string[] })[]; excluded: { doctor_id: string; reasons: string[] }[]; target: ClinicalDraft['review_target']; revision: number; specialty_basis: string; confirmation_required: true }
+export const careRequest = <T,>(session: Session, path: string, signal: AbortSignal, body?: object) => request<T>(`/care${path}`, { session, signal, ...(body ? { method: 'POST', body } : {}) })
+export async function getCareState(session: Session, signal: AbortSignal) {
+  const value = await careRequest<CareState>(session, '/state', signal)
+  if (!value || value.enabled !== true || value.synthetic_only !== true || value.clinical_execution_enabled !== false || value.actor_id !== session.account.account_id || !Array.isArray(value.doctors) || !Array.isArray(value.cases) ||
+      value.doctors.some(d => !d || typeof d.id !== 'string' || d.profile?.synthetic !== true || typeof d.profile.display_name !== 'string' || !d.profile.display_name.startsWith('SYNTHETIC ') || !Array.isArray(d.profile.specialties) || !Array.isArray(d.profile.languages) || !Number.isSafeInteger(d.profile.fee_inr)) ||
+      value.cases.some(c => !c || typeof c.id !== 'string' || !Number.isSafeInteger(c.revision) || !c.target || c.target.release_enabled !== false)) throw new ApiError(502)
+  return value
+}
+export async function loadAssignedDraft(session: Session, caseId: string, reference: DraftReference, signal: AbortSignal): Promise<ClinicalDraft> {
+  if (!sessionIsDoctor(session)) throw new ApiError(403)
+  const value = await careRequest<{ case_id: string; assignment_revision: number; draft: ClinicalDraft; clinical_execution_enabled: false }>(session, `/cases/${encodeURIComponent(caseId)}`, signal)
+  if (value.case_id !== caseId || value.clinical_execution_enabled !== false || !Number.isInteger(value.assignment_revision)) throw new ApiError(502)
+  return validateClinicalDraft(value.draft, reference)
 }

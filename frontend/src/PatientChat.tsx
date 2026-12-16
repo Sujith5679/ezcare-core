@@ -12,6 +12,7 @@ import type { EmergencyScreen } from './safety'
 import { ReportReviewControls } from './ReportReviewControls'
 import { TriageAnswer } from './TriageAnswer'
 import { ClinicalDraftView } from './ClinicalDraftView'
+import { CarePanel } from './CarePanel'
 import type { DraftReference } from './api/client'
 
 const starters = [
@@ -302,7 +303,8 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           active.current?.abort(); active.current = null
           setDocumentId(null); setPending(null); setReportRefs([]); reload()
         }} disabled={activity !== 'idle' || pending !== null} />}
-        {session.account.role === 'doctor' && !urgent && openDraft && <ClinicalDraftView reference={openDraft} session={session} end={end} close={() => setOpenDraft(null)} />}
+        {session.account.role === 'doctor' && !urgent && openDraft && <ClinicalDraftView reference={openDraft} session={session} end={end} close={() => setOpenDraft(null)} careEnabled={history.care_enabled} />}
+        {session.account.role === 'patient' && history.care_enabled && !urgent && <CarePanel session={session} end={end} />}
         <form className="chat-form" onSubmit={submit}>
           <label htmlFor="chat-message">Your message</label>
           <textarea id="chat-message" ref={textbox} maxLength={maxChatMessage} rows={2} value={draft}

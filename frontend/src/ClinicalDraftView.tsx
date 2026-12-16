@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadClinicalDraft, sessionDenied } from './api/client'
+import { ApiError, careRequest, loadAssignedDraft, loadClinicalDraft, sessionDenied } from './api/client'
 import type { ClinicalDraft, DraftReference, Session, SessionDenied } from './api/client'
 
-export function ClinicalDraftView({ reference, session, end, close }: { reference: DraftReference; session: Session; end: SessionDenied; close: () => void }) {
+export function ClinicalDraftView({ reference, session, end, close, caseId, careEnabled = false }: { reference: DraftReference; session: Session; end: SessionDenied; close: () => void; caseId?: string; careEnabled?: boolean }) {
   const [value, setValue] = useState<ClinicalDraft | null>(null)
   const [message, setMessage] = useState('Checking current authorization and sources…')
   const active = useRef<AbortController | null>(null)
+  const [patient, setPatient] = useState(''), [offered, setOffered] = useState('')
   useEffect(() => {
     let retired = false
     let visible = true
@@ -14,10 +15,10 @@ export function ClinicalDraftView({ reference, session, end, close }: { referenc
       const controller = new AbortController(); active.current = controller
       setValue(null); setMessage('Checking current authorization and sources…')
       try {
-        const draft = await loadClinicalDraft(session, reference, controller.signal)
+        const draft = caseId ? await loadAssignedDraft(session, caseId, reference, controller.signal) : await loadClinicalDraft(session, reference, controller.signal)
         if (!controller.signal.aborted && !retired && visible) { setValue(draft); setMessage('') }
       } catch (error) {
-        if (!controller.signal.aborted && !retired && !sessionDenied(error, end)) { retired = true; setValue(null); setMessage('Draft unavailable or invalidated. Generate a new draft using current consent and sources.') }
+        if (!controller.signal.aborted && !retired && !(caseId && error instanceof ApiError && error.status === 403 ? false : sessionDenied(error, end))) { retired = true; setValue(null); setMessage('Draft unavailable or invalidated. Generate a new draft using current consent and sources.') }
       } finally { if (active.current === controller) active.current = null }
     }
     function blur() { visible = false; active.current?.abort(); active.current = null; setValue(null); setMessage('Clinical content hidden. Return to recheck access and sources.') }
@@ -29,7 +30,16 @@ export function ClinicalDraftView({ reference, session, end, close }: { referenc
     window.addEventListener('focus', focus); window.addEventListener('blur', blur)
     window.addEventListener('pagehide', blur); window.addEventListener('pageshow', focus); document.addEventListener('visibilitychange', visibility)
     return () => { retired = true; active.current?.abort(); active.current = null; clearInterval(refresh); clearTimeout(expiry); window.removeEventListener('focus', focus); window.removeEventListener('blur', blur); window.removeEventListener('pagehide', blur); window.removeEventListener('pageshow', focus); document.removeEventListener('visibilitychange', visibility) }
-  }, [reference, session, end])
+  }, [reference, session, end, caseId])
+  async function offer() {
+    if (!value || active.current) return
+    const controller = new AbortController(); active.current = controller; setOffered('')
+    try {
+      await careRequest(session, '/offers', controller.signal, { operation_id: crypto.randomUUID(), patient_id: patient.trim(), target: value.review_target })
+      if (!controller.signal.aborted) setOffered('Synthetic case offered. The patient must explicitly choose a doctor and confirm case-sharing consent.')
+    } catch { if (!controller.signal.aborted) setOffered('Offer not confirmed. Check patient receiving ID, source version and fictional doctor verification.') }
+    finally { if (active.current === controller) active.current = null }
+  }
   async function queue() {
     if (active.current) return
     const controller = new AbortController(); active.current = controller
@@ -59,7 +69,8 @@ export function ClinicalDraftView({ reference, session, end, close }: { referenc
         {value.grounded_evidence.citations.map(c => <p key={c.id}>{c.id}: {c.citation.publisher} · {c.citation.span.document}, {c.citation.span.version}, section {c.citation.span.section} · {c.citation.license}. {c.citation.attribution}</p>)}
         <pre>{JSON.stringify({ sources: value.sources, review_target: value.review_target }, null, 2)}</pre>
       </details>
-      {value.status === 'generated' && <button type="button" className="button secondary" onClick={() => void queue()}>Mark exact version awaiting review</button>}
+      {value.status === 'generated' && !caseId && <button type="button" className="button secondary" onClick={() => void queue()}>Mark exact version awaiting review</button>}
+      {value.status === 'awaiting_review' && careEnabled && !caseId && <section aria-label="Offer exact synthetic case"><label>Patient synthetic receiving ID<input aria-label="Patient synthetic receiving ID" value={patient} onChange={e => setPatient(e.target.value)} /></label><button type="button" className="button secondary" disabled={!patient.trim()} onClick={() => void offer()}>Offer exact case to synthetic patient</button>{offered && <p role="status">{offered}</p>}</section>}
       {value.status === 'awaiting_review' && <p>Awaiting future clinician review. Approval, modification, rejection and release are not available in V0.3.4.</p>}
     </>}
   </section>

@@ -17,6 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from ezcare_core.ai import AIService, ChatIntent, OfflineChatProvider
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.schemas import Input
+from ezcare_core.discovery.contracts import Command as DiscoveryCommand
+from ezcare_core.discovery.contracts import Result as DiscoveryResult
 from ezcare_core.documents.contracts import ReportResult
 from ezcare_core.drafts.contracts import DraftOutcome
 from ezcare_core.emergency import GUIDANCE, EmergencySignal, contextual_screen
@@ -97,9 +99,14 @@ class ChatMessage(ConversationId):
     memory_revision: int | None = Field(default=None, strict=True, ge=0)
     report_context: tuple[ReportReference, ...] = Field(default=(), max_length=2)
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+    discovery_command: DiscoveryCommand | None = None
 
     @model_validator(mode="after")
     def memory_confirmation(self):
+        if self.discovery_command and (
+            self.intake_action or self.document_id or self.use_memory or self.report_context
+        ):
+            raise ValueError("Public discovery cannot carry clinical inputs.")
         if self.use_memory:
             if (
                 self.intake_action not in {"start", "triage", "draft"}
@@ -138,6 +145,7 @@ class ChatReply(BaseModel):
         "intake",
         "triage",
         "clinical_draft",
+        "discovery",
     ]
     intent: ChatIntent | None = None
     topic: HelpTopic | None = None
@@ -150,9 +158,12 @@ class ChatReply(BaseModel):
     emergency_signals: tuple[EmergencySignal, ...] = ()
     triage: TriageResult | None = None
     draft: DraftOutcome | None = None
+    discovery: DiscoveryResult | None = None
 
     @model_validator(mode="after")
     def validated_medical(self):
+        if (self.kind == "discovery") != (self.discovery is not None):
+            raise ValueError("Discovery replies require the public discovery contract.")
         if (self.kind == "clinical_draft") != (self.draft is not None):
             raise ValueError("Draft chat replies contain only a validated outcome/reference.")
         if (self.kind == "triage") != (self.triage is not None):
@@ -189,6 +200,7 @@ class ChatTurn(BaseModel):
     memory_profile: UUID | None = None
     memory_revision: int | None = None
     report_context: tuple[ReportReference, ...] = ()
+    discovery_command: DiscoveryCommand | None = None
 
 
 class ChatHistory(BaseModel):
@@ -199,6 +211,8 @@ class ChatHistory(BaseModel):
     memory_enabled: bool = False
     drafts_enabled: bool = False
     care_enabled: bool = False
+    discovery_enabled: bool = False
+    discovery: DiscoveryResult | None = None
 
 
 class SupervisorState(TypedDict):
@@ -215,12 +229,16 @@ class SupervisorState(TypedDict):
     intake_result: NotRequired[IntakeState | None]
     triage_result: NotRequired[TriageResult | None]
     draft_requested: NotRequired[bool]
+    discovery_requested: NotRequired[bool]
+    discovery_text: NotRequired[str]
 
 
 @dataclass(frozen=True)
 class ChatRun:
     caller: Caller | None = None
     draft: object = None
+    discovery_command: object = None
+    discovery_state: object = None
 
 
 def _signals(text: str, recent: Sequence[ChatTurn]) -> SupervisorState:
@@ -288,6 +306,7 @@ class Supervisor:
         intake=None,
         triage=None,
         draft_agent=None,
+        discovery=None,
     ) -> None:
         self.knowledge = knowledge
         self.medication = medication
@@ -295,9 +314,12 @@ class Supervisor:
         self.intake = intake
         self.triage = triage
         self.draft_agent = draft_agent
+        self.discovery = discovery
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         async def classify(state: SupervisorState) -> dict:
+            if state.get("discovery_requested"):
+                return {"intent": ChatIntent.HEALTHCARE_DISCOVERY}
             if state.get("draft_requested"):
                 return {"intent": ChatIntent.SYMPTOM_ASSESSMENT}
             if state.get("triage_result") is not None:
@@ -322,6 +344,13 @@ class Supervisor:
             return {"reply": _expected_reply(state)}
 
         def validate(state: SupervisorState) -> dict:
+            if state.get("discovery_requested") and not state["urgent"]:
+                reply = state.get("reply")
+                return {
+                    "reply": ChatReply.model_validate(reply.model_dump())
+                    if reply and reply.kind == "discovery"
+                    else None
+                }
             if state.get("draft_requested") and not state["urgent"]:
                 reply = state.get("reply")
                 return {
@@ -479,6 +508,21 @@ class Supervisor:
                 )
             }
 
+        async def discover(state: SupervisorState, runtime) -> dict:
+            result = await self.discovery.handle(
+                state["discovery_text"],
+                runtime.context.discovery_command,
+                runtime.context.discovery_state,
+            )
+            return {
+                "reply": ChatReply(
+                    kind="discovery",
+                    intent=ChatIntent.HEALTHCARE_DISCOVERY,
+                    message=result.message,
+                    discovery=result,
+                )
+            }
+
         graph = StateGraph(SupervisorState, context_schema=ChatRun)
         graph.add_node("screen", screen)
         graph.add_node("classify", classify)
@@ -492,6 +536,7 @@ class Supervisor:
         graph.add_node("intake", collect)
         graph.add_node("triage", assess)
         graph.add_node("clinical_draft", draft)
+        graph.add_node("discovery", discover)
         graph.add_node("validate", validate)
         graph.add_edge(START, "screen")
         graph.add_conditional_edges(
@@ -507,7 +552,9 @@ class Supervisor:
         graph.add_conditional_edges(
             "classify",
             lambda state: (
-                "clinical_draft"
+                "discovery"
+                if state.get("discovery_requested")
+                else "clinical_draft"
                 if state.get("draft_requested")
                 else "triage"
                 if state.get("triage_result") is not None
@@ -532,6 +579,7 @@ class Supervisor:
                 "intake",
                 "triage",
                 "clinical_draft",
+                "discovery",
             ],
         )
         for node in (
@@ -545,6 +593,7 @@ class Supervisor:
             "intake",
             "triage",
             "clinical_draft",
+            "discovery",
         ):
             graph.add_edge(node, "validate")
         graph.add_edge("validate", END)
@@ -568,11 +617,24 @@ class Supervisor:
         triage_memory=None,
         triage_reports=(),
         draft_run=None,
+        discovery_command=None,
+        discovery_state=None,
     ):
         state = _signals(text, recent)
         # Emergency interruption precedes every agent, consent question and model call.
         if state["urgent"]:
             return _expected_reply(state)
+        wants_discovery = (
+            self.discovery is not None
+            and self.discovery.enabled
+            and (discovery_command is not None or self.discovery.routes(text, discovery_state))
+            and intake_action is None
+            and document_id is None
+        )
+        if wants_discovery:
+            state.update(discovery_requested=True, discovery_text=text)
+        elif discovery_command is not None:
+            raise ServiceError(Failure.DENIED)
         if intake_action == "draft":
             if not medical_allowed or self.draft_agent is None or draft_run is None:
                 raise ServiceError(Failure.DENIED)
@@ -590,22 +652,25 @@ class Supervisor:
                 intake_action = "summary"
             elif re.fullmatch(r"(?:continue|resume)(?: intake)?[.!? ]*", text, re.I):
                 intake_action = "continue"
-        wants_intake = intake_action is not None or (
-            intake_state is not None
-            and (
-                intake_state.status == "collecting"
-                or re.match(r"(?:correct|clarify|actually)\s+[a-z_ ]+:", text, re.I)
-                or (
-                    hasattr(self.intake, "routes_correction")
-                    and self.intake.routes_correction(text)
+        wants_intake = not wants_discovery and (
+            intake_action is not None
+            or (
+                intake_state is not None
+                and (
+                    intake_state.status == "collecting"
+                    or re.match(r"(?:correct|clarify|actually)\s+[a-z_ ]+:", text, re.I)
+                    or (
+                        hasattr(self.intake, "routes_correction")
+                        and self.intake.routes_correction(text)
+                    )
                 )
-            )
-            and document_id is None
-            and ChatIntent.APPLICATION_ASSISTANCE not in state["cues"]
-            and not re.match(
-                r"(?:what (?:is|are)|tell me about|explain|SYNTHETIC RX:|review .*report)\b",
-                text,
-                re.I,
+                and document_id is None
+                and ChatIntent.APPLICATION_ASSISTANCE not in state["cues"]
+                and not re.match(
+                    r"(?:what (?:is|are)|tell me about|explain|SYNTHETIC RX:|review .*report)\b",
+                    text,
+                    re.I,
+                )
             )
         )
         if wants_intake:
@@ -636,6 +701,7 @@ class Supervisor:
             state["document_id"] = document_id
         if (
             medical_allowed
+            and not wants_discovery
             and not wants_intake
             and intake_action not in {"triage", "draft"}
             and self.medication is not None
@@ -671,6 +737,7 @@ class Supervisor:
             state["medication_question"] = text
         if (
             not state.get("medication_question")
+            and not wants_discovery
             and not wants_intake
             and intake_action not in {"triage", "draft"}
             and medical_allowed
@@ -714,7 +781,9 @@ class Supervisor:
         try:
             with tracing_context(enabled=False, parent=False):
                 seconds = (
-                    45
+                    self.discovery.seconds + GRAPH_TIMEOUT_SECONDS
+                    if state.get("discovery_requested")
+                    else 45
                     if state.get("document_id")
                     else self.medication.seconds + GRAPH_TIMEOUT_SECONDS
                     if state.get("medication_question")
@@ -727,10 +796,14 @@ class Supervisor:
                 async with asyncio.timeout(seconds):
                     result = await self._graph.ainvoke(
                         state,
-                        context=ChatRun(caller, draft_run),
+                        context=ChatRun(caller, draft_run, discovery_command, discovery_state),
                         config={"recursion_limit": 8, "callbacks": []},
                     )
             return result.get("reply")
+        except ServiceError:
+            if state.get("discovery_requested"):
+                raise
+            return None
         except Exception:
             # Do not retain graph internals or exception text. Cancellation still propagates.
             return _expected_reply(state) if state["urgent"] else None
@@ -750,6 +823,7 @@ class _Conversation:
     intake: IntakeState | None = None
     clinician_allowed: bool = False
     draft_attempts: int = 0
+    discovery: DiscoveryResult | None = None
 
 
 class ChatService:
@@ -760,6 +834,10 @@ class ChatService:
         self._conversations: dict[SessionKey, _Conversation] = {}
         self._pending: set[SessionKey] = set()
         self.on_forget = lambda key: None
+
+    @property
+    def discovery_enabled(self) -> bool:
+        return getattr(self._supervisor, "discovery", None) is not None
 
     @property
     def private_medical_enabled(self) -> bool:
@@ -880,6 +958,8 @@ class ChatService:
             memory_enabled=self.memory is not None and conversation.medical_allowed,
             drafts_enabled=self.drafts is not None and conversation.clinician_allowed,
             care_enabled=getattr(self, "care_enabled", False),
+            discovery_enabled=getattr(self._supervisor, "discovery", None) is not None,
+            discovery=conversation.discovery,
         )
 
     def history(
@@ -939,6 +1019,7 @@ class ChatService:
                     turn.memory_profile,
                     turn.memory_revision,
                     turn.report_context,
+                    turn.discovery_command,
                 ) != (
                     message.message,
                     message.revision,
@@ -949,6 +1030,7 @@ class ChatService:
                     message.memory_profile,
                     message.memory_revision,
                     message.report_context,
+                    message.discovery_command,
                 ):
                     raise ServiceError(Failure.CHAT_CHANGED)
                 await reauthorize()
@@ -1026,6 +1108,8 @@ class ChatService:
                     triage_memory=triage_memory,
                     triage_reports=tuple(triage_reports),
                     draft_run=draft_run,
+                    discovery_command=message.discovery_command,
+                    discovery_state=conversation.discovery,
                 )
             else:
                 reply = await self._supervisor.reply(message.message, recent)
@@ -1045,6 +1129,10 @@ class ChatService:
             reply = ChatReply.model_validate(reply.model_dump())
             if self._find(caller) is not conversation:
                 raise ServiceError(Failure.CHAT_CHANGED)
+            if reply.discovery is not None:
+                conversation.discovery = reply.discovery
+            if reply.kind == "emergency":
+                conversation.discovery = None
             if reply.intake is not None:
                 if self.drafts:
                     self.drafts.invalidate(key)
@@ -1074,6 +1162,7 @@ class ChatService:
                     memory_profile=message.memory_profile,
                     memory_revision=message.memory_revision,
                     report_context=message.report_context,
+                    discovery_command=message.discovery_command,
                 )
             )
             del conversation.turns[:-MAX_TURNS]

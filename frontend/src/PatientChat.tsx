@@ -14,6 +14,8 @@ import { TriageAnswer } from './TriageAnswer'
 import { ClinicalDraftView } from './ClinicalDraftView'
 import { CarePanel } from './CarePanel'
 import type { DraftReference } from './api/client'
+import type { DiscoveryCommand } from './api/client'
+import { DiscoveryAnswer, DiscoveryControls } from './DiscoveryView'
 
 const starters = [
   'How do I update my profile?',
@@ -157,6 +159,11 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
       ...(action === 'start' ? { synthetic_consent: intakeConsent } : {}),
       ...(useMemory && memoryView?.active ? { use_memory: true, memory_profile: memoryView.active.id, memory_revision: memoryView.active.revision } : {}) })
   }
+  function discoveryAction(command: DiscoveryCommand) {
+    if (!history || active.current || pending || urgent) return
+    setDocumentId(null); setOpenDraft(null)
+    void send({ conversation_id: history.conversation_id, revision: history.revision, turn_id: crypto.randomUUID(), message: command.action === 'select' ? 'Select this public discovery option' : 'Search public healthcare listings with explicit preferences', discovery_command: command })
+  }
   function assessUrgency() {
     if (!history || active.current || pending || urgent) return
     void send({ conversation_id: history.conversation_id, revision: history.revision, turn_id: crypto.randomUUID(), message: 'Assess synthetic urgency', intake_action: 'triage',
@@ -251,6 +258,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             <div className={turn.reply.kind === 'emergency' ? 'chat-assistant chat-urgent' : 'chat-assistant'}>
               <strong>{turn.reply.kind === 'emergency' ? 'Urgent help' : 'EzCare assistant'}</strong><p>{turn.reply.message}</p>
               {staff && turn.reply.kind === 'medical_knowledge' && turn.reply.knowledge && <MedicalAnswer value={turn.reply.knowledge} turnId={turn.turn_id} />}
+              {!urgent && turn.reply.kind === 'discovery' && turn.reply.discovery && history.discovery && turn.turn_id === history.turns.filter(t => t.reply.kind === 'discovery').at(-1)?.turn_id && <DiscoveryAnswer value={turn.reply.discovery} disabled={activity !== 'idle' || pending !== null} select={discoveryAction} />}
               {staff && turn.reply.kind === 'report' && turn.reply.report && <ReportAnswer value={turn.reply.report} turnId={turn.turn_id} session={session} end={end} onReviewed={reportReviewed} />}
               {staff && turn.reply.kind === 'triage' && turn.reply.triage && <TriageAnswer value={turn.reply.triage} />}
               {session.account.role === 'doctor' && turn.reply.kind === 'clinical_draft' && turn.reply.draft && <>
@@ -272,6 +280,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           <button className="button secondary" onClick={() => void send(pending)}>Retry message</button>
         </div>}
 
+        {history.discovery_enabled && !urgent && <DiscoveryControls key={history.discovery?.search_id ?? 'initial'} previous={history.discovery} disabled={activity !== 'idle' || pending !== null} send={discoveryAction} />}
         {staff && !urgent && <section className="intake-panel" aria-label="Synthetic symptom intake">
           <h2>Adaptive symptom intake · Private sandbox</h2>
           {!history.intake ? <>

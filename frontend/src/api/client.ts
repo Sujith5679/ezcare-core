@@ -166,7 +166,7 @@ export const changeConsent = (session: Session, action: ConsentAction, body: Con
 export const maxChatMessage = 1000
 
 export type ChatReply = {
-  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake' | 'triage' | 'clinical_draft'
+  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake' | 'triage' | 'clinical_draft' | 'discovery'
   message: string
   knowledge?: GroundedAnswer | null
   medication?: MedicationResult | null
@@ -174,6 +174,7 @@ export type ChatReply = {
   intake?: IntakeState | null
   triage?: TriageResult | null
   draft?: DraftOutcome | null
+  discovery?: DiscoveryResult | null
 }
 export const intakeFields = ['symptoms', 'onset', 'duration', 'severity', 'location', 'progression', 'associated_symptoms', 'medical_history', 'allergies', 'medications', 'risk_factors'] as const
 export type IntakeField = typeof intakeFields[number]
@@ -405,8 +406,27 @@ function validReport(r: ReportResult): boolean {
   } catch { return false }
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
-export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean }
-export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue' | 'triage' | 'draft'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number; report_context?: ReportReference[] }
+export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean; discovery_enabled?: boolean; discovery?: DiscoveryResult | null }
+export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue' | 'triage' | 'draft'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number; report_context?: ReportReference[]; discovery_command?: DiscoveryCommand }
+
+export type DiscoveryPreferences = { place?: string | null; latitude?: number | null; longitude?: number | null; radius_km?: number | null; kinds: ('hospital' | 'clinic' | 'doctor')[]; specialty?: string | null; language?: string | null; budget_inr?: number | null; wheelchair?: boolean | null; preferred_id?: string | null; live?: boolean }
+export type DiscoveryCommand = { action: 'search' | 'select'; preferences?: DiscoveryPreferences; search_id?: string; listing_id?: string; result_sha256?: string; confirmed?: boolean }
+type DiscoverySource = { id: string; url: string; retrieved_at: number; attribution: string; license: string; license_url: string; origin: 'openstreetmap' | 'official' | 'synthetic'; source_updated_at: string | null }
+export type DiscoveryCard = { listing: { id: string; aliases: string[]; kind: 'hospital' | 'clinic' | 'doctor'; name: string; address: string | null; latitude: number | null; longitude: number | null; phone: string | null; website: string | null; specialties: string[]; languages: string[]; consultation_fee_inr: number | null; wheelchair: string | null; credentials: null; ratings: null; appointment_availability: null; sources: DiscoverySource[]; field_sources: Record<string, string[]>; conflicts: string[]; uncertainty: string[] }; distance_km: number | null; reasons: string[]; unknown: string[]; preferred: boolean; directions_url: string | null }
+export type DiscoveryResult = { contract: 'ezcare.discovery.0.5.1.1'; status: 'clarification' | 'completed' | 'unavailable' | 'gated' | 'selected'; mode: 'offline_synthetic' | 'live_read_only'; message: string; search_id: string; preferences: DiscoveryPreferences; cards: DiscoveryCard[]; missing: string[]; notices: string[]; excluded_count: number; expires_at: number; result_sha256: string; manual_sources: string[]; booking_enabled: false; clinical_use_enabled: false; handoff: { contract: 'ezcare.discovery-handoff.0.5.1.1'; search_id: string; listing_id: string; result_sha256: string; source_urls: string[]; expires_at: number; synthetic: boolean; booking_enabled: false; patient_identifiers_included: false; clinical_context_included: false } | null }
+
+export function discoveryLink(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 500) return false
+  try { const u = new URL(value); return ['https:', 'http:'].includes(u.protocol) && !u.username && !u.password && u.hostname.includes('.') && !/^(localhost|127\.|10\.|192\.168\.|169\.254\.)/.test(u.hostname) && !u.hostname.endsWith('.local') } catch { return false }
+}
+export function validDiscovery(value: DiscoveryResult): boolean {
+  try {
+    if (!value || value.contract !== 'ezcare.discovery.0.5.1.1' || value.booking_enabled !== false || value.clinical_use_enabled !== false || !['offline_synthetic', 'live_read_only'].includes(value.mode) || !['clarification', 'completed', 'unavailable', 'gated', 'selected'].includes(value.status) || typeof value.search_id !== 'string' || !Number.isInteger(value.expires_at) || !Array.isArray(value.cards) || value.cards.length > 8 || !Array.isArray(value.manual_sources) || !value.manual_sources.every(discoveryLink) || !Array.isArray(value.notices) || !Array.isArray(value.missing)) return false
+    if (!value.cards.every(c => c.listing && typeof c.listing.name === 'string' && typeof c.listing.id === 'string' && ['hospital', 'clinic', 'doctor'].includes(c.listing.kind) && c.listing.credentials === null && c.listing.ratings === null && c.listing.appointment_availability === null && Array.isArray(c.listing.sources) && c.listing.sources.length > 0 && c.listing.sources.length <= 4 && c.listing.sources.every(s => discoveryLink(s.url) && discoveryLink(s.license_url) && Number.isInteger(s.retrieved_at) && ['openstreetmap', 'official', 'synthetic'].includes(s.origin)) && (value.mode !== 'offline_synthetic' || c.listing.sources.every(s => s.origin === 'synthetic')) && (!c.listing.website || discoveryLink(c.listing.website)) && (!c.directions_url || discoveryLink(c.directions_url)) && Array.isArray(c.reasons) && Array.isArray(c.unknown))) return false
+    const h = value.handoff
+    return !h || (h.contract === 'ezcare.discovery-handoff.0.5.1.1' && h.search_id === value.search_id && h.result_sha256 === value.result_sha256 && value.cards.some(c => c.listing.id === h.listing_id) && h.booking_enabled === false && h.patient_identifiers_included === false && h.clinical_context_included === false)
+  } catch { return false }
+}
 
 export const memoryCategories = ['demographics', 'medical_history', 'allergies', 'current_medications', 'previous_medications', 'symptom_assessment', 'report_finding', 'document_reference', 'observation', 'risk_factors'] as const
 export type MemoryCategory = typeof memoryCategories[number]
@@ -459,11 +479,12 @@ async function chatRequest(path: string, options: RequestOptions): Promise<ChatH
   const history = await request<ChatHistory>(path, { ...options, timeoutMs: 70_000 })
   if (!history || typeof history.conversation_id !== 'string' || !Number.isSafeInteger(history.revision) ||
       (history.drafts_enabled === true && !sessionIsDoctor(options.session)) ||
-      history.revision < 0 || !Array.isArray(history.turns) || history.turns.length > 8 ||
+      history.revision < 0 || !Array.isArray(history.turns) || history.turns.length > 8 || (history.discovery != null && !validDiscovery(history.discovery)) ||
       (history.intake != null && !(sessionIsStaff(options.session) && validIntake(history.intake))) ||
       !history.turns.every(turn => turn && typeof turn.turn_id === 'string' &&
         typeof turn.message === 'string' && turn.reply && typeof turn.reply.message === 'string' &&
-        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake', 'triage', 'clinical_draft'].includes(turn.reply.kind) &&
+        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake', 'triage', 'clinical_draft', 'discovery'].includes(turn.reply.kind) &&
+        (turn.reply.kind === 'discovery' ? validDiscovery(turn.reply.discovery!) : !turn.reply.discovery) &&
         (turn.reply.kind === 'clinical_draft' ? sessionIsDoctor(options.session) && validDraftOutcome(turn.reply.draft!) : !turn.reply.draft) &&
         (turn.reply.kind === 'triage' ? sessionIsStaff(options.session) && validTriage(turn.reply.triage!) : !turn.reply.triage) &&
         (turn.reply.kind === 'intake' ? sessionIsStaff(options.session) && validIntake(turn.reply.intake!) : !turn.reply.intake) &&

@@ -26,7 +26,9 @@ Chat = Annotated[ChatService, Depends(_chat)]
 async def chat_caller(request: Request, caller: Verified, supabase: Service, chat: Chat) -> Caller:
     account = await supabase.account(caller)
     staff = account.role in {"doctor", "admin"} and account.assurance_level == "aal2"
-    if account.role != "patient" and not (staff and chat.private_medical_enabled):
+    if account.role != "patient" and not (
+        staff and (chat.private_medical_enabled or chat.discovery_enabled)
+    ):
         raise ServiceError(Failure.DENIED)
     request.state.chat_account = account
     request.state.medical_allowed = staff and chat.private_medical_enabled

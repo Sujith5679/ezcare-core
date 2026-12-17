@@ -228,3 +228,13 @@ button:enabled { cursor: pointer; }
 .case-review summary { cursor: pointer; font-weight: 600; }
 .demo-prescription { border: 2px solid #70511d; border-radius: .5rem; margin: 1rem 0; padding: 1rem; background: #fffaf0; }
 .demo-prescription h4, .demo-prescription strong { color: #6c3814; font-weight: 700; }
+.discovery-controls, .discovery-answer { border-top: 1px solid #d6ddd0; padding: 1rem 0; overflow-wrap: anywhere; }
+.discovery-controls h2, .discovery-answer h3 { font-size: 1.15rem; font-weight: 600; }
+.discovery-controls label { display: block; margin: .6rem 0; }
+.discovery-controls input:not([type=checkbox]), .discovery-controls select { display: block; max-width: 100%; padding: .4rem; border: 1px solid #9eb0a3; border-radius: .4rem; }
+.discovery-answer article { border: 1px solid #9eb0a3; border-radius: .6rem; margin: 1rem 0; padding: 1rem; }
+.discovery-answer h4 { font-weight: 600; }
+.discovery-answer p { margin: .5rem 0; }
+.discovery-answer ul { padding-left: 1.2rem; list-style: disc; }
+.discovery-answer a { color: #176351; text-decoration: underline; }
+.discovery-answer pre { max-height: 15rem; overflow: auto; }

@@ -1,4 +1,6 @@
-"""Explicit loopback-only, fictional G demonstration. No database, models or network providers.
+"""Loopback demo: fictional clinical journeys and offline model providers.
+
+Public discovery uses fixtures unless a separately authorized bounded live permit is provided.
 
 Run with ``python -m ezcare_core.private_chat_demo``. This is an authentication simulation,
 never a production authentication adapter or a clinical knowledge source.
@@ -150,9 +152,10 @@ def demo_agent(service):
     )
 
 
-def demo_app(service=None, *, memory_store=None, care_store=None):
+def demo_app(service=None, *, memory_store=None, care_store=None, discovery=None):
     from .care.service import Care
     from .clinical_memory.service import ClinicalMemory
+    from .discovery.service import DiscoveryAgent
 
     return create_app(
         AppSettings(_env_file=None),
@@ -169,6 +172,7 @@ def demo_app(service=None, *, memory_store=None, care_store=None):
         care_factory=(lambda service, chat: Care(service, chat, care_store))
         if care_store is not None
         else None,
+        discovery_factory=lambda service: discovery or DiscoveryAgent(),
     )
 
 
@@ -188,6 +192,11 @@ def main():
         action="store_true",
         help="Enable distinct synthetic patient/doctor/admin case journey",
     )
+    parser.add_argument(
+        "--live-discovery-smoke",
+        action="store_true",
+        help="Operator-authorized 15-minute, three-request public Connaught Place hospital smoke only",
+    )
     args = parser.parse_args()
     if args.care:
         args.memory = True
@@ -202,6 +211,17 @@ def main():
             path.write_text(str(uuid4()), encoding="ascii")
         actor = UUID(path.read_text(encoding="ascii").strip())
     service = SimulatedStaff(actor_id=actor)
+    discovery = None
+    if args.live_discovery_smoke:
+        from .discovery.adapters import LivePermit, PublicQuery
+        from .discovery.service import DiscoveryAgent
+
+        discovery = DiscoveryAgent(
+            permit=LivePermit(PublicQuery(28.6315, 77.2167, 3, ("hospital",)), time.time() + 900)
+        )
+        print(
+            "READ-ONLY DISCOVERY SMOKE: requires owner authorization; Connaught Place public centre, hospitals, 3 km; at most 3 public HTTP requests/3 MiB, 15-minute permit. Explicit live-search checkbox required. No clinical data sent."
+        )
     care_store = None
     if args.care:
         from .care.demo import SyntheticIdentities
@@ -209,10 +229,12 @@ def main():
 
         service = SyntheticIdentities()
         care_store = PostgresCareStore()
-    print("PRIVATE FICTIONAL DEMO ONLY: simulated staff/MFA, synthetic evidence, mocked Groq.")
+    print(
+        "PRIVATE SANDBOX: simulated staff/MFA, synthetic clinical evidence, offline Gateway. Public discovery is separately gated."
+    )
     print(
         ("Isolated synthetic PostgreSQL memory enabled. " if args.memory else "No database. ")
-        + "No real corpus retrieval, clinical approval or live provider. Session lasts 10 minutes."
+        + "No real corpus retrieval, actual clinical execution or live LLM provider. Session lasts 10 minutes."
     )
     print("Paste this ephemeral token into Private staff sandbox on the sign-in page:")
     if args.care:
@@ -223,7 +245,7 @@ def main():
     else:
         print(service.token)
     uvicorn.run(
-        demo_app(service, memory_store=store, care_store=care_store),
+        demo_app(service, memory_store=store, care_store=care_store, discovery=discovery),
         host="127.0.0.1",
         port=8000,
         access_log=False,

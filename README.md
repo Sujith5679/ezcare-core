@@ -1,5 +1,11 @@
 # EzCare Core
 
+## Read-only healthcare discovery — V0.5.1
+
+The existing chatbot now finds and ranks hospital, clinic and doctor/practice listings using explicit public location, radius, specialty, language, budget and accessibility preferences. It explains matches and unknowns, displays source/timestamp/attribution cards, and records an explicit preferred selection with a non-executing appointment handoff. Discovery is separate from clinical memory and case assignment.
+
+[Launch, source policies and limits](docs/V0_5_1.md). Run the existing `private_chat_demo` and frontend without Docker for the offline synthetic demonstration. Real read-only Overpass/DGHS execution needs a separate short-lived, exact-query permit; checking the live-search box alone does not enable it. Real fees, credentials, ratings and availability are never invented. No booking, automated contact, payment, scheduling, clinical execution or live LLM provider is enabled. INR 0.
+
 ## Authorized simulated prescription and patient delivery — V0.4.3
 
 Assigned fictional doctors can prepare and explicitly release an exact approved demo artifact. Patients view and acknowledge it in Chat or Overview. Every output says **SIMULATED — NOT VALID FOR MEDICAL USE.** Medication/care entries are fixed imaginary placeholders without real medicines, doses or regimens. Private drafts/evidence/approval proofs remain hidden from patients.

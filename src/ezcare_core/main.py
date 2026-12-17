@@ -46,6 +46,7 @@ def create_app(
     triage_factory: Callable | None = None,
     draft_factory: Callable | None = None,
     care_factory: Callable | None = None,
+    discovery_factory: Callable | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -70,6 +71,7 @@ def create_app(
                     intake=intake_factory(service) if intake_factory else None,
                     triage=triage_factory(service) if triage_factory else None,
                     draft_agent=draft_factory(service) if draft_factory else None,
+                    discovery=discovery_factory(service) if discovery_factory else None,
                 ),
                 memory=memory,
             )

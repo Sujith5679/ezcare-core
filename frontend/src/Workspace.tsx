@@ -98,6 +98,7 @@ export function PatientWorkspace({ session, path, go, end }: {
           <Link to="/consent" go={go} className="text-link">Manage my consent <Arrow /></Link>
         </section>
       </div>
+      {session.care_enabled && <CarePanel session={session} end={end} />}
     </>
   }
   return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)}>{view}</WorkspaceLayout>

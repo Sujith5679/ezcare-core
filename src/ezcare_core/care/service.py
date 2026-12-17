@@ -19,6 +19,9 @@ class Care:
         from .review import Review
 
         self.review = Review(self)
+        from .delivery import Delivery
+
+        self.delivery = Delivery(self)
 
     async def identity(self, caller, roles=("patient", "doctor", "admin")):
         try:
@@ -46,6 +49,12 @@ class Care:
         cases = await self.store.dispatch(identity, "list")
         if await self.identity(caller) != identity:
             raise ServiceError(Failure.DENIED)
+        for case in cases["cases"]:
+            if case["state"] == "assigned" and (
+                (identity.role == "patient" and case["patient_profile"] == str(profile))
+                or (identity.role == "doctor" and case["doctor_id"] == identity.actor)
+            ):
+                self.review.known[(*self.chat._key(caller), case["id"])] = case["revision"]
         return {
             "enabled": True,
             "synthetic_only": True,
@@ -218,6 +227,7 @@ class Care:
             except ServiceError:
                 await self.store.dispatch(identity, "invalidate", {"case_id": str(case_id)})
                 raise
+            self.review.known[(*self.chat._key(caller), result["id"])] = result["revision"]
             return result
 
     async def end(self, caller, case_id, body):

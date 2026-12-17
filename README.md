@@ -1,8 +1,14 @@
 # EzCare Core
 
+## Authorized simulated prescription and patient delivery — V0.4.3
+
+Assigned fictional doctors can prepare and explicitly release an exact approved demo artifact. Patients view and acknowledge it in Chat or Overview. Every output says **SIMULATED — NOT VALID FOR MEDICAL USE.** Medication/care entries are fixed imaginary placeholders without real medicines, doses or regimens. Private drafts/evidence/approval proofs remain hidden from patients.
+
+[Launch and complete the full synthetic journey](docs/V0_4_3.md). Use the existing `scripts/prepare_care.py`, `private_chat_demo --care` and frontend commands below. The helper adds the isolated delivery ledger without resetting previous data. Current MFA, assignment, consent, exact approval, source freshness and emergency checks govern every delivery. On-screen output only; printable export, actual prescription issuance, clinical execution and live providers remain disabled. INR 0. V0.5 and monitoring schedules are not started.
+
 ## Fictional doctor review and consultation — V0.4.2
 
-The assigned-case dashboard supports simulated approval, immutable modifications, rejection, clarification requests and private two-way fictional consultation. Decisions bind the exact content, assignment and context versions. Patients see permitted status/messages; clinical drafts and approval proofs remain assigned-doctor-only. Clinical release and prescriptions remain disabled.
+The assigned-case dashboard supports simulated approval, immutable modifications, rejection, clarification requests and private two-way fictional consultation. Decisions bind the exact content, assignment and context versions. Clinical drafts and approval proofs remain assigned-doctor-only. V0.4.3 adds a separate patient-safe fictional artifact; actual clinical release and prescriptions remain disabled.
 
 [Launch and complete the patient/doctor workflow](docs/V0_4_2.md). Use the existing `scripts/prepare_care.py`, `private_chat_demo --care` and frontend commands below; the helper installs the additive isolated review schema without resetting earlier data. All messages/proposals use non-actionable fictional fixtures, with no live provider or cost.
 

@@ -12,3 +12,7 @@ class PostgresCareStore(PostgresMemoryStore):
 
 class PostgresReviewStore(PostgresCareStore):
     dispatcher = "care_private.review_dispatch"
+
+
+class PostgresDeliveryStore(PostgresCareStore):
+    dispatcher = "care_private.delivery_dispatch"

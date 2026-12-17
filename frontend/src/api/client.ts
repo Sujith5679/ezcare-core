@@ -540,7 +540,7 @@ export async function attachCareSession(token: string, signal: AbortSignal): Pro
 }
 export type CareDoctor = { id: string; revision: number; verification_revision: number; status: 'pending' | 'simulated_verified' | 'rejected' | 'suspended'; verification_label: string;
   profile: { synthetic: true; display_name: string; qualifications: string; registration: string; specialties: string[]; languages: string[]; location: string; fee_inr: number; available_from: string | null; available_until: string | null } }
-export type CareCase = { id: string; patient_id: string; patient_profile: string; creator: string; source_profile: string; access_expires: string; target: ClinicalDraft['review_target']; state: 'offered' | 'assigned' | 'withdrawn' | 'cancelled' | 'invalidated'; revision: number; doctor_id: string | null; consent: boolean; consent_revision: number }
+export type CareCase = { id: string; patient_id: string; patient_profile: string; creator: string; source_profile: string; access_expires: string; target: ClinicalDraft['review_target']; state: 'offered' | 'assigned' | 'withdrawn' | 'cancelled' | 'invalidated'; revision: number; doctor_id: string | null; doctor_revision: number | null; verification_revision: number | null; consent: boolean; consent_revision: number }
 export type CareState = { enabled: true; synthetic_only: true; actor_id: string; profile_id: string | null; doctors: CareDoctor[]; cases: CareCase[]; clinical_execution_enabled: false }
 export type CareMatches = { eligible: (CareDoctor & { preferred: boolean; reasons: string[] })[]; excluded: { doctor_id: string; reasons: string[] }[]; target: ClinicalDraft['review_target']; revision: number; specialty_basis: string; confirmation_required: true }
 export const careRequest = <T,>(session: Session, path: string, signal: AbortSignal, body?: object) => request<T>(`/care${path}`, { session, signal, ...(body ? { method: 'POST', body } : {}) })
@@ -568,6 +568,7 @@ export type ReviewState = {
   current_revision?: { id: string; revision: number; content_sha256: string; parent_sha256: string | null; created_at: string; content: { source_draft: ClinicalDraft; selection: ReviewSelection; modification_label: string } }
   revision_history?: { id: string; revision: number; content_sha256: string; parent_sha256: string | null; created_at: string }[]
   audit?: { sequence: number; actor: string; role: string; action: string; recorded_at: string; content_sha256: string | null }[]
+  demo_delivery?: DemoDelivery
 }
 export async function caseReviewRequest(session: Session, caseId: string, signal: AbortSignal, path = '', body?: object): Promise<ReviewState> {
   const value = await careRequest<ReviewState>(session, `/cases/${encodeURIComponent(caseId)}/review${path}`, signal, body)
@@ -575,5 +576,26 @@ export async function caseReviewRequest(session: Session, caseId: string, signal
       !['pending', 'modified', 'simulated_approved', 'rejected', 'needs_information', 'emergency_interrupted', 'invalidated'].includes(value.review_state) || !['none', 'requested', 'accepted', 'active', 'completed'].includes(value.consultation) ||
       value.messages.some(m => typeof m.text !== 'string' || !m.text.startsWith('SYNTHETIC ') || !['doctor', 'patient'].includes(m.role)) ||
       (session.account.role === 'patient' && ['current_revision', 'approval', 'revision_history', 'audit'].some(key => key in value))) throw new ApiError(502)
+  if (value.demo_delivery) validateDemoDelivery(value.demo_delivery, session, caseId)
   return value
+}
+
+export const simulationLabel = 'SIMULATED — NOT VALID FOR MEDICAL USE.'
+export const fictionalMedication = 'FICTIONAL MEDICATION PLACEHOLDER: imaginary display token only; no real medicine or regimen.'
+export const fictionalCare = 'FICTIONAL CARE PLACEHOLDER: imaginary display-care token only; no real-world action.'
+export const fictionalCaution = 'Software demonstration only. No dose, route, frequency, duration or clinical instruction is supplied.'
+export type DemoPrescription = { contract: 'ezcare.demo-prescription.0.4.3.1'; label: typeof simulationLabel; prescription_id: string; case_id: string; patient_profile: string; patient_ref: string; doctor_ref: string; approved_revision: number; approved_proposal: 'mock_care'; issued_at: number; expires_at: number; medication_placeholder: string; care_placeholder: string; caution: string; fictional: true; valid_for_medical_use: false; clinical_execution_enabled: false }
+export type DemoDelivery = { contract: 'ezcare.demo-delivery.0.4.3.1'; label: typeof simulationLabel; case_id: string; assignment_revision: number; status: 'not_released' | 'prepared' | 'released' | 'acknowledged' | 'invalidated' | 'interrupted'; revision: number; clinical_execution_enabled: false; printable_export_enabled: false; prescription?: DemoPrescription; artifact_sha256?: string; released_at?: string | null; acknowledged_at?: string | null; approval_sha256?: string; audit?: unknown[] }
+export function validateDemoDelivery(value: DemoDelivery, session: Session, caseId: string) {
+  const allowed = ['contract', 'label', 'case_id', 'assignment_revision', 'status', 'revision', 'clinical_execution_enabled', 'printable_export_enabled', 'prescription', 'artifact_sha256', 'released_at', 'acknowledged_at', ...(session.account.role === 'doctor' ? ['approval_sha256', 'audit'] : [])]
+  if (!value || Object.keys(value).some(key => !allowed.includes(key))) throw new ApiError(502)
+  if (!value || value.contract !== 'ezcare.demo-delivery.0.4.3.1' || value.label !== simulationLabel || value.case_id !== caseId || !Number.isInteger(value.revision) || !Number.isInteger(value.assignment_revision) || value.clinical_execution_enabled !== false || value.printable_export_enabled !== false || !['not_released', 'prepared', 'released', 'acknowledged', 'invalidated', 'interrupted'].includes(value.status)) throw new ApiError(502)
+  if (session.account.role === 'patient' && (value.status === 'prepared' || ['approval_sha256', 'audit', 'approval', 'source_draft', 'current_revision'].some(key => key in value))) throw new ApiError(502)
+  const p = value.prescription
+  if (['prepared', 'released', 'acknowledged'].includes(value.status) !== !!p) throw new ApiError(502)
+  if (p && (Object.keys(p).some(key => !['contract', 'label', 'prescription_id', 'case_id', 'patient_profile', 'patient_ref', 'doctor_ref', 'approved_revision', 'approved_proposal', 'issued_at', 'expires_at', 'medication_placeholder', 'care_placeholder', 'caution', 'fictional', 'valid_for_medical_use', 'clinical_execution_enabled'].includes(key)) || p.contract !== 'ezcare.demo-prescription.0.4.3.1' || p.label !== simulationLabel || p.case_id !== caseId || typeof p.patient_profile !== 'string' || typeof p.prescription_id !== 'string' || !p.patient_ref?.startsWith('SYNTHETIC-PATIENT:') || !p.doctor_ref?.startsWith('SYNTHETIC-DOCTOR:') || p.approved_proposal !== 'mock_care' || !Number.isInteger(p.approved_revision) || !Number.isInteger(p.issued_at) || !Number.isInteger(p.expires_at) || p.expires_at * 1000 <= Date.now() || p.medication_placeholder !== fictionalMedication || p.care_placeholder !== fictionalCare || p.caution !== fictionalCaution || p.fictional !== true || p.valid_for_medical_use !== false || p.clinical_execution_enabled !== false || !/^[a-f0-9]{64}$/.test(value.artifact_sha256 ?? ''))) throw new ApiError(502)
+  return value
+}
+export async function demoDeliveryRequest(session: Session, caseId: string, signal: AbortSignal, action = '', body?: object) {
+  return validateDemoDelivery(await careRequest<DemoDelivery>(session, `/cases/${encodeURIComponent(caseId)}/demo-prescription${action ? `/${action}` : ''}`, signal, body), session, caseId)
 }

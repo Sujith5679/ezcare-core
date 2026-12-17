@@ -119,6 +119,7 @@ class Review:
             ):
                 raise ServiceError(Failure.CONFLICT)
             content_for(original, revision["content"]["selection"])
+        delivery = await self.care.delivery.read(identity, case, state)
         await self.recheck(caller, (identity, case))
         # Source/auth checks await other services; refuse a review snapshot changed meanwhile.
         latest = await self.store.dispatch(identity, "state", body)
@@ -128,6 +129,8 @@ class Review:
             state.update(emergency=True, review_state="emergency_interrupted")
             if identity.role == "doctor":
                 state["approval"] = None
+            delivery = {**delivery, "status": "interrupted"}
+            delivery.pop("prescription", None)
         return {
             "contract": "ezcare.case-review.0.4.2.1",
             "case_id": case["id"],
@@ -135,6 +138,7 @@ class Review:
             **state,
             "emergency_message": GUIDANCE if state["emergency"] else None,
             "prescription_enabled": False,
+            "demo_delivery": delivery,
         }
 
     async def action(self, caller, case_id, body, kind):
@@ -192,9 +196,9 @@ class Review:
                         async with asyncio.timeout(5):
                             identity, case, _ = await self.guard(caller, case_id)
                             if case["revision"] == assignment:
-                                await self.store.dispatch(
+                                await self.care.delivery.store.dispatch(
                                     identity,
-                                    "emergency",
+                                    "interrupt",
                                     {
                                         "case_id": str(case_id),
                                         "assignment_revision": assignment,

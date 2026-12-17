@@ -9,7 +9,7 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
   const [selected, setSelected] = useState(''), [open, setOpen] = useState<CareCase | null>(null)
   const [adminReason, setAdminReason] = useState('SYNTHETIC credential review only; no registry lookup')
   const [urgent, setUrgent] = useState(false)
-  const active = useRef<AbortController | null>(null), stamp = useRef('')
+  const active = useRef<AbortController | null>(null)
   useEffect(() => {
     const controller = new AbortController()
     async function refresh() {
@@ -17,9 +17,12 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
       try {
         const value = await getCareState(session, controller.signal)
         if (controller.signal.aborted) return
-        const next = JSON.stringify([value.cases.map(c => [c.id, c.revision]), value.doctors.map(d => [d.id, d.revision, d.verification_revision])])
-        if (stamp.current && stamp.current !== next) setOpen(null)
-        stamp.current = next; setData(value)
+        setOpen(current => {
+          if (!current) return null
+          const c = value.cases.find(c => c.id === current.id), d = value.doctors.find(d => d.id === c?.doctor_id)
+          return c?.state === 'assigned' && c.revision === current.revision && c.consent && c.doctor_id === value.actor_id && d?.status === 'simulated_verified' && d.revision === c.doctor_revision && d.verification_revision === c.verification_revision ? c : null
+        })
+        setData(value)
       } catch (failure) { if (!controller.signal.aborted && !sessionDenied(failure, end)) { setOpen(null); setError('Synthetic case state could not be checked. Refresh before continuing.') } }
     }
     void refresh(); const timer = setInterval(() => void refresh(), 10_000)
@@ -53,7 +56,7 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
   const chosen = data.cases.find(c => c.id === selected)
   return <section className="panel workspace-panel care-panel" aria-label="Synthetic care coordination">
     <h2>{session.account.role === 'admin' ? 'Fictional doctor verification' : session.account.role === 'doctor' ? 'Doctor onboarding and assigned synthetic cases' : 'Choose a fictional doctor'}</h2>
-    <p>Private synthetic cases only. Verification is fictional, not actual medical registration. Review decisions are fictional. No prescription, clinical release, payment or booking.</p>
+    <p>Private synthetic cases only. Verification is fictional, not actual medical registration. Review decisions and demo delivery are fictional. Actual prescriptions, clinical execution, payments and bookings remain disabled.</p>
     <p>{emergencyGuidance}</p>
     {error && <p role="alert">{error}</p>}
     {session.account.role === 'doctor' && <DoctorForm key={own?.revision ?? 0} doctor={own} busy={busy} save={body => void perform('/doctors/profile', body)} />}

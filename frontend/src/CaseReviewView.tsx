@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { careRequest, caseReviewRequest } from './api/client'
+import { careRequest, caseReviewRequest, demoDeliveryRequest } from './api/client'
 import type { CareCase, ReviewSelection, ReviewState, Session } from './api/client'
 import { emergencyGuidance, localEmergency } from './safety'
+import { DemoPrescriptionView } from './DemoPrescriptionView'
 
 export function CaseReviewView({ value: caseValue, session, emergency }: { value: CareCase; session: Session; emergency: () => void }) {
   const [state, setState] = useState<ReviewState | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [ack, setAck] = useState(false), [question, setQuestion] = useState('duration'), [chat, setChat] = useState(session.account.role === 'doctor' ? 'doctor_hello' : 'patient_hello'), [warning, setWarning] = useState('')
+  const [releaseAck, setReleaseAck] = useState(false)
   const [selection, setSelection] = useState<ReviewSelection>({ differentials: ['pattern_alpha', 'pattern_beta'], include_investigation: true, include_mock_treatment: true, note: 'fixture_reviewed' })
   const active = useRef<AbortController | null>(null), latest = useRef('')
   const doctor = session.account.role === 'doctor'
   function accept(next: ReviewState) {
     setState(next); setError('')
-    const stamp = `${next.sequence}:${next.current_revision?.content_sha256}`
-    if (latest.current !== stamp) { setAck(false); if (next.current_revision) setSelection(next.current_revision.content.selection) }
+    const stamp = `${next.sequence}:${next.current_revision?.content_sha256}:${next.demo_delivery?.artifact_sha256}:${next.demo_delivery?.revision}`
+    if (latest.current !== stamp) { setAck(false); setReleaseAck(false); if (next.current_revision) setSelection(next.current_revision.content.selection) }
     latest.current = stamp
     if (next.emergency) emergency()
   }
@@ -28,7 +30,7 @@ export function CaseReviewView({ value: caseValue, session, emergency }: { value
       } catch { if (!closed && !controller.signal.aborted) { setState(null); setError('Review access or sources changed. Refresh the case before continuing.') } }
       finally { if (active.current === controller) active.current = null }
     }
-    function hide() { visible = false; active.current?.abort(); active.current = null; setState(null); setBusy(false); setAck(false) }
+    function hide() { visible = false; active.current?.abort(); active.current = null; setState(null); setBusy(false); setAck(false); setReleaseAck(false) }
     function focus() { visible = true; void refresh() }
     function visibility() { if (document.visibilityState === 'hidden') hide(); else focus() }
     void refresh(); const timer = setInterval(() => void refresh(), 10000)
@@ -59,6 +61,18 @@ export function CaseReviewView({ value: caseValue, session, emergency }: { value
     } catch { if (!controller.signal.aborted) { setState(null); setError('Consultation access or state changed. Reopen the case.') } }
     finally { if (active.current === controller) { active.current = null; setBusy(false) } }
   }
+  async function deliver(action: 'prepare' | 'release' | 'acknowledge') {
+    if (!state || active.current || state.emergency) return
+    const d = state.demo_delivery
+    if (!d) return
+    const controller = new AbortController(); active.current = controller; setBusy(true); setError('')
+    const body = action === 'prepare' ? { assignment_revision: caseValue.revision, expected_review_sequence: state.sequence, review_revision_id: state.current_revision!.id, review_content_sha256: state.current_revision!.content_sha256, operation_id: crypto.randomUUID() } : { assignment_revision: caseValue.revision, prescription_id: d.prescription!.prescription_id, artifact_sha256: d.artifact_sha256, expected_revision: d.revision, operation_id: crypto.randomUUID(), confirmed: action === 'release' ? releaseAck : true, ...(action === 'release' ? { approval_sha256: d.approval_sha256 } : {}) }
+    try {
+      const next = await demoDeliveryRequest(session, caseValue.id, controller.signal, action, body)
+      if (!controller.signal.aborted) accept({ ...state, demo_delivery: next })
+    } catch { if (!controller.signal.aborted) { setState(null); setError('Demo delivery was not confirmed. Reopen the case to check its current approval and release status before retrying.') } }
+    finally { if (active.current === controller) { active.current = null; setBusy(false) } }
+  }
   function reportEmergency() {
     if (!localEmergency(warning).urgent || !state) { setError('This control accepts a synthetic emergency warning. Use the fixture messages for consultation.'); return }
     void careRequest(session, `/cases/${caseValue.id}/consultation/messages`, AbortSignal.timeout(2000), { assignment_revision: caseValue.revision, expected_sequence: state.sequence, operation_id: crypto.randomUUID(), synthetic: true, text: warning }).catch(() => {})
@@ -69,11 +83,12 @@ export function CaseReviewView({ value: caseValue, session, emergency }: { value
   const safe = !!state && !busy && !state.emergency && state.review_state !== 'rejected'
   return <section className={doctor ? 'case-review clinical-draft' : 'case-review'} aria-label="Fictional case review and consultation">
     <h3>{doctor ? 'Fictional doctor review' : 'Fictional case status and consultation'}</h3>
-    <p>All decisions and messages are synthetic. No clinical advice, prescription or release.</p>
+    <p>All decisions and messages are synthetic. Actual prescriptions and clinical execution remain disabled.</p>
     {error && <p role="alert">{error}</p>}
     {!state && !error && <p>Checking current assignment, source and consent…</p>}
     {state && <>
       <p>Fictional review status: {state.review_state.replaceAll('_', ' ')} · Consultation: {state.consultation} · Context revision {state.context_revision} · Event {state.sequence}</p>
+      {state.demo_delivery && <DemoPrescriptionView value={state.demo_delivery} doctor={doctor} eligible={state.review_state === 'simulated_approved' && !!state.current_revision?.content.selection.include_mock_treatment} busy={busy} confirmed={releaseAck} setConfirmed={setReleaseAck} act={action => void deliver(action)} />}
       {doctor && revision && source && <>
         <h4>Immutable review content revision {revision.revision}</h4><p>Content SHA-256: {revision.content_sha256}</p>
         <details><summary>Authorized source case context and provenance</summary><dl>{source.clinical_case_summary?.map((f, i) => <div key={i}><dt>{f.label.replaceAll('_', ' ')}</dt><dd>{f.value ?? 'Unknown'} · {f.origin} · {f.verification}. {f.uncertainty.join(' ')} <small>{f.source_ref}</small></dd></div>)}</dl>
@@ -96,7 +111,7 @@ export function CaseReviewView({ value: caseValue, session, emergency }: { value
           <label><input type="checkbox" checked={selection.include_mock_treatment} onChange={e => { setSelection({ ...selection, include_mock_treatment: e.target.checked }); setAck(false) }} />Retain non-actionable mock care placeholder</label>
           <label>Fictional modification note<select aria-label="Fictional modification note" value={selection.note} onChange={e => { setSelection({ ...selection, note: e.target.value as ReviewSelection['note'] }); setAck(false) }}><option value="fixture_reviewed">Fixture choices reviewed</option><option value="needs_reconciliation">Source/report differences require reconciliation</option></select></label>
         </fieldset>
-        <label><input aria-label="Review exact revision and context" type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} disabled={!safe} />I reviewed this exact revision, current case context, unverified reports, evidence and uncertainty. This is a fictional decision with release disabled.</label>
+        <label><input aria-label="Review exact revision and context" type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} disabled={!safe} />I reviewed this exact revision, current case context, unverified reports, evidence and uncertainty. This is a fictional decision; demo delivery requires a separate exact-artifact confirmation.</label>
         <button type="button" className="button secondary" disabled={!safe || !ack} onClick={() => void act('approve')}>Simulate approval of exact revision</button>
         <button type="button" className="button secondary" disabled={!safe || !ack} onClick={() => void act('modify', { selection })}>Save new immutable fictional revision</button>
         <button type="button" className="button secondary" disabled={!safe || !ack} onClick={() => void act('reject')}>Simulate rejection</button>

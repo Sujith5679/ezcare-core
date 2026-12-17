@@ -10,6 +10,7 @@ from ..care.contracts import (
     OfferCase,
     VerifyDoctor,
 )
+from ..care.delivery_contracts import ApprovalSelection, ArtifactSelection, ReleaseConfirmation
 from ..care.review_contracts import ConsultationMessage, DoctorDecision, PatientDecision
 from .chat import _read
 from .errors import Failure, ServiceError
@@ -108,3 +109,34 @@ async def consultation_message(case_id: UUID, request: Request, caller: Verified
 @router.get("/cases/{case_id}/approval-target")
 async def approval_target(case_id: UUID, request: Request, caller: Verified):
     return await care(request).review.approval_target(caller, case_id)
+
+
+@router.get("/cases/{case_id}/demo-prescription")
+async def demo_prescription(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).delivery.get(caller, case_id)
+
+
+@router.post("/cases/{case_id}/demo-prescription/prepare")
+async def prepare_prescription(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).delivery.prepare(
+        caller, case_id, await _read(request, ApprovalSelection)
+    )
+
+
+@router.post("/cases/{case_id}/demo-prescription/release")
+async def release_prescription(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).delivery.action(
+        caller, case_id, await _read(request, ReleaseConfirmation), "release"
+    )
+
+
+@router.post("/cases/{case_id}/demo-prescription/acknowledge")
+async def acknowledge_prescription(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).delivery.action(
+        caller, case_id, await _read(request, ArtifactSelection), "acknowledge"
+    )
+
+
+@router.get("/cases/{case_id}/demo-prescription/monitoring-target")
+async def monitoring_target(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).delivery.monitoring_target(caller, case_id)

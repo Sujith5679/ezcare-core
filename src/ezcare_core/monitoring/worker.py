@@ -46,6 +46,7 @@ class LocalWorker:
     async def run(self):
         while True:
             await self.tick()
+            await self.monitoring.recovery.tick()
             await asyncio.sleep(self.interval_seconds)
 
     def start(self):

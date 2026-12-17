@@ -248,3 +248,5 @@ button:enabled { cursor: pointer; }
 .monitoring label, [aria-label="Doctor-defined synthetic follow-up"] label { display: block; margin-block: .6rem; }
 .monitoring code { overflow-wrap: anywhere; }
 .monitoring button { margin: .25rem; }
+.recovery-review { border: 1px solid #ccd5d8; padding: 1rem; margin-block: 1rem; border-radius: .7rem; }
+.recovery-review article { background: #fff8ee; padding: .7rem; margin-block: .7rem; }

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 
 from ..chat import emergency_reply
 from ..monitoring.contracts import CheckIn, CreatePlan, Decision
+from ..monitoring.recovery import AlertDecision
 from .appointments import Interruption
 from .chat import _read
 from .errors import Failure, ServiceError
@@ -62,3 +63,15 @@ async def checkin(plan_id: UUID, request: Request, caller: Verified):
 @router.get("/{plan_id}/assessment-input")
 async def assessment_input(plan_id: UUID, request: Request, caller: Verified):
     return await service(request).assessment_input(caller, plan_id)
+
+
+@router.get("/{plan_id}/review")
+async def recovery_review(plan_id: UUID, request: Request, caller: Verified):
+    return await service(request).recovery.get(caller, plan_id)
+
+
+@router.post("/{plan_id}/alerts")
+async def alert_decision(plan_id: UUID, request: Request, caller: Verified):
+    return await service(request).recovery.decide(
+        caller, plan_id, await _read(request, AlertDecision)
+    )

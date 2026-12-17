@@ -4,6 +4,8 @@ import type { CareCase, Session, SessionDenied } from './api/client'
 import { monitoringLabel, monitoringList, monitoringQuestions, validMonitoring } from './api/monitoring'
 import type { AppointmentReference, MonitoringList, MonitoringView, Question, Schedule } from './api/monitoring'
 import { emergencyGuidance, localEmergency } from './safety'
+import { ProgressSummary, RecoveryView } from './RecoveryView'
+import type { ProgressReport } from './api/monitoring'
 
 function atTime(epoch: number, zone: string) { return new Date(epoch * 1000).toLocaleString('en-IN', { timeZone: zone }) + ' ' + zone }
 
@@ -25,7 +27,7 @@ export function DoctorMonitoring({ session, value }: { session: Session; value: 
     } catch { if (!c.signal.aborted) setMessage('Plan was not confirmed. Refresh plans and source authorization before trying a new action.') }
     finally { if (controller.current === c) { controller.current = null; setBusy(false) } }
   }
-  return <section aria-label="Doctor-defined synthetic follow-up"><h3>Define a fictional follow-up plan</h3><strong>{monitoringLabel}</strong><p>Only for this exact released fictional case. This does not define real treatment or medication timing.</p>
+  return <section data-monitoring-case={value.id} aria-label="Doctor-defined synthetic follow-up"><h3>Define a fictional follow-up plan</h3><strong>{monitoringLabel}</strong><p>Only for this exact released fictional case. This does not define real treatment or medication timing.</p>
     <form onSubmit={e => { e.preventDefault(); void submit() }}><fieldset disabled={busy} onChange={() => setConfirmed(false)}>
       <label>Schedule timezone<select aria-label="Follow-up timezone" value={zone} onChange={e => setZone(e.target.value as Schedule['timezone'])}><option>Asia/Kolkata</option><option>UTC</option></select></label>
       <label>Start in selected timezone<input aria-label="Follow-up start" type="datetime-local" value={start} onChange={e => setStart(e.target.value)} required /></label>
@@ -71,12 +73,12 @@ export function MonitoringPanel({ session, end }: { session: Session; end: Sessi
     finally { if (active.current === c) { active.current = null; setBusy(false) } }
   }
   if (urgent) return <section className="chat-urgent"><h2>Urgent help</h2><p>{emergencyGuidance}</p></section>
-  return <section className="monitoring" aria-label="Synthetic follow-ups"><h2>Synthetic follow-ups and reminders</h2><strong>{monitoringLabel}</strong><p>In-app simulations only; no SMS, email or push. Missed check-ins never imply recovery. No automatic treatment changes or clinical assessment.</p>
-    {error && <p role="alert">{error}</p>}{!data ? <p>Checking monitoring authorization…</p> : <>{data.authorization_unavailable && <p>Some plans are paused or unavailable because current authorization could not be established.</p>}{!data.plans.length && <p>No authorized follow-up plans. The assigned doctor must define a plan for an exact released fictional case.</p>}{data.plans.map(v => <FollowupPlan key={v.plan.id} session={session} value={v} busy={busy} perform={perform} emergency={text => { setUrgent(true); setData(null); void monitoringRequest(session, '/emergency', AbortSignal.timeout(2000), { message: text }).catch(() => {}); window.dispatchEvent(new CustomEvent('ezcare:case-emergency', { detail: text })) }} />)}</>}
+  return <section className="monitoring" aria-label="Synthetic follow-ups"><h2>Synthetic follow-ups and reminders</h2><strong>{monitoringLabel}</strong><p>In-app simulations only; no SMS, email or push. Missed check-ins never imply recovery. No automatic treatment changes or validated clinical assessment.</p>
+    {error && <p role="alert">{error}</p>}{!data ? <p>Checking monitoring authorization…</p> : <>{data.authorization_unavailable && <p>Some plans are paused or unavailable because current authorization could not be established.</p>}{!data.plans.length && <p>No authorized follow-up plans. The assigned doctor must define a plan for an exact released fictional case.</p>}{data.plans.map(v => <FollowupPlan key={v.plan.id} session={session} end={end} value={v} busy={busy} perform={perform} emergency={text => { setUrgent(true); setData(null); void monitoringRequest(session, '/emergency', AbortSignal.timeout(2000), { message: text }).catch(() => {}); window.dispatchEvent(new CustomEvent('ezcare:case-emergency', { detail: text })) }} />)}</>}
   </section>
 }
 
-function FollowupPlan({ value: v, session, busy, perform, emergency }: { value: MonitoringView; session: Session; busy: boolean; perform: (path: string, body: object) => Promise<void>; emergency: (text: string) => void }) {
+function FollowupPlan({ value: v, session, end, busy, perform, emergency }: { value: MonitoringView; session: Session; end: SessionDenied; busy: boolean; perform: (path: string, body: object) => Promise<void>; emergency: (text: string) => void }) {
   const [consent, setConsent] = useState(false), [notify, setNotify] = useState(false), [targets, setTargets] = useState<AppointmentReference[]>([]), [selected, setSelected] = useState('')
   const patient = session.account.role === 'patient', p = v.plan
   useEffect(() => {
@@ -88,13 +90,16 @@ function FollowupPlan({ value: v, session, busy, perform, emergency }: { value: 
   const base = { expected_revision: p.revision, plan_sha256: p.plan_sha256, confirmed: true }
   function decide(action: string, extra: object = {}) { void perform(`/${p.id}/decision`, { ...base, operation_id: crypto.randomUUID(), action, ...extra }) }
   const terminal = ['completed','cancelled','expired'].includes(p.state)
+  const progress = (v as MonitoringView & { progress?: ProgressReport }).progress
   return <article><h3>Plan {p.id.slice(0,8)} · {p.state} · revision {p.revision}</h3><p>Case {p.case_id.slice(0,8)} · Profile {p.profile_id} · Consent revision {p.consent_revision}</p><p>Doctor-defined every {p.schedule.frequency_minutes} minutes for {p.schedule.duration_minutes} minutes, starting {p.schedule.starts_at} ({p.schedule.timezone}).</p><p>Questions: {p.schedule.questions.map(q => p.question_labels[q]).join(' ')}</p><p>Exact plan hash: <code>{p.plan_sha256}</code></p>{p.reason && <p>Status reason: {p.reason.replaceAll('_',' ')}</p>}
     {patient && !p.consented && !terminal && <><label><input type="checkbox" checked={notify} onChange={e => { setNotify(e.target.checked); setConsent(false) }} />Allow simulated in-app reminders (no external notifications)</label>{p.schedule.reminder_kinds.includes('appointment') && <label>Attach an authorized fictional appointment<select aria-label="Follow-up appointment reference" value={selected} onChange={e => { setSelected(e.target.value); setConsent(false) }}><option value="">Choose an exact appointment</option>{targets.map(t => <option key={t.appointment.id} value={t.appointment.id}>{t.appointment.provider_name} · {t.appointment.slot} · revision {t.appointment.revision}</option>)}</select></label>}
-      <label><input aria-label="Consent to exact follow-up plan" type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />I consent to this exact fictional schedule, questions, selected appointment and storage/retrieval of my synthetic check-ins for this case and session.</label>
+      <label><input aria-label="Consent to exact follow-up plan" type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />I consent to this exact fictional schedule, questions, selected appointment, synthetic check-in storage/retrieval, reported-progress summaries and simulated review alerts for my assigned doctor, for this case and session.</label>
       <button className="button primary" disabled={busy || !consent || p.schedule.reminder_kinds.includes('appointment') && !selected} onClick={() => decide('consent', { in_app_reminders: notify, appointment_target: targets.find(t => t.appointment.id === selected) ?? null })}>Consent to synthetic follow-up</button></>}
     {p.consented && !terminal && <><button className="button secondary" disabled={busy} onClick={() => decide(p.state === 'paused' ? 'resume' : 'pause')}>{p.state === 'paused' ? 'Resume synthetic plan' : 'Pause synthetic plan'}</button><button className="button secondary" disabled={busy} onClick={() => decide('cancel')}>Cancel synthetic plan</button>{patient ? <button className="button secondary" disabled={busy} onClick={() => decide('preferences', { in_app_reminders: !p.in_app_reminders })}>{p.in_app_reminders ? 'Disable in-app reminders' : 'Enable in-app reminders'}</button> : <button className="button secondary" disabled={busy} onClick={() => decide('complete')}>Complete synthetic plan</button>}</>}
     {patient && p.consented && <button className="button secondary" disabled={busy} onClick={() => decide('revoke')}>Revoke follow-up consent and erase check-ins</button>}
     <ul>{v.jobs.map(j => <li key={j.id}>{atTime(j.due_at,p.schedule.timezone)} · {j.state}{v.reminders.includes(j.id) && <p role="status">SIMULATED REMINDER: {p.schedule.reminder_kinds.map(k => k === 'medication' ? 'fictional medication placeholder (no medicine or regimen)' : k === 'appointment' ? 'authorized fictional appointment' : 'synthetic follow-up').join('; ')}. Please complete this fictional check-in.</p>}{patient && ['delivered','suppressed'].includes(j.state) && !terminal && p.state !== 'paused' && <CheckInForm questions={p.question_labels} selected={p.schedule.questions} disabled={busy} send={(status, answers) => { const text = Object.values(answers).join(' '); if (localEmergency(text).urgent) { emergency(text); return } void perform(`/${p.id}/checkins`, { operation_id: crypto.randomUUID(), expected_revision: p.revision, job_id: j.id, status, answers, synthetic: true }) }} />}</li>)}</ul>
+    {progress && <ProgressSummary value={progress} />}
+    {session.account.role === 'doctor' && p.consented && <RecoveryView session={session} planId={p.id} caseId={p.case_id} end={end} />}
     {v.observations.map(o => <p key={o.id}>Synthetic check-in {o.status} · {o.recorded_at} · patient reported, unverified · plan revision {o.source_revision}: {JSON.stringify(o.answers)}</p>)}<p>{v.notice}</p>
   </article>
 }

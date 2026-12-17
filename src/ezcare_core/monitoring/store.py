@@ -16,3 +16,11 @@ class PostgresWorkerStore(PostgresMemoryStore):
 
         # This role can enumerate opaque plan IDs and pause, never read/deliver records.
         return await self.call(Snapshot("", "", "worker", "", 0), None, action, body)
+
+
+class PostgresRecoveryStore(PostgresCareStore):
+    dispatcher = "monitoring_private.recovery_dispatch"
+
+
+class PostgresRecoveryQueue(PostgresWorkerStore):
+    dispatcher = "monitoring_private.recovery_queue"

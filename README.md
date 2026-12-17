@@ -1,5 +1,11 @@
 # EzCare Core
 
+## Reported recovery and simulated escalation — V0.6.2
+
+Patient Chat/Overview now show timestamped reported progress and check-in history, with clinical recovery unknown. The assigned doctor sees private, source-bound synthetic review alerts for reported worsening, potential side effects, repeated missed reports and unresolved concerns. Exact-revision acknowledgement/review/resolution and handoffs reuse the existing case and follow-up controls. No treatment is changed automatically, and missing reports never imply recovery or safety.
+
+[Launch and run the fictional journey](docs/V0_6_2.md): run `.venv\Scripts\python.exe scripts/prepare_recovery.py`, then `.venv\Scripts\python.exe -m ezcare_core.private_chat_demo --monitoring` and the existing frontend. All alerts are simulated in-app; actual clinical execution, external notifications and live providers remain disabled. INR 0. Earlier notes below describe historical milestone gates.
+
 ## Synthetic follow-ups and check-ins — V0.6.1
 
 The existing doctor dashboard, patient Chat and Overview now support doctor-defined fictional follow-up plans, explicit patient/notification consent, PostgreSQL jobs and simulated in-app reminders. Patients submit or decline unverified synthetic check-ins; missed responses never imply recovery. Worker leases, bounded retries and exact-source/session checks preserve safe recovery and pause on authorization loss.

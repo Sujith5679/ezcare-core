@@ -31,6 +31,9 @@ class Monitoring:
         from .worker import LocalWorker
 
         self.worker = LocalWorker(self)
+        from .recovery import Recovery
+
+        self.recovery = Recovery(self)
 
     def blocked(self, caller):
         return self.care.chat._key(caller) in self.interrupted
@@ -218,11 +221,18 @@ class Monitoring:
             "plan": plan,
             "jobs": jobs,
             "observations": fresh["observations"],
+            "progress": self.reported_progress(fresh),
             "reminders": reminders,
             "assessment_enabled": False,
             "external_notifications_enabled": False,
-            "notice": "Missed or declined check-ins are unknown outcomes, never evidence of recovery. Patient reports are unverified; no assessment is performed.",
+            "notice": "Missed or declined check-ins are unknown outcomes, never evidence of recovery. Patient reports are unverified; no clinical conclusion is established.",
         }
+
+    @staticmethod
+    def reported_progress(raw):
+        from .recovery_rules import public_report
+
+        return public_report(raw)
 
     async def listing(self, caller):
         identity = await self.care.identity(caller, ("doctor", "patient"))

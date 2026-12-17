@@ -509,7 +509,7 @@ export const resetChat = (session: Session, conversation_id: string, signal: Abo
   chatRequest('/chat/reset', { method: 'POST', session, body: { conversation_id }, signal })
 
 export async function monitoringRequest<T>(session: Session, path: string, signal: AbortSignal, body?: object): Promise<T> {
-  if (!/^(?:|\/appointment-targets|\/emergency|\/[a-f0-9-]{36}(?:\/decision|\/checkins)?)$/.test(path)) throw new ApiError(502)
+  if (!/^(?:|\/appointment-targets|\/emergency|\/[a-f0-9-]{36}(?:\/decision|\/checkins|\/review|\/alerts)?)$/.test(path)) throw new ApiError(502)
   return request<T>('/monitoring' + path, { session, signal, method: body ? 'POST' : 'GET', body, timeoutMs: 70_000 })
 }
 

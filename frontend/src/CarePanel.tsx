@@ -12,6 +12,17 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
   const [urgent, setUrgent] = useState(false)
   const active = useRef<AbortController | null>(null)
   useEffect(() => {
+    function handoff(event: Event) {
+      const detail = (event as CustomEvent<{caseId:string;kind:string}>).detail
+      const item = data?.cases.find(c => c.id === detail.caseId && c.state === 'assigned' && c.doctor_id === data.actor_id)
+      if (session.account.role !== 'doctor' || !item || urgent) return
+      if (detail.kind === 'consultation') setOpen(item)
+      else document.querySelector(`[data-monitoring-case="${item.id}"]`)?.scrollIntoView({ behavior: 'smooth' })
+    }
+    window.addEventListener('ezcare:monitoring-case-handoff',handoff)
+    return () => window.removeEventListener('ezcare:monitoring-case-handoff',handoff)
+  },[data,session.account.role,urgent])
+  useEffect(() => {
     const controller = new AbortController()
     async function refresh() {
       if (document.visibilityState === 'hidden') return

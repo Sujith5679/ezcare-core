@@ -39,6 +39,7 @@ async def session(request: Request, caller: Verified):
     return {
         **result.model_dump(mode="json"),
         "care_enabled": True,
+        "monitoring_enabled": getattr(request.app.state, "monitoring", None) is not None,
         "appointments_enabled": getattr(request.app.state, "appointments", None) is not None,
     }
 

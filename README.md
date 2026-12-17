@@ -1,5 +1,11 @@
 # EzCare Core
 
+## Synthetic follow-ups and check-ins — V0.6.1
+
+The existing doctor dashboard, patient Chat and Overview now support doctor-defined fictional follow-up plans, explicit patient/notification consent, PostgreSQL jobs and simulated in-app reminders. Patients submit or decline unverified synthetic check-ins; missed responses never imply recovery. Worker leases, bounded retries and exact-source/session checks preserve safe recovery and pause on authorization loss.
+
+[Launch and complete the synthetic follow-up journey](docs/V0_6_1.md). Run `.venv\Scripts\python.exe scripts/prepare_monitoring.py`, then `.venv\Scripts\python.exe -m ezcare_core.private_chat_demo --monitoring`, and the existing frontend. Use distinct signed-in V0.4 identities in separate tabs. All outputs are labelled simulations; no real treatment schedule, SMS, email, push, live provider or clinical execution is enabled. INR 0. Earlier milestone notes below describe their historical gates.
+
 ## Synthetic appointment management — V0.5.2
 
 The existing Chat and patient Overview now support consented fictional appointment proposals, exact-detail confirmation, booking, atomic rescheduling, cancellation and unknown-outcome receipt reconciliation. All outputs say **SIMULATED — NOT A REAL APPOINTMENT.** Real discovery listings get source-backed manual links/contact only. No external booking/contact, payment, reminder, live LLM or clinical action is enabled.

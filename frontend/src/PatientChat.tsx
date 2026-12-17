@@ -18,6 +18,8 @@ import type { DiscoveryCommand } from './api/client'
 import { DiscoveryAnswer, DiscoveryControls } from './DiscoveryView'
 import { Appointments } from './Appointments'
 import { interruptAppointments } from './api/appointments'
+import { MonitoringPanel } from './Monitoring'
+import { monitoringRequest } from './api/client'
 
 const starters = [
   'How do I update my profile?',
@@ -110,6 +112,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
         catch { /* The offline escalation floor and fixed guidance remain available. */ }
       }
       if (screened.urgent && !controller.signal.aborted) {
+        if (history?.monitoring_enabled) void monitoringRequest(session, '/emergency', AbortSignal.timeout(2000), { message: message.message }).catch(() => {})
         if (history?.appointments_enabled) void interruptAppointments(session, message.message)
         if (history?.care_enabled) window.dispatchEvent(new CustomEvent('ezcare:case-emergency', { detail: message.message }))
         setUrgent(screened); setPending(null); setMemoryView(null); setReportRefs([])
@@ -319,6 +322,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
         {session.account.role === 'doctor' && !urgent && openDraft && <ClinicalDraftView reference={openDraft} session={session} end={end} close={() => setOpenDraft(null)} careEnabled={history.care_enabled} />}
         {session.account.role === 'patient' && history.care_enabled && !urgent && <CarePanel session={session} end={end} />}
         {session.account.role === 'patient' && history.appointments_enabled && !urgent && <Appointments session={session} selection={history.discovery} end={end} disabled={activity !== 'idle' || pending !== null} />}
+        {session.account.role !== 'admin' && history.monitoring_enabled && !urgent && <MonitoringPanel session={session} end={end} />}
         <form className="chat-form" onSubmit={submit}>
           <label htmlFor="chat-message">Your message</label>
           <textarea id="chat-message" ref={textbox} maxLength={maxChatMessage} rows={2} value={draft}

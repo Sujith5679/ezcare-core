@@ -24,6 +24,7 @@ from ezcare_core.api.errors import (
     service_error,
     validation_error,
 )
+from ezcare_core.api.monitoring import router as monitoring_router
 from ezcare_core.api.safety import router as safety_router
 from ezcare_core.api.v1 import router
 from ezcare_core.chat import ChatService, Supervisor
@@ -49,6 +50,7 @@ def create_app(
     care_factory: Callable | None = None,
     discovery_factory: Callable | None = None,
     appointment_factory: Callable | None = None,
+    monitoring_factory: Callable | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -92,10 +94,20 @@ def create_app(
                 appointment_factory(service, app.state.chat) if appointment_factory else None
             )
             app.state.chat._supervisor.appointments = app.state.appointments
+            app.state.monitoring = (
+                monitoring_factory(app.state.care, app.state.appointments)
+                if monitoring_factory and app.state.care
+                else None
+            )
+            app.state.chat._supervisor.monitoring = app.state.monitoring
+            if app.state.monitoring:
+                app.state.monitoring.worker.start()
             if app.state.care and documents:
                 documents.on_invalidate_async = app.state.care.invalidate_document
 
         async def disconnect():
+            if app.state.monitoring:
+                await app.state.monitoring.close()
             if app.state.care:
                 await app.state.care.close()
             if app.state.clinical_memory:
@@ -143,6 +155,7 @@ def create_app(
     app.include_router(chat_router)
     app.include_router(care_router)
     app.include_router(appointments_router)
+    app.include_router(monitoring_router)
     app.include_router(memory_router)
     app.include_router(safety_router)
     app.include_router(documents_router)

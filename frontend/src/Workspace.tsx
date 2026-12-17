@@ -6,6 +6,7 @@ import { Arrow, Icon, Link, Messages, useRequestSignal } from './ui'
 import type { Navigate } from './ui'
 import { CarePanel } from './CarePanel'
 import { Appointments } from './Appointments'
+import { MonitoringPanel } from './Monitoring'
 
 const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin' }
 
@@ -43,6 +44,7 @@ export function PrivilegedWorkspace({ role, go, session, end }: { role: 'doctor'
       <Link to="/chat" go={go} className="button secondary">Open private sandbox chat <Arrow /></Link>
     </section>
     {session.care_enabled && <CarePanel session={session} end={end} />}
+    {session.monitoring_enabled && session.account.role === 'doctor' && <MonitoringPanel session={session} end={end} />}
   </WorkspaceLayout>
 }
 
@@ -101,6 +103,7 @@ export function PatientWorkspace({ session, path, go, end }: {
       </div>
       {session.care_enabled && <CarePanel session={session} end={end} />}
       {session.appointments_enabled && <Appointments session={session} end={end} disabled={false} />}
+      {session.monitoring_enabled && <MonitoringPanel session={session} end={end} />}
     </>
   }
   return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)}>{view}</WorkspaceLayout>

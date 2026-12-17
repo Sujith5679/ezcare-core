@@ -147,6 +147,7 @@ class ChatReply(BaseModel):
         "clinical_draft",
         "discovery",
         "appointment",
+        "monitoring",
     ]
     intent: ChatIntent | None = None
     topic: HelpTopic | None = None
@@ -214,6 +215,7 @@ class ChatHistory(BaseModel):
     care_enabled: bool = False
     discovery_enabled: bool = False
     appointments_enabled: bool = False
+    monitoring_enabled: bool = False
     discovery: DiscoveryResult | None = None
 
 
@@ -234,6 +236,7 @@ class SupervisorState(TypedDict):
     discovery_requested: NotRequired[bool]
     discovery_text: NotRequired[str]
     appointment_requested: NotRequired[bool]
+    monitoring_requested: NotRequired[bool]
 
 
 @dataclass(frozen=True)
@@ -319,9 +322,12 @@ class Supervisor:
         self.draft_agent = draft_agent
         self.discovery = discovery
         self.appointments = None
+        self.monitoring = None
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         async def classify(state: SupervisorState) -> dict:
+            if state.get("monitoring_requested"):
+                return {"intent": ChatIntent.MONITORING}
             if state.get("appointment_requested"):
                 return {"intent": ChatIntent.HEALTHCARE_DISCOVERY}
             if state.get("discovery_requested"):
@@ -350,6 +356,9 @@ class Supervisor:
             return {"reply": _expected_reply(state)}
 
         def validate(state: SupervisorState) -> dict:
+            if state.get("monitoring_requested") and not state["urgent"]:
+                reply = state.get("reply")
+                return {"reply": reply if reply and reply.kind == "monitoring" else None}
             if state.get("appointment_requested") and not state["urgent"]:
                 reply = state.get("reply")
                 return {"reply": reply if reply and reply.kind == "appointment" else None}
@@ -541,6 +550,18 @@ class Supervisor:
             }
 
         graph = StateGraph(SupervisorState, context_schema=ChatRun)
+
+        async def monitor(state: SupervisorState, runtime) -> dict:
+            await self.monitoring.care.identity(runtime.context.caller, ("patient", "doctor"))
+            return {
+                "reply": ChatReply(
+                    kind="monitoring",
+                    intent=ChatIntent.MONITORING,
+                    message="Open Synthetic follow-ups below. Only the assigned fictional doctor defines schedules. Patients explicitly consent, choose in-app reminders and report synthetic check-ins. Missed answers never imply recovery; no treatment changes or assessment are performed.",
+                )
+            }
+
+        graph.add_node("monitoring", monitor)
         graph.add_node("appointment", appointment)
         graph.add_node("screen", screen)
         graph.add_node("classify", classify)
@@ -570,7 +591,9 @@ class Supervisor:
         graph.add_conditional_edges(
             "classify",
             lambda state: (
-                "appointment"
+                "monitoring"
+                if state.get("monitoring_requested")
+                else "appointment"
                 if state.get("appointment_requested")
                 else "discovery"
                 if state.get("discovery_requested")
@@ -589,6 +612,7 @@ class Supervisor:
                 else routes.get(state.get("intent"), "fallback")
             ),
             [
+                "monitoring",
                 "appointment",
                 "application_help",
                 "unsupported",
@@ -604,6 +628,7 @@ class Supervisor:
             ],
         )
         for node in (
+            "monitoring",
             "appointment",
             "application_help",
             "capability_unavailable",
@@ -646,8 +671,18 @@ class Supervisor:
         # Emergency interruption precedes every agent, consent question and model call.
         if state["urgent"]:
             return _expected_reply(state)
+        wants_monitoring = (
+            self.monitoring is not None
+            and re.search(_INTENT_CUES[ChatIntent.MONITORING], text, re.I) is not None
+            and discovery_command is None
+            and intake_action is None
+            and document_id is None
+        )
+        if wants_monitoring:
+            state["monitoring_requested"] = True
         wants_appointment = (
-            self.appointments is not None
+            not wants_monitoring
+            and self.appointments is not None
             and re.search(
                 r"\b(?:appointments?|book(?:ing)?|reschedul\w*|cancel (?:my |the )?booking)\b",
                 text,
@@ -662,6 +697,7 @@ class Supervisor:
             state["appointment_requested"] = True
         wants_discovery = (
             not wants_appointment
+            and not wants_monitoring
             and self.discovery is not None
             and self.discovery.enabled
             and (discovery_command is not None or self.discovery.routes(text, discovery_state))
@@ -691,6 +727,7 @@ class Supervisor:
                 intake_action = "continue"
         wants_intake = (
             not wants_discovery
+            and not wants_monitoring
             and not wants_appointment
             and (
                 intake_action is not None
@@ -842,7 +879,11 @@ class Supervisor:
                     )
             return result.get("reply")
         except ServiceError:
-            if state.get("discovery_requested") or state.get("appointment_requested"):
+            if (
+                state.get("discovery_requested")
+                or state.get("appointment_requested")
+                or state.get("monitoring_requested")
+            ):
                 raise
             return None
         except Exception:
@@ -954,6 +995,8 @@ class ChatService:
                 text if intake.pending == "location" else intake.facts["location"].value or ""
             )
         signals = contextual_screen(text, symptoms, location)
+        if signals and getattr(self._supervisor, "monitoring", None):
+            self._supervisor.monitoring.interrupt(caller, text)
         if signals and getattr(self._supervisor, "appointments", None):
             self._supervisor.appointments.interrupt(caller)
         return (
@@ -1003,6 +1046,7 @@ class ChatService:
             care_enabled=getattr(self, "care_enabled", False),
             discovery_enabled=getattr(self._supervisor, "discovery", None) is not None,
             appointments_enabled=getattr(self._supervisor, "appointments", None) is not None,
+            monitoring_enabled=getattr(self._supervisor, "monitoring", None) is not None,
             discovery=conversation.discovery,
         )
 

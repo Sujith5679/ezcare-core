@@ -153,12 +153,19 @@ def demo_agent(service):
 
 
 def demo_app(
-    service=None, *, memory_store=None, care_store=None, discovery=None, appointment_store=None
+    service=None,
+    *,
+    memory_store=None,
+    care_store=None,
+    discovery=None,
+    appointment_store=None,
+    monitoring_store=None,
 ):
     from .appointments.service import Appointments
     from .care.service import Care
     from .clinical_memory.service import ClinicalMemory
     from .discovery.service import DiscoveryAgent
+    from .monitoring.service import Monitoring
 
     return create_app(
         AppSettings(_env_file=None),
@@ -178,6 +185,11 @@ def demo_app(
         discovery_factory=lambda service: discovery or DiscoveryAgent(),
         appointment_factory=(lambda service, chat: Appointments(service, chat, appointment_store))
         if appointment_store is not None
+        else None,
+        monitoring_factory=(
+            lambda care, appointments: Monitoring(care, appointments, monitoring_store)
+        )
+        if monitoring_store is not None
         else None,
     )
 
@@ -204,11 +216,18 @@ def main():
         help="Enable consented synthetic PostgreSQL appointments with distinct fictional identities",
     )
     parser.add_argument(
+        "--monitoring",
+        action="store_true",
+        help="Enable synthetic doctor-defined follow-ups and bounded local reminder worker; implies --care",
+    )
+    parser.add_argument(
         "--live-discovery-smoke",
         action="store_true",
         help="Operator-authorized 15-minute, three-request public Connaught Place hospital smoke only",
     )
     args = parser.parse_args()
+    if args.monitoring:
+        args.care = True
     if args.care:
         args.memory = True
     store = actor = None
@@ -245,6 +264,11 @@ def main():
         from .appointments.store import PostgresAppointmentStore
 
         appointment_store = PostgresAppointmentStore()
+    monitoring_store = None
+    if args.monitoring:
+        from .monitoring.store import PostgresMonitoringStore
+
+        monitoring_store = PostgresMonitoringStore()
     print(
         "PRIVATE SANDBOX: simulated staff/MFA, synthetic clinical evidence, offline Gateway. Public discovery is separately gated."
     )
@@ -271,6 +295,7 @@ def main():
             care_store=care_store,
             discovery=discovery,
             appointment_store=appointment_store,
+            monitoring_store=monitoring_store,
         ),
         host="127.0.0.1",
         port=8000,

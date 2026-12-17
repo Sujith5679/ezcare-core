@@ -3,6 +3,7 @@ import { ApiError, careRequest, getCareState, sessionDenied } from './api/client
 import type { CareCase, CareDoctor, CareMatches, CareState, Session, SessionDenied } from './api/client'
 import { emergencyGuidance } from './safety'
 import { CaseReviewView } from './CaseReviewView'
+import { DoctorMonitoring } from './Monitoring'
 
 export function CarePanel({ session, end }: { session: Session; end: SessionDenied }) {
   const [data, setData] = useState<CareState | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
@@ -77,6 +78,7 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
       {!data.cases.length && <p>No assigned cases or source offers.</p>}
       {data.cases.map(c => <article key={c.id}><p>Case {c.id} · {c.state} · assignment revision {c.revision} · draft version {c.target.version}</p>
         {c.doctor_id === data.actor_id && c.state === 'assigned' ? <button type="button" className="button secondary" onClick={() => setOpen(c)}>Open assigned synthetic case {c.id.slice(0, 8)}</button> : <p>Source-offer metadata only. Clinical case access requires explicit assignment to you.</p>}
+        {session.monitoring_enabled && c.doctor_id === data.actor_id && c.state === 'assigned' && <DoctorMonitoring session={session} value={c} />}
       </article>)}
     </section>}
     {open && <button type="button" className="button secondary" onClick={() => setOpen(null)}>Close assigned case review</button>}

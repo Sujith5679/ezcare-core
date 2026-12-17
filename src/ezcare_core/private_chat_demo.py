@@ -152,7 +152,10 @@ def demo_agent(service):
     )
 
 
-def demo_app(service=None, *, memory_store=None, care_store=None, discovery=None):
+def demo_app(
+    service=None, *, memory_store=None, care_store=None, discovery=None, appointment_store=None
+):
+    from .appointments.service import Appointments
     from .care.service import Care
     from .clinical_memory.service import ClinicalMemory
     from .discovery.service import DiscoveryAgent
@@ -173,6 +176,9 @@ def demo_app(service=None, *, memory_store=None, care_store=None, discovery=None
         if care_store is not None
         else None,
         discovery_factory=lambda service: discovery or DiscoveryAgent(),
+        appointment_factory=(lambda service, chat: Appointments(service, chat, appointment_store))
+        if appointment_store is not None
+        else None,
     )
 
 
@@ -191,6 +197,11 @@ def main():
         "--care",
         action="store_true",
         help="Enable distinct synthetic patient/doctor/admin case journey",
+    )
+    parser.add_argument(
+        "--appointments",
+        action="store_true",
+        help="Enable consented synthetic PostgreSQL appointments with distinct fictional identities",
     )
     parser.add_argument(
         "--live-discovery-smoke",
@@ -223,21 +234,30 @@ def main():
             "READ-ONLY DISCOVERY SMOKE: requires owner authorization; Connaught Place public centre, hospitals, 3 km; at most 3 public HTTP requests/3 MiB, 15-minute permit. Explicit live-search checkbox required. No clinical data sent."
         )
     care_store = None
-    if args.care:
+    appointment_store = None
+    if args.care or args.appointments:
         from .care.demo import SyntheticIdentities
         from .care.store import PostgresCareStore
 
         service = SyntheticIdentities()
-        care_store = PostgresCareStore()
+        care_store = PostgresCareStore() if args.care else None
+    if args.appointments:
+        from .appointments.store import PostgresAppointmentStore
+
+        appointment_store = PostgresAppointmentStore()
     print(
         "PRIVATE SANDBOX: simulated staff/MFA, synthetic clinical evidence, offline Gateway. Public discovery is separately gated."
     )
     print(
-        ("Isolated synthetic PostgreSQL memory enabled. " if args.memory else "No database. ")
+        (
+            "Isolated synthetic PostgreSQL storage enabled. "
+            if args.memory or args.appointments
+            else "No database. "
+        )
         + "No real corpus retrieval, actual clinical execution or live LLM provider. Session lasts 10 minutes."
     )
     print("Paste this ephemeral token into Private staff sandbox on the sign-in page:")
-    if args.care:
+    if args.care or args.appointments:
         for name, (person, role) in service.people.items():
             print(f"SYNTHETIC {name} ({role}) token: {person.token}")
             if role == "patient":
@@ -245,7 +265,13 @@ def main():
     else:
         print(service.token)
     uvicorn.run(
-        demo_app(service, memory_store=store, care_store=care_store, discovery=discovery),
+        demo_app(
+            service,
+            memory_store=store,
+            care_store=care_store,
+            discovery=discovery,
+            appointment_store=appointment_store,
+        ),
         host="127.0.0.1",
         port=8000,
         access_log=False,

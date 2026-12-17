@@ -1,5 +1,11 @@
 # EzCare Core
 
+## Synthetic appointment management — V0.5.2
+
+The existing Chat and patient Overview now support consented fictional appointment proposals, exact-detail confirmation, booking, atomic rescheduling, cancellation and unknown-outcome receipt reconciliation. All outputs say **SIMULATED — NOT A REAL APPOINTMENT.** Real discovery listings get source-backed manual links/contact only. No external booking/contact, payment, reminder, live LLM or clinical action is enabled.
+
+[Launch and complete the appointment journey](docs/V0_5_2.md). From Core run `.venv\Scripts\python.exe scripts/prepare_appointments.py`, then `.venv\Scripts\python.exe -m ezcare_core.private_chat_demo --appointments`; start the existing frontend with `npm.cmd run dev -- --host 127.0.0.1`. On sign-in select **V0.5 synthetic appointment patient** and use the launcher's patient token. This uses the existing isolated PostgreSQL container and preserves its volume. INR 0; V0.5 synthetic foundation ready for owner review. No further live discovery attempt, V0.6, commit or push. Earlier milestone notes below describe their historical gates.
+
 ## Read-only healthcare discovery — V0.5.1
 
 The existing chatbot now finds and ranks hospital, clinic and doctor/practice listings using explicit public location, radius, specialty, language, budget and accessibility preferences. It explains matches and unknowns, displays source/timestamp/attribution cards, and records an explicit preferred selection with a non-executing appointment handoff. Discovery is separate from clinical memory and case assignment.

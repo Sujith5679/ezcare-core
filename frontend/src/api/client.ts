@@ -54,7 +54,7 @@ export type Account = {
   status: 'active'
   assurance_level: 'aal1' | 'aal2'
 }
-export type Session = { access_token: string; expires_at: number; account: Account; care_enabled?: boolean }
+export type Session = { access_token: string; expires_at: number; account: Account; care_enabled?: boolean; appointments_enabled?: boolean }
 export type ProfileInput = { display_name: string; date_of_birth: string; preferred_language: 'en' }
 export type Profile = ProfileInput & { id: string }
 export type ConsentAction = 'grant' | 'revoke'
@@ -166,7 +166,7 @@ export const changeConsent = (session: Session, action: ConsentAction, body: Con
 export const maxChatMessage = 1000
 
 export type ChatReply = {
-  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake' | 'triage' | 'clinical_draft' | 'discovery'
+  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake' | 'triage' | 'clinical_draft' | 'discovery' | 'appointment'
   message: string
   knowledge?: GroundedAnswer | null
   medication?: MedicationResult | null
@@ -406,7 +406,7 @@ function validReport(r: ReportResult): boolean {
   } catch { return false }
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
-export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean; discovery_enabled?: boolean; discovery?: DiscoveryResult | null }
+export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean; appointments_enabled?: boolean; discovery_enabled?: boolean; discovery?: DiscoveryResult | null }
 export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue' | 'triage' | 'draft'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number; report_context?: ReportReference[]; discovery_command?: DiscoveryCommand }
 
 export type DiscoveryPreferences = { place?: string | null; latitude?: number | null; longitude?: number | null; radius_km?: number | null; kinds: ('hospital' | 'clinic' | 'doctor')[]; specialty?: string | null; language?: string | null; budget_inr?: number | null; wheelchair?: boolean | null; preferred_id?: string | null; live?: boolean }
@@ -483,7 +483,7 @@ async function chatRequest(path: string, options: RequestOptions): Promise<ChatH
       (history.intake != null && !(sessionIsStaff(options.session) && validIntake(history.intake))) ||
       !history.turns.every(turn => turn && typeof turn.turn_id === 'string' &&
         typeof turn.message === 'string' && turn.reply && typeof turn.reply.message === 'string' &&
-        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake', 'triage', 'clinical_draft', 'discovery'].includes(turn.reply.kind) &&
+        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake', 'triage', 'clinical_draft', 'discovery', 'appointment'].includes(turn.reply.kind) &&
         (turn.reply.kind === 'discovery' ? validDiscovery(turn.reply.discovery!) : !turn.reply.discovery) &&
         (turn.reply.kind === 'clinical_draft' ? sessionIsDoctor(options.session) && validDraftOutcome(turn.reply.draft!) : !turn.reply.draft) &&
         (turn.reply.kind === 'triage' ? sessionIsStaff(options.session) && validTriage(turn.reply.triage!) : !turn.reply.triage) &&
@@ -507,6 +507,12 @@ export const sendChat = (session: Session, body: ChatMessage, signal: AbortSigna
 
 export const resetChat = (session: Session, conversation_id: string, signal: AbortSignal) =>
   chatRequest('/chat/reset', { method: 'POST', session, body: { conversation_id }, signal })
+
+export async function attachAppointmentSession(token: string, signal: AbortSignal): Promise<Session> {
+  const session = await request<Session>('/appointments/session', { method: 'POST', session: { access_token: token } as Session, signal })
+  if (session.appointments_enabled !== true || session.access_token !== token || session.account?.role !== 'patient' || session.account.status !== 'active' || !['aal1', 'aal2'].includes(session.account.assurance_level)) throw new ApiError(502)
+  return session
+}
 
 export type DraftReference = { id: string; version: number; content_sha256: string; expires_at: number }
 export type DraftOutcome = { status: 'generated' | 'abstained'; reference: DraftReference | null; missing_information: string[]; uncertainty: string[]; patient_delivery_enabled: false }

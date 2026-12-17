@@ -5,6 +5,7 @@ import type { ConsentAction, ConsentChange, ConsentHistory, Profile, Role, Sessi
 import { Arrow, Icon, Link, Messages, useRequestSignal } from './ui'
 import type { Navigate } from './ui'
 import { CarePanel } from './CarePanel'
+import { Appointments } from './Appointments'
 
 const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin' }
 
@@ -99,6 +100,7 @@ export function PatientWorkspace({ session, path, go, end }: {
         </section>
       </div>
       {session.care_enabled && <CarePanel session={session} end={end} />}
+      {session.appointments_enabled && <Appointments session={session} end={end} disabled={false} />}
     </>
   }
   return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)}>{view}</WorkspaceLayout>

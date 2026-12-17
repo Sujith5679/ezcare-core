@@ -146,6 +146,7 @@ class ChatReply(BaseModel):
         "triage",
         "clinical_draft",
         "discovery",
+        "appointment",
     ]
     intent: ChatIntent | None = None
     topic: HelpTopic | None = None
@@ -212,6 +213,7 @@ class ChatHistory(BaseModel):
     drafts_enabled: bool = False
     care_enabled: bool = False
     discovery_enabled: bool = False
+    appointments_enabled: bool = False
     discovery: DiscoveryResult | None = None
 
 
@@ -231,6 +233,7 @@ class SupervisorState(TypedDict):
     draft_requested: NotRequired[bool]
     discovery_requested: NotRequired[bool]
     discovery_text: NotRequired[str]
+    appointment_requested: NotRequired[bool]
 
 
 @dataclass(frozen=True)
@@ -315,9 +318,12 @@ class Supervisor:
         self.triage = triage
         self.draft_agent = draft_agent
         self.discovery = discovery
+        self.appointments = None
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         async def classify(state: SupervisorState) -> dict:
+            if state.get("appointment_requested"):
+                return {"intent": ChatIntent.HEALTHCARE_DISCOVERY}
             if state.get("discovery_requested"):
                 return {"intent": ChatIntent.HEALTHCARE_DISCOVERY}
             if state.get("draft_requested"):
@@ -344,6 +350,9 @@ class Supervisor:
             return {"reply": _expected_reply(state)}
 
         def validate(state: SupervisorState) -> dict:
+            if state.get("appointment_requested") and not state["urgent"]:
+                reply = state.get("reply")
+                return {"reply": reply if reply and reply.kind == "appointment" else None}
             if state.get("discovery_requested") and not state["urgent"]:
                 reply = state.get("reply")
                 return {
@@ -523,7 +532,16 @@ class Supervisor:
                 )
             }
 
+        async def appointment(state: SupervisorState, runtime) -> dict:
+            message = await self.appointments.respond_chat(runtime.context.caller)
+            return {
+                "reply": ChatReply(
+                    kind="appointment", intent=ChatIntent.HEALTHCARE_DISCOVERY, message=message
+                )
+            }
+
         graph = StateGraph(SupervisorState, context_schema=ChatRun)
+        graph.add_node("appointment", appointment)
         graph.add_node("screen", screen)
         graph.add_node("classify", classify)
         graph.add_node("application_help", respond)
@@ -552,7 +570,9 @@ class Supervisor:
         graph.add_conditional_edges(
             "classify",
             lambda state: (
-                "discovery"
+                "appointment"
+                if state.get("appointment_requested")
+                else "discovery"
                 if state.get("discovery_requested")
                 else "clinical_draft"
                 if state.get("draft_requested")
@@ -569,6 +589,7 @@ class Supervisor:
                 else routes.get(state.get("intent"), "fallback")
             ),
             [
+                "appointment",
                 "application_help",
                 "unsupported",
                 "capability_unavailable",
@@ -583,6 +604,7 @@ class Supervisor:
             ],
         )
         for node in (
+            "appointment",
             "application_help",
             "capability_unavailable",
             "unsupported",
@@ -624,8 +646,23 @@ class Supervisor:
         # Emergency interruption precedes every agent, consent question and model call.
         if state["urgent"]:
             return _expected_reply(state)
+        wants_appointment = (
+            self.appointments is not None
+            and re.search(
+                r"\b(?:appointments?|book(?:ing)?|reschedul\w*|cancel (?:my |the )?booking)\b",
+                text,
+                re.I,
+            )
+            is not None
+            and discovery_command is None
+            and intake_action is None
+            and document_id is None
+        )
+        if wants_appointment:
+            state["appointment_requested"] = True
         wants_discovery = (
-            self.discovery is not None
+            not wants_appointment
+            and self.discovery is not None
             and self.discovery.enabled
             and (discovery_command is not None or self.discovery.routes(text, discovery_state))
             and intake_action is None
@@ -652,24 +689,28 @@ class Supervisor:
                 intake_action = "summary"
             elif re.fullmatch(r"(?:continue|resume)(?: intake)?[.!? ]*", text, re.I):
                 intake_action = "continue"
-        wants_intake = not wants_discovery and (
-            intake_action is not None
-            or (
-                intake_state is not None
-                and (
-                    intake_state.status == "collecting"
-                    or re.match(r"(?:correct|clarify|actually)\s+[a-z_ ]+:", text, re.I)
-                    or (
-                        hasattr(self.intake, "routes_correction")
-                        and self.intake.routes_correction(text)
+        wants_intake = (
+            not wants_discovery
+            and not wants_appointment
+            and (
+                intake_action is not None
+                or (
+                    intake_state is not None
+                    and (
+                        intake_state.status == "collecting"
+                        or re.match(r"(?:correct|clarify|actually)\s+[a-z_ ]+:", text, re.I)
+                        or (
+                            hasattr(self.intake, "routes_correction")
+                            and self.intake.routes_correction(text)
+                        )
                     )
-                )
-                and document_id is None
-                and ChatIntent.APPLICATION_ASSISTANCE not in state["cues"]
-                and not re.match(
-                    r"(?:what (?:is|are)|tell me about|explain|SYNTHETIC RX:|review .*report)\b",
-                    text,
-                    re.I,
+                    and document_id is None
+                    and ChatIntent.APPLICATION_ASSISTANCE not in state["cues"]
+                    and not re.match(
+                        r"(?:what (?:is|are)|tell me about|explain|SYNTHETIC RX:|review .*report)\b",
+                        text,
+                        re.I,
+                    )
                 )
             )
         )
@@ -801,7 +842,7 @@ class Supervisor:
                     )
             return result.get("reply")
         except ServiceError:
-            if state.get("discovery_requested"):
+            if state.get("discovery_requested") or state.get("appointment_requested"):
                 raise
             return None
         except Exception:
@@ -913,6 +954,8 @@ class ChatService:
                 text if intake.pending == "location" else intake.facts["location"].value or ""
             )
         signals = contextual_screen(text, symptoms, location)
+        if signals and getattr(self._supervisor, "appointments", None):
+            self._supervisor.appointments.interrupt(caller)
         return (
             ChatReply(kind="emergency", message=_EMERGENCY, emergency_signals=signals)
             if signals
@@ -959,6 +1002,7 @@ class ChatService:
             drafts_enabled=self.drafts is not None and conversation.clinician_allowed,
             care_enabled=getattr(self, "care_enabled", False),
             discovery_enabled=getattr(self._supervisor, "discovery", None) is not None,
+            appointments_enabled=getattr(self._supervisor, "appointments", None) is not None,
             discovery=conversation.discovery,
         )
 

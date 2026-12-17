@@ -36,7 +36,11 @@ async def session(request: Request, caller: Verified):
         expires_at=caller.claims.exp,
         account=await service.service.account(caller),
     )
-    return {**result.model_dump(mode="json"), "care_enabled": True}
+    return {
+        **result.model_dump(mode="json"),
+        "care_enabled": True,
+        "appointments_enabled": getattr(request.app.state, "appointments", None) is not None,
+    }
 
 
 @router.get("/state")

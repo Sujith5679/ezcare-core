@@ -11,6 +11,7 @@ from httpx2 import AsyncBaseTransport
 from starlette.exceptions import HTTPException
 
 from ezcare_core.ai import AIService
+from ezcare_core.api.appointments import router as appointments_router
 from ezcare_core.api.care import router as care_router
 from ezcare_core.api.chat import router as chat_router
 from ezcare_core.api.clinical_memory import router as memory_router
@@ -47,6 +48,7 @@ def create_app(
     draft_factory: Callable | None = None,
     care_factory: Callable | None = None,
     discovery_factory: Callable | None = None,
+    appointment_factory: Callable | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -86,6 +88,10 @@ def create_app(
                 app.state.chat.on_forget = documents.forget_key
             app.state.care = care_factory(service, app.state.chat) if care_factory else None
             app.state.chat.care_enabled = app.state.care is not None
+            app.state.appointments = (
+                appointment_factory(service, app.state.chat) if appointment_factory else None
+            )
+            app.state.chat._supervisor.appointments = app.state.appointments
             if app.state.care and documents:
                 documents.on_invalidate_async = app.state.care.invalidate_document
 
@@ -136,6 +142,7 @@ def create_app(
     app.include_router(router)
     app.include_router(chat_router)
     app.include_router(care_router)
+    app.include_router(appointments_router)
     app.include_router(memory_router)
     app.include_router(safety_router)
     app.include_router(documents_router)

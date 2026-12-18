@@ -47,14 +47,14 @@ export async function checkBackendHealth(signal: AbortSignal): Promise<void> {
   }
 }
 
-export type Role = 'patient' | 'doctor' | 'admin'
+export type Role = 'patient' | 'doctor' | 'admin' | 'caregiver'
 export type Account = {
   account_id: string
   role: Role
   status: 'active'
   assurance_level: 'aal1' | 'aal2'
 }
-export type Session = { access_token: string; expires_at: number; account: Account; care_enabled?: boolean; appointments_enabled?: boolean; monitoring_enabled?: boolean }
+export type Session = { access_token: string; expires_at: number; account: Account; care_enabled?: boolean; appointments_enabled?: boolean; monitoring_enabled?: boolean; family_enabled?: boolean; family_context?: string | null; family_revision?: number }
 export type ProfileInput = { display_name: string; date_of_birth: string; preferred_language: 'en' }
 export type Profile = ProfileInput & { id: string }
 export type ConsentAction = 'grant' | 'revoke'
@@ -99,6 +99,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const headers = new Headers({ Accept: 'application/json' })
   if (body) headers.set('Content-Type', 'application/json')
   if (session) headers.set('Authorization', `Bearer ${session.access_token}`)
+  if (session?.family_context) headers.set('X-EzCare-Profile-Context', session.family_context)
   let response: Response
   try {
     response = await fetch(endpoint(path), {
@@ -116,6 +117,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   } catch {
     throw new ApiError(502)
   }
+}
+
+export const familyRequest = <T,>(session: Session, path: string, signal: AbortSignal, body?: object) => request<T>(`/family${path}`, { session, signal, timeoutMs: path === '/emergency' ? 7000 : 70_000, ...(body ? { method: 'POST', body } : {}) })
+export async function attachFamilySession(token: string, signal: AbortSignal): Promise<Session> {
+  const s = await familyRequest<Session>({ access_token: token } as Session, '/session', signal, {})
+  if (s.family_enabled !== true || s.access_token !== token || s.account?.status !== 'active' || !['patient','caregiver','doctor','admin'].includes(s.account.role) || !['aal1','aal2'].includes(s.account.assurance_level) || ['doctor','admin'].includes(s.account.role) && s.account.assurance_level !== 'aal2') throw new ApiError(403)
+  return s
 }
 
 export const sendCode = (email: string, signal: AbortSignal) =>

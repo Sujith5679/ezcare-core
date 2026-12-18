@@ -22,7 +22,7 @@ export function validAppointments(v: AppointmentWorkspace): boolean {
 export async function appointmentRequest(session: Session, signal: AbortSignal, path = '', body?: object): Promise<AppointmentWorkspace> {
   const origin = new URL(import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000')
   if (!['http:', 'https:'].includes(origin.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname) || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash || !['', '/consent', '/proposals', '/confirm', '/reconcile'].includes(path)) throw new ApiError(502)
-  const response = await fetch(new URL('/api/v1/appointments' + path, origin), { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${session.access_token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), credentials: 'omit', cache: 'no-store', redirect: 'error' })
+  const response = await fetch(new URL('/api/v1/appointments' + path, origin), { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${session.access_token}`, ...(session.family_context ? { 'X-EzCare-Profile-Context': session.family_context } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), credentials: 'omit', cache: 'no-store', redirect: 'error' })
   if (!response.ok) throw new ApiError(response.status)
   const value = await response.json() as AppointmentWorkspace
   if (!validAppointments(value)) throw new ApiError(502)
@@ -33,5 +33,5 @@ export async function interruptAppointments(session: Session, message: string) {
   // Best effort latch; fixed emergency guidance never waits for this call.
   const origin = new URL(import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000')
   if (!['http:', 'https:'].includes(origin.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname) || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) return
-  await fetch(new URL('/api/v1/appointments/emergency', origin), { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }), signal: AbortSignal.timeout(2000), credentials: 'omit', cache: 'no-store', redirect: 'error' }).catch(() => {})
+  await fetch(new URL('/api/v1/appointments/emergency', origin), { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, ...(session.family_context ? { 'X-EzCare-Profile-Context': session.family_context } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify({ message }), signal: AbortSignal.timeout(2000), credentials: 'omit', cache: 'no-store', redirect: 'error' }).catch(() => {})
 }

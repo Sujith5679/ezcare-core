@@ -160,11 +160,13 @@ def demo_app(
     discovery=None,
     appointment_store=None,
     monitoring_store=None,
+    family_store=None,
 ):
     from .appointments.service import Appointments
     from .care.service import Care
     from .clinical_memory.service import ClinicalMemory
     from .discovery.service import DiscoveryAgent
+    from .family.service import Family
     from .monitoring.service import Monitoring
 
     return create_app(
@@ -190,6 +192,11 @@ def demo_app(
             lambda care, appointments: Monitoring(care, appointments, monitoring_store)
         )
         if monitoring_store is not None
+        else None,
+        family_factory=(
+            lambda service, chat, monitoring: Family(service, chat, monitoring, family_store)
+        )
+        if family_store is not None
         else None,
     )
 
@@ -225,7 +232,14 @@ def main():
         action="store_true",
         help="Operator-authorized 15-minute, three-request public Connaught Place hospital smoke only",
     )
+    parser.add_argument(
+        "--family",
+        action="store_true",
+        help="Enable isolated family profiles, scoped caregivers and simulated contacts; implies --monitoring --appointments",
+    )
     args = parser.parse_args()
+    if args.family:
+        args.monitoring = args.appointments = True
     if args.monitoring:
         args.care = True
     if args.care:
@@ -258,7 +272,7 @@ def main():
         from .care.demo import SyntheticIdentities
         from .care.store import PostgresCareStore
 
-        service = SyntheticIdentities()
+        service = SyntheticIdentities(family=args.family)
         care_store = PostgresCareStore() if args.care else None
     if args.appointments:
         from .appointments.store import PostgresAppointmentStore
@@ -269,6 +283,11 @@ def main():
         from .monitoring.store import PostgresMonitoringStore
 
         monitoring_store = PostgresMonitoringStore()
+    family_store = None
+    if args.family:
+        from .family.store import PostgresFamilyStore
+
+        family_store = PostgresFamilyStore()
     print(
         "PRIVATE SANDBOX: simulated staff/MFA, synthetic clinical evidence, offline Gateway. Public discovery is separately gated."
     )
@@ -296,6 +315,7 @@ def main():
             discovery=discovery,
             appointment_store=appointment_store,
             monitoring_store=monitoring_store,
+            family_store=family_store,
         ),
         host="127.0.0.1",
         port=8000,

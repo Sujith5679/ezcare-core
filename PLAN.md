@@ -1,5 +1,15 @@
 # Core development plan
 
+## Current scope — V0.6.3 family, caregiver and emergency contacts — 2026-12-18
+
+Owner authorizes implementation from `64b1af9510250145ddd67dc61fd62fab83cc9d68`. Add isolated fictional family profiles and explicit per-session active selection, clearing old chat/UI context and rejecting stale selection tokens. Reuse existing appointment/care/monitoring profile IDs and consent/source gates. Introduce a distinct synthetic caregiver role with exact-profile, session-bound, scoped and revocable grants; owner consent or explicitly admin/MFA-verified fictional guardianship is required. Caregiver writes retain the actual caregiver actor and caregiver-reported provenance; no patient impersonation or private draft/assessment access.
+
+Add an integrated family/caregiver workspace, optional fictional in-app emergency contacts/preferences and minimal grant/revocation/notification audit events. Guidance remains deterministic before any database/API/model notification work; no real addresses/documents/SMS/email/calls/push/dispatch. Focused PostgreSQL/RLS, active-profile/stale-request, consent/scope/guardian/role, caregiver reporting and emergency checks plus an end-to-end distinct-identity browser demonstration. INR 0, existing dependencies and isolated storage, preserve all historical artifacts/backlogs. Stop after V0.6.3 for owner review, completing the V0.6 synthetic foundation; no V0.7, commit or push.
+
+Outcome: implemented and verified the integrated family/caregiver journey, caregiver-reported clinical check-in, forced-RLS scope/session isolation, stale-context fencing, immediate revocation and deterministic emergency simulation. 59 distinct focused backend checks, 90 frontend checks, build/typecheck/lint and the separate-identity Edge demonstration passed. [Launch and limits](docs/V0_6_3.md). V0.6 synthetic foundation complete for owner review; stop before V0.7, no commit/push.
+
+Remaining family improvements: production guardian/legal consent policy and identity verification, richer fictional demographics, safely durable cross-session delegation/source capabilities, notification/metadata retention and broader accessibility/language coverage. Preserve the complete existing OCR, clinical accuracy, model, discovery, scheduling and security backlog below; none is implemented by this milestone.
+
 ## Current scope — V0.6.2 recovery reports and simulated escalation — 2026-12-17
 
 Owner authorizes implementation from `6aa6e53e78f2299f2908af34bd9ca67027d99ba0`. Reuse V0.6.1 observations, authorized case/source targets, consent, PostgreSQL/RLS and local worker. Add bounded deterministic longitudinal reporting (reported improvement/unchanged/deterioration/insufficient information), conservative synthetic flags for explicit worsening, potential side effects, repeated missed check-ins and unresolved concerns. Missing/declined reports never imply recovery or safety; no medication/treatment changes or clinical accuracy claims.

@@ -10,7 +10,7 @@ from ..private_chat_demo import SimulatedStaff
 
 
 class SyntheticIdentities:
-    def __init__(self, ids=None):
+    def __init__(self, ids=None, *, family=False):
         path = Path("local-data/care-demo-identities.json")
         if ids is None and not path.exists():
             path.parent.mkdir(exist_ok=True)
@@ -21,16 +21,21 @@ class SyntheticIdentities:
                 encoding="utf-8",
             )
         ids = ids or json.loads(path.read_text(encoding="utf-8"))
+        if family and "caregiver" not in ids:
+            family_path = Path("local-data/family-demo-identities.json")
+            if not family_path.exists():
+                family_path.write_text(json.dumps({"caregiver": str(uuid4())}), encoding="utf-8")
+            ids.update(json.loads(family_path.read_text(encoding="utf-8")))
         self.people = {}
         for name, actor in ids.items():
             person = SimulatedStaff(actor_id=UUID(actor))
             role = "doctor" if name == "alternative" else name
-            if role == "patient":
+            if role in {"patient", "caregiver"}:
                 person.claims = person.claims.model_copy(
                     update={
                         "aal": "aal1",
                         "amr": [person.claims.amr[0]],
-                        "email": "patient@example.test",
+                        "email": role + "@example.test",
                     }
                 )
             self.people[name] = (person, role)
@@ -57,7 +62,7 @@ class SyntheticIdentities:
             account_id=caller.claims.sub,
             role=role,
             status="active",
-            assurance_level="aal1" if role == "patient" else "aal2",
+            assurance_level="aal1" if role in {"patient", "caregiver"} else "aal2",
         )
 
     async def rpc(self, name, caller, model, *_):
@@ -65,6 +70,8 @@ class SyntheticIdentities:
         await self.verify_token(caller.bearer)
         if name != "get_patient_profile" or role != "patient":
             raise ServiceError(Failure.DENIED)
+        if getattr(self, "family", None):
+            return await self.family.current_owned_profile(caller)
         return PatientProfile(
             id=uuid5(NAMESPACE_URL, "synthetic-care-profile:" + caller.claims.sub),
             display_name="SYNTHETIC Case Patient",

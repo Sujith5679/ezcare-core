@@ -5,7 +5,7 @@ import re
 from ..knowledge.documents import canonical, digest
 
 RULE_VERSION = "synthetic-monitoring-rules.0.6.2.1"
-CAUTION = "Unverified synthetic patient reports only. No clinical recovery or safety is established; absence of flags is not proof of safety."
+CAUTION = "Unverified synthetic patient or caregiver reports only. No clinical recovery or safety is established; absence of flags is not proof of safety."
 UNKNOWN = re.compile(
     r"\b(?:unknown|unsure|uncertain|not sure|cannot tell|don't know|no information)\b", re.I
 )
@@ -60,7 +60,7 @@ def summarize(data):
                 "source_reference": "synthetic:checkin:" + o["job_id"],
                 "recorded_at": o["recorded_at"],
                 "wording": text,
-                "origin": "patient_reported",
+                "origin": o.get("origin", "patient_reported"),
                 "verification": "unverified",
             }
             reports.append(
@@ -111,7 +111,7 @@ def summarize(data):
                 "reports": reports,
                 "uncertainty": "Conflicting reported trends."
                 if len(statuses) > 1
-                else "Patient-reported only; no clinical conclusion.",
+                else "Unverified reported observation only; no clinical conclusion.",
             }
         )
     latest = timeline[-1] if timeline else None

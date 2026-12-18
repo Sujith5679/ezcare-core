@@ -30,7 +30,7 @@ const starters = [
 type Activity = 'loading' | 'sending' | 'resetting' | 'idle'
 
 export function PatientChat({ session, go, end }: { session: Session; go: Navigate; end: SessionDenied }) {
-  const staff = session.account.role !== 'patient'
+  const staff = session.account.role === 'doctor' || session.account.role === 'admin'
   const [documentId, setDocumentId] = useState<string | null>(null)
   const [intakeConsent, setIntakeConsent] = useState(false)
   const [memoryView, setMemoryView] = useState<MemoryView | null>(null)

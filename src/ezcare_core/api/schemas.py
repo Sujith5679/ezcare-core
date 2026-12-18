@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 
-Role = Literal["patient", "doctor", "admin"]
+Role = Literal["patient", "doctor", "admin", "caregiver"]
 Assurance = Literal["aal1", "aal2"]
 ConsentScope = Literal["synthetic_record_storage_and_access"]
 ConsentAction = Literal["grant", "revoke"]

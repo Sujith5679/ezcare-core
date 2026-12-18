@@ -8,7 +8,7 @@ import { CarePanel } from './CarePanel'
 import { Appointments } from './Appointments'
 import { MonitoringPanel } from './Monitoring'
 
-const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin' }
+const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin', caregiver: 'Caregiver' }
 
 export function WorkspaceLayout({ role, path, go, profileReady, children }: {
   role: Role; path: string; go: Navigate; profileReady?: boolean; children: ReactNode

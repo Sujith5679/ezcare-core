@@ -225,7 +225,7 @@ class Monitoring:
             "reminders": reminders,
             "assessment_enabled": False,
             "external_notifications_enabled": False,
-            "notice": "Missed or declined check-ins are unknown outcomes, never evidence of recovery. Patient reports are unverified; no clinical conclusion is established.",
+            "notice": "Missed or declined check-ins are unknown outcomes, never evidence of recovery. Patient and caregiver reports are unverified; no clinical conclusion is established.",
         }
 
     @staticmethod
@@ -334,7 +334,9 @@ class Monitoring:
             "observations": [
                 {
                     **o,
-                    "source": "synthetic_patient_checkin",
+                    "source": "synthetic_caregiver_checkin"
+                    if o.get("origin") == "caregiver_reported"
+                    else "synthetic_patient_checkin",
                     "source_reference": "synthetic:checkin:" + o["job_id"],
                     "plan_revision": o["source_revision"],
                 }

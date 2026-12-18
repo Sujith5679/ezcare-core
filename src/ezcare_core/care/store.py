@@ -7,7 +7,7 @@ class PostgresCareStore(PostgresMemoryStore):
     dispatcher = "care_private.dispatch"
 
     async def dispatch(self, identity, action, body=None):
-        return await super().call(identity, None, action, body)
+        return await super().call(identity, identity.profile, action, body)
 
 
 class PostgresReviewStore(PostgresCareStore):

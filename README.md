@@ -1,5 +1,9 @@
 # EzCare Core
 
+## Fictional family profiles and caregivers — V0.6.3
+
+The same application now supports explicit isolated family-profile selection, scoped and revocable caregiver access, simulated guardian verification, caregiver-reported check-ins and optional fictional in-app emergency-contact receipts. Private drafts and doctor assessments remain restricted. [Launch and synthetic demonstration](docs/V0_6_3.md): run `scripts/prepare_family.py`, then `python -m ezcare_core.private_chat_demo --family` in Core's environment. Choose **V0.6 family identities** at sign-in and use distinct tabs. Guidance never waits for notifications. INR 0; no real clinical use, external notifications, live providers or V0.7.
+
 ## Reported recovery and simulated escalation — V0.6.2
 
 Patient Chat/Overview now show timestamped reported progress and check-in history, with clinical recovery unknown. The assigned doctor sees private, source-bound synthetic review alerts for reported worsening, potential side effects, repeated missed reports and unresolved concerns. Exact-revision acknowledgement/review/resolution and handoffs reuse the existing case and follow-up controls. No treatment is changed automatically, and missing reports never imply recovery or safety.

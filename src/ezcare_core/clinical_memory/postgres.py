@@ -8,6 +8,7 @@ import asyncio
 import base64
 import json
 import subprocess
+from contextlib import suppress
 from pathlib import Path
 
 from ..api.errors import Failure, ServiceError
@@ -105,16 +106,21 @@ class PostgresMemoryStore:
             )
         )
         async with self._slots:
-            process = await asyncio.create_subprocess_exec(
-                *PSQL,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+            # Windows Proactor pipe setup can stall before communicate's deadline.
+            # Use the existing bounded synchronous transport off the event loop.
+            task = asyncio.create_task(
+                asyncio.to_thread(
+                    subprocess.run,
+                    PSQL,
+                    input=script.encode(),
+                    capture_output=True,
+                    timeout=5,
+                )
             )
             try:
-                async with asyncio.timeout(5):
-                    output, error = await process.communicate(script.encode())
-                if process.returncode or len(output) > 2_000_000:
+                result = await asyncio.shield(task)
+                output, error = result.stdout, result.stderr
+                if result.returncode or len(output) > 2_000_000:
                     if b"40001" in error:
                         raise ServiceError(Failure.CONFLICT)
                     if b"42501" in error:
@@ -123,9 +129,10 @@ class PostgresMemoryStore:
                         raise ServiceError(Failure.INVALID)
                     raise ServiceError(Failure.UNAVAILABLE)
                 return json.loads(output.splitlines()[-1])
-            except (TimeoutError, OSError, ValueError):
+            except asyncio.CancelledError:
+                # Retain the slot until the bounded process finishes on cancellation.
+                with suppress(Exception):
+                    await task
+                raise
+            except (subprocess.TimeoutExpired, OSError, ValueError):
                 raise ServiceError(Failure.UNAVAILABLE) from None
-            finally:
-                if process.returncode is None:
-                    process.kill()
-                    await process.wait()

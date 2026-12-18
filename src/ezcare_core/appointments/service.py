@@ -34,6 +34,9 @@ class Appointments:
             raise ServiceError(Failure.DENIED) from None
         if identity.role != "patient":
             raise ServiceError(Failure.DENIED)
+        family = getattr(self.service, "family", None)
+        if family:
+            identity = await family.bind_identity(caller, identity)
         owned = await self.service.rpc("get_patient_profile", caller, PatientProfile | None)
         if owned is None or (profile is not None and owned.id != profile):
             raise ServiceError(Failure.DENIED)

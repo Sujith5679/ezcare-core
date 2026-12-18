@@ -5,6 +5,7 @@ import { Landing, SignIn, VerifyCode } from './EntryPages'
 import { PatientChat } from './PatientChat'
 import { PatientWorkspace, PrivilegedWorkspace } from './Workspace'
 import { Arrow, Icon, Link } from './ui'
+import { Family } from './Family'
 
 const backendStates = {
   checking: { label: 'Checking connection…', color: 'bg-slate-500' },
@@ -131,6 +132,14 @@ export function App() {
     }
   }
 
+  const workspace = session && (view === '/chat'
+    ? <PatientChat key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} go={navigate} end={end} />
+    : session.account.role === 'patient'
+      ? <PatientWorkspace key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} />
+      : session.account.role === 'caregiver'
+        ? <div className="page-width"><h2>Caregiver workspace</h2><p>Only explicitly granted patient-safe information is shown above.</p><Link to="/chat" go={navigate} className="button secondary">Open application chat</Link></div>
+        : <PrivilegedWorkspace role={session.account.role} go={navigate} session={session} end={end} />)
+
   return <>
     <a href="#main" className="skip-link">Skip to main content</a>
     <header className="site-header">
@@ -146,11 +155,7 @@ export function App() {
       </div>
     </header>
     <main id="main" tabIndex={-1} ref={main} className="main-content">
-      {session ? view === '/chat'
-        ? <PatientChat key={session.account.account_id} session={session} go={navigate} end={end} />
-        : session.account.role === 'patient'
-          ? <PatientWorkspace key={session.account.account_id} session={session} path={view} go={navigate} end={end} />
-        : <PrivilegedWorkspace role={session.account.role} go={navigate} session={session} end={end} />
+      {session ? session.family_enabled ? <Family session={session} changed={setSession}>{workspace}</Family> : workspace
         : view === '/' ? <Landing go={navigate} />
         : view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
         : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, attachCareSession, attachStaffSession, attachAppointmentSession, sendCode, verifyCode } from './api/client'
+import { ApiError, attachCareSession, attachStaffSession, attachAppointmentSession, attachFamilySession, sendCode, verifyCode } from './api/client'
 import type { Session } from './api/client'
 import hero from './sandbox-hero.jpg'
 import { Arrow, Icon, Link, Messages, useRequestSignal } from './ui'
@@ -100,6 +100,7 @@ function StaffSession({ onStaff }: { onStaff: (session: Session) => void }) {
   const [token, setToken] = useState('')
   const [care, setCare] = useState(false)
   const [appointments, setAppointments] = useState(false)
+  const [family, setFamily] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const begin = useRequestSignal()
@@ -109,7 +110,7 @@ function StaffSession({ onStaff }: { onStaff: (session: Session) => void }) {
     const signal = begin()
     setBusy(true); setError('')
     try {
-      const session = await (appointments ? attachAppointmentSession : care ? attachCareSession : attachStaffSession)(token.trim(), signal)
+      const session = await (family ? attachFamilySession : appointments ? attachAppointmentSession : care ? attachCareSession : attachStaffSession)(token.trim(), signal)
       setToken('')
       if (!signal.aborted) onStaff(session)
     } catch {
@@ -122,9 +123,10 @@ function StaffSession({ onStaff }: { onStaff: (session: Session) => void }) {
     <form className="form-stack" onSubmit={event => void submit(event)}>
       <label htmlFor="staff-token">Sandbox staff access token</label>
       <input id="staff-token" type="password" autoComplete="off" value={token} maxLength={8192} onChange={event => setToken(event.currentTarget.value)} />
+      <label><input aria-label="V0.6 family identities" type="checkbox" checked={family} onChange={e => { setFamily(e.target.checked); setCare(false); setAppointments(false) }} />Use fictional patient, caregiver, doctor or admin from --family. Guardian verification is simulated only.</label>
       <label><input aria-label="V0.4 synthetic case identities" type="checkbox" checked={care} onChange={e => { setCare(e.target.checked); setAppointments(false) }} />Use V0.4 fictional patient/doctor/admin identities from the --care launcher. Staff still require simulated MFA.</label>
       <label><input aria-label="V0.5 synthetic appointment patient" type="checkbox" checked={appointments} onChange={e => { setAppointments(e.target.checked); setCare(false) }} />Use the fictional patient token from --appointments. Appointment consent is requested separately.</label>
-      <button className="button secondary" disabled={busy || !token.trim()}>{busy ? 'Checking session…' : appointments ? 'Open synthetic appointment workspace' : care ? 'Open synthetic case workspace' : 'Open staff workspace'}</button>
+      <button className="button secondary" disabled={busy || !token.trim()}>{busy ? 'Checking session…' : family ? 'Open synthetic family workspace' : appointments ? 'Open synthetic appointment workspace' : care ? 'Open synthetic case workspace' : 'Open staff workspace'}</button>
     </form>
   </details>
 }

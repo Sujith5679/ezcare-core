@@ -49,14 +49,38 @@ Service = Annotated[Supabase, Depends(supabase)]
 
 
 async def verified_caller(
-    service: Service, authorization: Annotated[list[str] | None, Header()] = None
-) -> Caller:
+    request: Request, service: Service, authorization: Annotated[list[str] | None, Header()] = None
+):
     if not authorization or len(authorization) != 1:
         raise ServiceError(Failure.UNAUTHENTICATED)
     scheme, _, token = authorization[0].partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise ServiceError(Failure.UNAUTHENTICATED)
-    return await service.verify_token(token)
+    caller = await service.verify_token(token)
+    family = getattr(request.app.state, "family", None)
+    bypass = request.url.path in {
+        "/api/v1/family/emergency",
+        "/api/v1/family/checkins",
+        "/api/v1/monitoring/emergency",
+        "/api/v1/appointments/emergency",
+    }
+    account = await service.account(caller) if family else None
+    if family and not bypass and account.role in {"patient", "caregiver"}:
+        async with family.request_scope(caller):
+            bootstrap = request.url.path in {
+                "/api/v1/family/session",
+                "/api/v1/family/state",
+                "/api/v1/family/select",
+                "/api/v1/family/profiles",
+                "/api/v1/family/guardian-requests",
+                "/api/v1/auth/logout",
+                "/api/v1/account",
+            }
+            if account.role in {"patient", "caregiver"} and not bootstrap:
+                await family.check_context(caller, request.headers.get("X-EzCare-Profile-Context"))
+            yield caller
+    else:
+        yield caller
 
 
 Verified = Annotated[Caller, Depends(verified_caller)]
@@ -94,6 +118,10 @@ async def verify_otp(body: OtpVerification, service: Service) -> BrowserSession:
 
 @router.post("/auth/logout", status_code=204)
 async def logout(request: Request, service: Service, caller: Verified) -> Response:
+    family = getattr(request.app.state, "family", None)
+    if family:
+        with suppress(ServiceError):
+            await family.logout(caller)
     memory = getattr(request.app.state, "clinical_memory", None)
     if memory:
         memory.forget(memory.key(caller))

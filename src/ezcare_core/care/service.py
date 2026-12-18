@@ -30,6 +30,9 @@ class Care:
             raise ServiceError(Failure.DENIED) from None
         if identity.role not in roles:
             raise ServiceError(Failure.DENIED)
+        family = getattr(self.service, "family", None)
+        if family and identity.role == "patient":
+            identity = await family.bind_identity(caller, identity)
         return identity
 
     async def profile(self, caller):

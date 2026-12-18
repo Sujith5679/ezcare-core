@@ -6,7 +6,7 @@ import type { ProgressReport, RecoveryReview } from './api/monitoring'
 
 export function ProgressSummary({ value }: { value: ProgressReport }) {
   return <section aria-label="Reported monitoring progress"><h4>Reported progress: {value.reported_status.replaceAll('_',' ')}</h4><p>{value.uncertainty}</p><p>Completed reports: {value.counts.completed} · Declined: {value.counts.declined} · Missed: {value.counts.missed}. Clinical recovery: unknown.</p>
-    <details><summary>Longitudinal check-in history</summary>{value.timeline.map(t => <article key={t.observation_id}><p>{t.recorded_at} · {t.status} · {t.reported_trend.replaceAll('_',' ')}</p><p>{t.uncertainty}</p>{t.reports.map(r => <p key={r.field}>{r.field.replaceAll('_',' ')}: {r.wording} · patient reported, unverified · {r.source_reference}</p>)}</article>)}</details>
+    <details><summary>Longitudinal check-in history</summary>{value.timeline.map(t => <article key={t.observation_id}><p>{t.recorded_at} · {t.status} · {t.reported_trend.replaceAll('_',' ')}</p><p>{t.uncertainty}</p>{t.reports.map(r => <p key={r.field}>{r.field.replaceAll('_',' ')}: {r.wording} · {r.origin.replaceAll('_',' ')}, unverified · {r.source_reference}</p>)}</article>)}</details>
   </section>
 }
 

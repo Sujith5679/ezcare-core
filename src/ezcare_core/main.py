@@ -24,6 +24,7 @@ from ezcare_core.api.errors import (
     service_error,
     validation_error,
 )
+from ezcare_core.api.family import router as family_router
 from ezcare_core.api.monitoring import router as monitoring_router
 from ezcare_core.api.safety import router as safety_router
 from ezcare_core.api.v1 import router
@@ -51,6 +52,7 @@ def create_app(
     discovery_factory: Callable | None = None,
     appointment_factory: Callable | None = None,
     monitoring_factory: Callable | None = None,
+    family_factory: Callable | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -100,6 +102,13 @@ def create_app(
                 else None
             )
             app.state.chat._supervisor.monitoring = app.state.monitoring
+            app.state.family = (
+                family_factory(service, app.state.chat, app.state.monitoring)
+                if family_factory
+                else None
+            )
+            if app.state.family:
+                service.family = app.state.family
             if app.state.monitoring:
                 app.state.monitoring.worker.start()
             if app.state.care and documents:
@@ -156,6 +165,7 @@ def create_app(
     app.include_router(care_router)
     app.include_router(appointments_router)
     app.include_router(monitoring_router)
+    app.include_router(family_router)
     app.include_router(memory_router)
     app.include_router(safety_router)
     app.include_router(documents_router)
@@ -170,7 +180,12 @@ def create_app(
         allow_methods=["GET", "POST", "PUT", "DELETE"]
         if settings.supabase_url or supabase_service
         else ["GET", "POST"],
-        allow_headers=["Authorization", "X-EzCare-Synthetic", "X-Document-ID"]
+        allow_headers=[
+            "Authorization",
+            "X-EzCare-Synthetic",
+            "X-Document-ID",
+            "X-EzCare-Profile-Context",
+        ]
         if settings.supabase_url or supabase_service
         else [],
     )

@@ -1,5 +1,9 @@
 # EzCare Core
 
+## Phase A - medical knowledge expansion
+
+The accepted V0.1-V0.6 synthetic app is preserved. Phase A adds owner-operated publisher OER acquisition and a separate rights-filtered lexical staging index, with no training, embeddings or application activation. [Results, rights decisions and offline commands](docs/knowledge/PHASE_A_RESULTS.md) - [Pre-training roadmap](docs/ROADMAP.md). From Core, run `.\.venv\Scripts\ezcare-knowledge.exe acquisition phase-a verify` or `acquisition phase-a query --query "pharmacology"` after staging. These commands inspect local evidence and generate no clinical answer.
+
 ## Fictional family profiles and caregivers — V0.6.3
 
 The same application now supports explicit isolated family-profile selection, scoped and revocable caregiver access, simulated guardian verification, caregiver-reported check-ins and optional fictional in-app emergency-contact receipts. Private drafts and doctor assessments remain restricted. [Launch and synthetic demonstration](docs/V0_6_3.md): run `scripts/prepare_family.py`, then `python -m ezcare_core.private_chat_demo --family` in Core's environment. Choose **V0.6 family identities** at sign-in and use distinct tabs. Guidance never waits for notifications. INR 0; no real clinical use, external notifications, live providers or V0.7.

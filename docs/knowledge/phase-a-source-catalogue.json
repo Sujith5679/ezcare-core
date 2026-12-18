@@ -1,0 +1,471 @@
+{
+  "schema_version": 1,
+  "scope": "Phase A publisher discovery and independent operation decisions; no blanket source activation",
+  "sources": [
+    {
+      "title": "Clinical Procedures for Safer Patient Care",
+      "source_url": "https://opentextbc.ca/clinicalskills/",
+      "rights_evidence_url": "https://opentextbc.ca/clinicalskills/",
+      "observed_license": "CC BY 4.0",
+      "disposition": "acquired_bounded",
+      "coverage_candidates": [
+        "nursing",
+        "infection_control",
+        "patient_assessment"
+      ],
+      "operations": {
+        "rag": "conditional_exact_item_review",
+        "fine_tuning": "conditional_exact_item_review",
+        "evaluation": "conditional_exact_item_review",
+        "redistribution": "conditional_exact_item_review"
+      },
+      "reason": "2015 edition: currency hold; media and third-party components excluded.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": [
+        "phase-a-oer-001",
+        "phase-a-oer-002"
+      ]
+    },
+    {
+      "title": "Fundamentals of Nursing Pharmacology, 1st Canadian Edition",
+      "source_url": "https://opentextbc.ca/nursingpharmacology/",
+      "rights_evidence_url": "https://opentextbc.ca/nursingpharmacology/",
+      "observed_license": "CC BY 4.0 book; item-specific exceptions",
+      "disposition": "acquired_bounded",
+      "coverage_candidates": [
+        "pharmacology",
+        "medication_education"
+      ],
+      "operations": {
+        "rag": "conditional_exact_item_review",
+        "fine_tuning": "conditional_exact_item_review",
+        "evaluation": "conditional_exact_item_review",
+        "redistribution": "conditional_exact_item_review"
+      },
+      "reason": "Absorption chapter separately declares CC BY-NC-SA 4.0 and is held. No blanket book-level permission override.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": [
+        "phase-a-oer-001",
+        "phase-a-oer-002"
+      ]
+    },
+    {
+      "title": "Vital Sign Measurement Across the Lifespan, 2nd Canadian edition",
+      "source_url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/",
+      "rights_evidence_url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/",
+      "observed_license": "CC BY 4.0",
+      "disposition": "acquired_bounded",
+      "coverage_candidates": [
+        "cardiovascular",
+        "respiratory",
+        "patient_assessment"
+      ],
+      "operations": {
+        "rag": "conditional_exact_item_review",
+        "fine_tuning": "conditional_exact_item_review",
+        "evaluation": "conditional_exact_item_review",
+        "redistribution": "conditional_exact_item_review"
+      },
+      "reason": "Publisher points to a newer resource: superseded/currency hold. Case narratives not admitted.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": [
+        "phase-a-oer-001",
+        "phase-a-oer-002"
+      ]
+    },
+    {
+      "title": "Nursing Management and Professional Concepts, 2e",
+      "source_url": "https://www.ncbi.nlm.nih.gov/books/NBK610445/",
+      "rights_evidence_url": "https://www.ncbi.nlm.nih.gov/books/NBK610445/",
+      "observed_license": "CC BY 4.0",
+      "disposition": "existing_retained",
+      "coverage_candidates": [
+        "nursing",
+        "safety"
+      ],
+      "operations": {
+        "rag": "conditional_exact_item_review",
+        "fine_tuning": "conditional_exact_item_review",
+        "evaluation": "conditional_exact_item_review",
+        "redistribution": "conditional_exact_item_review"
+      },
+      "reason": "Reuse existing pinned Bookshelf BITS package; do not redownload or replace historical rights.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Nursing Advanced Skills",
+      "source_url": "https://www.ncbi.nlm.nih.gov/books/NBK594492/",
+      "rights_evidence_url": "https://www.ncbi.nlm.nih.gov/books/NBK594492/",
+      "observed_license": "CC BY 4.0",
+      "disposition": "existing_retained",
+      "coverage_candidates": [
+        "investigations",
+        "clinical_skills"
+      ],
+      "operations": {
+        "rag": "conditional_exact_item_review",
+        "fine_tuning": "conditional_exact_item_review",
+        "evaluation": "conditional_exact_item_review",
+        "redistribution": "conditional_exact_item_review"
+      },
+      "reason": "Reuse existing BITS parent/chapter lineage and A4 section holds.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Nursing Fundamentals, 2e",
+      "source_url": "https://www.ncbi.nlm.nih.gov/sites/books/NBK610815/",
+      "rights_evidence_url": "https://www.ncbi.nlm.nih.gov/sites/books/NBK610815/",
+      "observed_license": "CC BY 4.0",
+      "disposition": "future_exact_item_review",
+      "coverage_candidates": [
+        "nursing",
+        "assessment",
+        "patient_education"
+      ],
+      "operations": {
+        "rag": "conditional_exact_item_review",
+        "fine_tuning": "conditional_exact_item_review",
+        "evaluation": "conditional_exact_item_review",
+        "redistribution": "conditional_exact_item_review"
+      },
+      "reason": "2024 publisher metadata. New exact archive/body acquisition requires its own bounded manifest; component rights still apply.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Nursing Pharmacology, 2e",
+      "source_url": "https://www.ncbi.nlm.nih.gov/books/NBK595000/",
+      "rights_evidence_url": "https://www.ncbi.nlm.nih.gov/books/NBK595000/",
+      "observed_license": "CC BY 4.0",
+      "disposition": "future_exact_item_review",
+      "coverage_candidates": [
+        "pharmacology"
+      ],
+      "operations": {
+        "rag": "conditional_exact_item_review",
+        "fine_tuning": "conditional_exact_item_review",
+        "evaluation": "conditional_exact_item_review",
+        "redistribution": "conditional_exact_item_review"
+      },
+      "reason": "2023 Open RN edition; not a drug reference guide. Prefer original edition over mixed-license adaptations; inspect component rights.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Nursing Health Promotion",
+      "source_url": "https://www.ncbi.nlm.nih.gov/sites/books/NBK615319/toc/?report=printable",
+      "rights_evidence_url": "https://www.ncbi.nlm.nih.gov/sites/books/NBK615319/toc/?report=printable",
+      "observed_license": "CC BY 4.0",
+      "disposition": "future_exact_item_review",
+      "coverage_candidates": [
+        "health_promotion",
+        "nutrition",
+        "lifespan"
+      ],
+      "operations": {
+        "rag": "conditional_exact_item_review",
+        "fine_tuning": "conditional_exact_item_review",
+        "evaluation": "conditional_exact_item_review",
+        "redistribution": "conditional_exact_item_review"
+      },
+      "reason": "2025 Bookshelf metadata; current preface also contains older attribution-year wording. Record exact edition/date and third-party scope before acquisition.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Open RN Mental Health and Community Concepts",
+      "source_url": "https://wtcs.pressbooks.pub/nursingmhcc/",
+      "rights_evidence_url": "https://wtcs.pressbooks.pub/nursingmhcc/",
+      "observed_license": "collection CC BY 4.0; exact current item unverified",
+      "disposition": "future_exact_item_review",
+      "coverage_candidates": [
+        "mental_health",
+        "community_health"
+      ],
+      "operations": {
+        "rag": "conditional_exact_item_review",
+        "fine_tuning": "conditional_exact_item_review",
+        "evaluation": "conditional_exact_item_review",
+        "redistribution": "conditional_exact_item_review"
+      },
+      "reason": "Collection-level evidence is a discovery lead; exact current edition, access and item rights must be checked. No existing hold is cleared.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Building a Medical Terminology Foundation",
+      "source_url": "https://ecampusontario.pressbooks.pub/medicalterminology/",
+      "rights_evidence_url": "https://ecampusontario.pressbooks.pub/medicalterminology/",
+      "observed_license": "CC BY 4.0 plus explicit AI restriction",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "medical_terminology",
+        "anatomy",
+        "multi_system"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Publisher says book/media may not train or be ingested into LLM/generative AI without Conestoga permission. Do not use a mirror to bypass this restriction.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Medical-Surgical Nursing (current OpenStax web edition)",
+      "source_url": "https://openstax.org/books/medical-surgical-nursing/pages/index",
+      "rights_evidence_url": "https://openstax.org/books/medical-surgical-nursing/pages/index",
+      "observed_license": "CC BY-NC-SA plus explicit AI permission requirement",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "general_medicine",
+        "surgery",
+        "multi_system"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Current web license/AI terms differ from older PDF labels. Do not treat an old catalogue or PDF as clearance for current edition or AI ingestion.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Introduction to Health Assessment for the Nursing Professional (2024)",
+      "source_url": "https://pressbooks.library.torontomu.ca/assessmentnursingmain/",
+      "rights_evidence_url": "https://pressbooks.library.torontomu.ca/assessmentnursingmain/",
+      "observed_license": "CC BY-NC 4.0",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "assessment"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Newer resource referenced by vital-sign book. Noncommercial scope is separate from open model/dataset redistribution; no blanket training grant.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Human Nutrition 2e (2022)",
+      "source_url": "https://pressbooks.oer.hawaii.edu/humannutrition2e22/",
+      "rights_evidence_url": "https://pressbooks.oer.hawaii.edu/humannutrition2e22/",
+      "observed_license": "CC BY-NC-SA 4.0",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "nutrition"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Current publisher page is NC-SA despite earlier editions/catalogues showing BY. Keep editions and permissions distinct.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Pathology (BCIT/UBC, 2022)",
+      "source_url": "https://pressbooks.bccampus.ca/dcbiol2200/",
+      "rights_evidence_url": "https://pressbooks.bccampus.ca/dcbiol2200/",
+      "observed_license": "CC BY-NC 4.0",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "pathology",
+        "multi_system"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Noncommercial scope, mixed components and personal interviews require separate decisions. No body acquired.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "UCT General Surgery Textbook for Undergraduates",
+      "source_url": "https://open.uct.ac.za/items/dc40b8d9-2be7-4d59-b66b-79f943cbd8ad/full",
+      "rights_evidence_url": "https://open.uct.ac.za/items/dc40b8d9-2be7-4d59-b66b-79f943cbd8ad/full",
+      "observed_license": "CC BY-NC 4.0",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "surgery"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "2015 edition and NC rights; not admitted as current globally reusable clinical/training content.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "UCT Open Access Atlas of Otolaryngology, Head and Neck Operative Surgery",
+      "source_url": "https://openbooks.uct.ac.za/uct/catalog/book/1",
+      "rights_evidence_url": "https://openbooks.uct.ac.za/uct/catalog/book/1",
+      "observed_license": "CC BY-NC 3.0",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "ENT",
+        "surgery"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Use exact catalogue/item license, not a differently licensed news story. Surgical media and case privacy require additional review.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Project Gutenberg historical physiology and surgery books",
+      "source_url": "https://www.gutenberg.org/ebooks/subject/16356",
+      "rights_evidence_url": "https://www.gutenberg.org/ebooks/subject/16356",
+      "observed_license": "public-domain candidates; destination rights unverified",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "historical_anatomy",
+        "historical_physiology"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Legitimate public-domain search route, but historical medicine is not modern clinical evidence. Destination-jurisdiction/edition and currency reviews required; no bodies acquired.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "Wayne State patient education infographics",
+      "source_url": "https://digitalcommons.wayne.edu/pat_edu_proj/34/",
+      "rights_evidence_url": "https://digitalcommons.wayne.edu/pat_edu_proj/34/",
+      "observed_license": "CC0 metadata evidence",
+      "disposition": "existing_access_hold",
+      "coverage_candidates": [
+        "patient_education"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Preserve earlier official 403/access hold and visual-fidelity uncertainty. No repeated request in Phase A.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "ChEMBL",
+      "source_url": "https://chembl.gitbook.io/chembl-interface-documentation/about",
+      "rights_evidence_url": "https://chembl.gitbook.io/chembl-interface-documentation/about",
+      "observed_license": "CC BY-SA 3.0",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "pharmacology",
+        "drug_bioactivity"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Share-alike and release-specific derived dataset/model questions need separate scope review; not a clinical formulary. No database downloaded.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "DrugCentral",
+      "source_url": "https://www.drugcentral.org/about",
+      "rights_evidence_url": "https://www.drugcentral.org/about",
+      "observed_license": "license badge; full current terms not verified",
+      "disposition": "metadata_only_quarantine",
+      "coverage_candidates": [
+        "medication_reference"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Publisher is legitimate but do not infer all four operation permissions from free download availability. Current release/license verification and bounded authorization remain pending.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    },
+    {
+      "title": "India government clinical guidance",
+      "source_url": "https://stw.icmr.org.in/",
+      "rights_evidence_url": "https://stw.icmr.org.in/",
+      "observed_license": "existing item-specific permission restrictions",
+      "disposition": "existing_rights_hold",
+      "coverage_candidates": [
+        "india_guidelines",
+        "tropical_medicine",
+        "maternal_health"
+      ],
+      "operations": {
+        "rag": "held",
+        "fine_tuning": "held",
+        "evaluation": "held",
+        "redistribution": "held"
+      },
+      "reason": "Reuse existing ICMR/NHM/NCVBDC/NCDC rights proposals and retained files. No prior-permission, restricted-language or IGO hold is cleared; no new publisher contact.",
+      "checked_on": "2026-12-18",
+      "clinical_review": "pending",
+      "acquisition_authorization": "not_granted_by_this_catalogue"
+    }
+  ],
+  "priority_unfilled_domains": [
+    "india_current_guidelines",
+    "paediatrics",
+    "obstetrics_and_gynaecology",
+    "oncology",
+    "dermatology",
+    "ophthalmology",
+    "emergency_medicine",
+    "dentistry",
+    "rare_diseases",
+    "hindi_patient_education"
+  ],
+  "coverage_warning": "Candidate domains are metadata leads, not measured clinical coverage. Public-domain/CC0 search did not establish a current unrestricted multi-specialty medical textbook cohort.",
+  "model_training_started": false
+}

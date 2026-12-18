@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "id": "phase-a-oer-002",
+  "receipt_directory": "phase-a-oer-002",
+  "approval": "pending_owner_continuation",
+  "books": [
+    {
+      "id": "bc-clinical-procedures-2015",
+      "title": "Clinical Procedures for Safer Patient Care",
+      "publisher": "BCcampus / British Columbia Institute of Technology",
+      "url": "https://opentextbc.ca/clinicalskills/",
+      "license": "cc_by_4_0",
+      "published": "2015-01-01",
+      "date_precision": "year",
+      "domains": [
+        "patient_assessment",
+        "infection_control",
+        "nursing"
+      ],
+      "currency": "requires_source_currency_review"
+    },
+    {
+      "id": "bc-pharmacology-ca-2023",
+      "title": "Fundamentals of Nursing Pharmacology - 1st Canadian Edition",
+      "publisher": "BCcampus / Open RN adaptation",
+      "url": "https://opentextbc.ca/nursingpharmacology/",
+      "license": "cc_by_4_0",
+      "published": "2023-01-01",
+      "date_precision": "year",
+      "domains": [
+        "pharmacology",
+        "medication_education"
+      ],
+      "currency": "unassessed"
+    },
+    {
+      "id": "tmu-vital-signs-2e",
+      "title": "Vital Sign Measurement Across the Lifespan - 2nd Canadian edition",
+      "publisher": "Toronto Metropolitan University Libraries",
+      "url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/",
+      "license": "cc_by_4_0",
+      "published": null,
+      "date_precision": "unknown",
+      "domains": [
+        "patient_assessment",
+        "cardiovascular",
+        "respiratory"
+      ],
+      "currency": "publisher_superseded_notice"
+    }
+  ],
+  "limits": {
+    "publications": 3,
+    "requests": 3,
+    "transfer_bytes": 25165824,
+    "storage_bytes": 67108864,
+    "response_bytes": 8388608,
+    "concurrency": 1,
+    "interval_seconds": 1,
+    "deadline_seconds": 300,
+    "max_chunks": 2000
+  },
+  "pages": [
+    {
+      "source": "bc-clinical-procedures-2015",
+      "book": "bc-clinical-procedures-2015",
+      "role": "oer_export",
+      "url": "https://opentextbc.ca/clinicalskills/open/download?type=xhtml"
+    },
+    {
+      "source": "bc-pharmacology-ca-2023",
+      "book": "bc-pharmacology-ca-2023",
+      "role": "oer_export",
+      "url": "https://opentextbc.ca/nursingpharmacology/open/download?type=xhtml"
+    },
+    {
+      "source": "tmu-vital-signs-2e",
+      "book": "tmu-vital-signs-2e",
+      "role": "oer_export",
+      "url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/open/download?type=xhtml"
+    }
+  ],
+  "prior_policy_bodies": [
+    {
+      "url": "https://opentextbc.ca/robots.txt",
+      "sha256": "cbf134fdcd4086b4a5da06d0666927570a00abb66a6fc4c982b0cd3ec68dbf10"
+    },
+    {
+      "url": "https://pressbooks.library.torontomu.ca/robots.txt",
+      "sha256": "dee696bcb0970f45728635642f6fc92eba58dd3f7c82c3ce015d276088be3701"
+    },
+    {
+      "url": "https://opentextbc.ca/clinicalskills/",
+      "sha256": "7d2d4ce56789e64305e880540f7c7deae1f22f53b7b773aeee37497dad1a927a"
+    },
+    {
+      "url": "https://opentextbc.ca/nursingpharmacology/",
+      "sha256": "c3a076ad4de5968502a23f9cd5201d685af27c8a20d311794083b765ed460f28"
+    },
+    {
+      "url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/",
+      "sha256": "25fd9b638c1c94bf6c9d7be29fe43109fd4dffe9f9689286000cfaa39bbdf9fa"
+    }
+  ],
+  "reason": "The three full-book XHTML routes returned text/xml and were not read by the HTML-only initial worker. This separately authorized continuation accepts bounded XML/XHTML text only; no redirect, retry or alternate source.",
+  "operations": {
+    "acquisition": true,
+    "normalization": true,
+    "private_staging_lexical_retrieval": true,
+    "model_training": false,
+    "embeddings": false,
+    "application_activation": false,
+    "redistribution": false
+  }
+}

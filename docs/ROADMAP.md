@@ -1,5 +1,18 @@
 # EzCare — Development Roadmap
-**Version:** 1.1 draft | **Updated:** 2026-12-14
+**Version:** 1.1 draft | **Updated:** 2026-12-18
+
+## Pre-training roadmap update - 2026-12-18
+
+The owner accepts V0.1-V0.6 as the private synthetic application foundation. Phase A now precedes V0.7 without renumbering the application milestones or changing Constitution v1.1.0. Earlier acquisition/index/evaluation stages named A-G remain historical; these new preparation phases do not renew their execution permits.
+
+| Phase / boundary | Scope and completion boundary |
+| --- | --- |
+| **Phase A - current** | Recover existing corpus authority; acquire bounded, authorized publisher OER; preserve separate RAG/training/evaluation/redistribution decisions; normalize and stage source-linked eligible text separately. Focused integrity and retrieval checks. [Actual results and limits](knowledge/PHASE_A_RESULTS.md). Stop before training or application activation. |
+| **Future preparation - B-E scopes to agree** | Candidate work: model/license/runtime selection, permitted dataset construction and source-group splits, reproducible INR 0 training/resource recipes, and integration/safety preparation. These are proposals, not implemented or authorized execution stages; exact phase names and budgets await owner direction. |
+| **Phase F - deferred** | Comprehensive accuracy benchmarks and independently reviewed clinical/retrieval validation. Focused engineering probes are not a substitute. Exact scope, evidence and execution approvals remain separate. |
+| **V0.7 - separately gated** | Model training, evaluation, model card, serving and approval under the original milestone below. Phase A grants no training, model replacement or live-provider authority. |
+
+The 50,000-publication objective remains quality-led. Chapter rows, repeated editions and restricted books must not inflate usable-publication totals. Continue with exact publisher manifests and grouped bounded approvals; prefer public domain/CC0/CC BY, preserve item exceptions and AI restrictions, and hold unresolved rights. [Publisher catalogue](knowledge/phase-a-source-catalogue.json). All real-patient/clinical gates and historical OCR, clinical accuracy, discovery, security and model backlogs remain in force.
 
 ## E4 evaluation preparation update — 2026-12-14
 

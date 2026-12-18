@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "id": "phase-a-oer-001",
+  "receipt_directory": "phase-a-oer-001",
+  "approval": "pending_owner_group_authorization",
+  "books": [
+    {
+      "id": "bc-clinical-procedures-2015",
+      "title": "Clinical Procedures for Safer Patient Care",
+      "publisher": "BCcampus / British Columbia Institute of Technology",
+      "url": "https://opentextbc.ca/clinicalskills/",
+      "license": "cc_by_4_0",
+      "published": "2015-01-01",
+      "date_precision": "year",
+      "domains": [
+        "patient_assessment",
+        "infection_control",
+        "nursing"
+      ],
+      "currency": "requires_source_currency_review"
+    },
+    {
+      "id": "bc-pharmacology-ca-2023",
+      "title": "Fundamentals of Nursing Pharmacology - 1st Canadian Edition",
+      "publisher": "BCcampus / Open RN adaptation",
+      "url": "https://opentextbc.ca/nursingpharmacology/",
+      "license": "cc_by_4_0",
+      "published": "2023-01-01",
+      "date_precision": "year",
+      "domains": [
+        "pharmacology",
+        "medication_education"
+      ],
+      "currency": "unassessed"
+    },
+    {
+      "id": "tmu-vital-signs-2e",
+      "title": "Vital Sign Measurement Across the Lifespan - 2nd Canadian edition",
+      "publisher": "Toronto Metropolitan University Libraries",
+      "url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/",
+      "license": "cc_by_4_0",
+      "published": null,
+      "date_precision": "unknown",
+      "domains": [
+        "patient_assessment",
+        "cardiovascular",
+        "respiratory"
+      ],
+      "currency": "publisher_superseded_notice"
+    }
+  ],
+  "limits": {
+    "publications": 3,
+    "requests": 24,
+    "transfer_bytes": 41943040,
+    "storage_bytes": 83886080,
+    "response_bytes": 4194304,
+    "concurrency": 1,
+    "interval_seconds": 1,
+    "deadline_seconds": 720,
+    "max_chunks": 2000
+  },
+  "pages": [
+    {
+      "source": "bccampus",
+      "role": "robots",
+      "url": "https://opentextbc.ca/robots.txt"
+    },
+    {
+      "source": "tmu",
+      "role": "robots",
+      "url": "https://pressbooks.library.torontomu.ca/robots.txt"
+    },
+    {
+      "book": "bc-clinical-procedures-2015",
+      "source": "bc-clinical-procedures-2015",
+      "role": "policy",
+      "url": "https://opentextbc.ca/clinicalskills/"
+    },
+    {
+      "book": "bc-clinical-procedures-2015",
+      "source": "bc-clinical-procedures-2015",
+      "role": "content",
+      "format": "xhtml",
+      "url": "https://opentextbc.ca/clinicalskills/open/download?type=xhtml"
+    },
+    {
+      "book": "bc-clinical-procedures-2015",
+      "source": "bc-clinical-procedures-2015",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://opentextbc.ca/clinicalskills/chapter/introduction/"
+    },
+    {
+      "book": "bc-clinical-procedures-2015",
+      "source": "bc-clinical-procedures-2015",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://opentextbc.ca/clinicalskills/chapter/1-6-hand-hygiene/"
+    },
+    {
+      "book": "bc-clinical-procedures-2015",
+      "source": "bc-clinical-procedures-2015",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://opentextbc.ca/clinicalskills/chapter/vital-signs/"
+    },
+    {
+      "book": "bc-clinical-procedures-2015",
+      "source": "bc-clinical-procedures-2015",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://opentextbc.ca/clinicalskills/chapter/2-4-health-history-subjective-assessment/"
+    },
+    {
+      "book": "bc-pharmacology-ca-2023",
+      "source": "bc-pharmacology-ca-2023",
+      "role": "policy",
+      "url": "https://opentextbc.ca/nursingpharmacology/"
+    },
+    {
+      "book": "bc-pharmacology-ca-2023",
+      "source": "bc-pharmacology-ca-2023",
+      "role": "content",
+      "format": "xhtml",
+      "url": "https://opentextbc.ca/nursingpharmacology/open/download?type=xhtml"
+    },
+    {
+      "book": "bc-pharmacology-ca-2023",
+      "source": "bc-pharmacology-ca-2023",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://opentextbc.ca/nursingpharmacology/chapter/pharmacology-basics-introduction/"
+    },
+    {
+      "book": "bc-pharmacology-ca-2023",
+      "source": "bc-pharmacology-ca-2023",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://opentextbc.ca/nursingpharmacology/chapter/1-3-absorption/"
+    },
+    {
+      "book": "bc-pharmacology-ca-2023",
+      "source": "bc-pharmacology-ca-2023",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://opentextbc.ca/nursingpharmacology/chapter/1-4-distribution/"
+    },
+    {
+      "book": "tmu-vital-signs-2e",
+      "source": "tmu-vital-signs-2e",
+      "role": "policy",
+      "url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/"
+    },
+    {
+      "book": "tmu-vital-signs-2e",
+      "source": "tmu-vital-signs-2e",
+      "role": "content",
+      "format": "xhtml",
+      "url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/open/download?type=xhtml"
+    },
+    {
+      "book": "tmu-vital-signs-2e",
+      "source": "tmu-vital-signs-2e",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/chapter/what-is-blood-pressure/"
+    },
+    {
+      "book": "tmu-vital-signs-2e",
+      "source": "tmu-vital-signs-2e",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/chapter/what-is-pulse/"
+    },
+    {
+      "book": "tmu-vital-signs-2e",
+      "source": "tmu-vital-signs-2e",
+      "role": "content",
+      "format": "chapter_html",
+      "url": "https://pressbooks.library.torontomu.ca/vitalsign2nd/chapter/what-is-respiration/"
+    }
+  ],
+  "operations": {
+    "acquisition": true,
+    "normalization": true,
+    "private_staging_lexical_retrieval": true,
+    "model_training": false,
+    "embeddings": false,
+    "application_activation": false,
+    "redistribution": false
+  },
+  "policy": "Exact URLs only; robots respected; no redirects, retries or paid fallback; item/section restrictions override book labels. Unknown or conflicting permissions remain quarantined."
+}

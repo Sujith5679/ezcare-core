@@ -121,6 +121,14 @@ def add_command(commands):
     exercise = actions.add_parser("exercise")
     exercise.add_argument("--mode", choices=("fixture", "retained"), required=True)
     actions.add_parser("gateway-fixture")
+    phase = actions.add_parser(
+        "phase-a",
+        help="Isolated Phase A OER expansion; no model training or application activation.",
+    )
+    phase.add_argument("phase_action", choices=("inventory", "acquire", "stage", "query", "verify"))
+    phase.add_argument("--authorization-sha256")
+    phase.add_argument("--batch", choices=("001", "002"), default="001")
+    phase.add_argument("--query", default="pharmacokinetics absorption")
 
 
 def _request(args):
@@ -260,6 +268,18 @@ def run(args):
     root = args.data_root.resolve()
     action = args.action
     try:
+        if action == "phase-a":
+            from .. import phase_a, phase_a_stage
+
+            if args.phase_action == "inventory":
+                return phase_a.inventory(root, phase_a_stage.home(root) / "recovery.json")
+            if args.phase_action == "acquire":
+                return phase_a.acquire(root, args.authorization_sha256, args.batch)
+            if args.phase_action == "stage":
+                return phase_a_stage.stage(root)
+            if args.phase_action == "query":
+                return phase_a_stage.query(root, args.query)
+            return phase_a_stage.verify(root)
         if action == "recover-corpus":
             from .recovery import complete
             from .recovery import run as recover

@@ -12,7 +12,13 @@ from urllib.parse import urlsplit
 from ..registry import KnowledgeError
 from .policy import validate_destination
 
-HOSTS = {"www.sahealth.sa.gov.au", "www.healthnz.govt.nz", "digitalcommons.wayne.edu"}
+HOSTS = {
+    "www.sahealth.sa.gov.au",
+    "www.healthnz.govt.nz",
+    "digitalcommons.wayne.edu",
+    "opentextbc.ca",
+    "pressbooks.library.torontomu.ca",
+}
 
 
 def exchange(url, role, cap, seconds):
@@ -51,7 +57,10 @@ def exchange(url, role, cap, seconds):
             )
             return row, None
         expected = (
-            {"application/pdf"}
+            {"application/xhtml+xml", "text/html", "text/xml", "application/xml"}
+            if role == "oer_export"
+            and parts.hostname in {"opentextbc.ca", "pressbooks.library.torontomu.ca"}
+            else {"application/pdf"}
             if role == "pdf"
             else {"text/plain"}
             if role == "robots"

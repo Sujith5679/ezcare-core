@@ -129,6 +129,14 @@ def add_command(commands):
     phase.add_argument("--authorization-sha256")
     phase.add_argument("--batch", choices=("001", "002"), default="001")
     phase.add_argument("--query", default="pharmacokinetics absorption")
+    phase2 = actions.add_parser("phase-a2", help="Isolated collection-aware diversification.")
+    phase2.add_argument(
+        "phase_action", choices=("inventory", "acquire", "stage", "query", "verify")
+    )
+    phase2.add_argument("--authorization-sha256")
+    phase2.add_argument("--batch", choices=("001", "002"), default="001")
+    phase2.add_argument("--collection", default="medication_references")
+    phase2.add_argument("--query", default="aspirin")
 
 
 def _request(args):
@@ -268,6 +276,20 @@ def run(args):
     root = args.data_root.resolve()
     action = args.action
     try:
+        if action == "phase-a2":
+            from ..diversification import acquisition, continuation, store
+
+            if args.phase_action == "inventory":
+                return store.inventory(root)
+            if args.phase_action == "acquire":
+                return (continuation if args.batch == "002" else acquisition).acquire(
+                    root, args.authorization_sha256
+                )
+            if args.phase_action == "stage":
+                return store.stage(root)
+            if args.phase_action == "query":
+                return store.query(root, args.query, args.collection)
+            return store.verify(root)
         if action == "phase-a":
             from .. import phase_a, phase_a_stage
 

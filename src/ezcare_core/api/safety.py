@@ -5,7 +5,7 @@ from pydantic import Field
 
 from ..api.schemas import Input
 from ..emergency import GUIDANCE, contextual_screen
-from .chat import _read
+from .dependencies import _read
 
 router = APIRouter(prefix="/api/v1/safety", tags=["deterministic safety"])
 

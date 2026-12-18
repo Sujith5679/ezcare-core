@@ -2,9 +2,9 @@
 
 from fastapi import APIRouter, Request
 
-from ..chat import emergency_reply
 from ..family import contracts as c
-from .chat import _read
+from ..orchestration.policy import emergency_reply
+from .dependencies import _read
 from .errors import Failure, ServiceError
 from .v1 import Verified
 

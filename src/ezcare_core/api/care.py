@@ -12,7 +12,7 @@ from ..care.contracts import (
 )
 from ..care.delivery_contracts import ApprovalSelection, ArtifactSelection, ReleaseConfirmation
 from ..care.review_contracts import ConsultationMessage, DoctorDecision, PatientDecision
-from .chat import _read
+from .dependencies import _read
 from .errors import Failure, ServiceError
 from .schemas import BrowserSession
 from .v1 import Verified

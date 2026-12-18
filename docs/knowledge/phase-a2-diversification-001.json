@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "id": "phase-a2-diversification-001",
+  "receipt_directory": "phase-a2-diversification-001",
+  "approval": "pending_explicit_owner_group_authorization",
+  "pages": [
+    {
+      "url": "https://wtcs.pressbooks.pub/robots.txt",
+      "role": "robots",
+      "kind": "robots",
+      "collection": "policy"
+    },
+    {
+      "url": "https://www.ebi.ac.uk/robots.txt",
+      "role": "robots",
+      "kind": "robots",
+      "collection": "policy"
+    },
+    {
+      "url": "https://en.wikipedia.org/robots.txt",
+      "role": "robots",
+      "kind": "robots",
+      "collection": "policy"
+    },
+    {
+      "url": "https://api.stackexchange.com/robots.txt",
+      "role": "robots",
+      "kind": "robots",
+      "collection": "policy"
+    },
+    {
+      "url": "https://wtcs.pressbooks.pub/healthpromo/",
+      "role": "diversification_html",
+      "kind": "policy",
+      "collection": "medical_textbooks",
+      "book": "healthpromo"
+    },
+    {
+      "url": "https://wtcs.pressbooks.pub/healthpromo/open/download?type=xhtml",
+      "role": "diversification_export",
+      "kind": "book",
+      "collection": "medical_textbooks",
+      "book": "healthpromo"
+    },
+    {
+      "url": "https://wtcs.pressbooks.pub/healthalts/",
+      "role": "diversification_html",
+      "kind": "policy",
+      "collection": "medical_textbooks",
+      "book": "healthalts"
+    },
+    {
+      "url": "https://wtcs.pressbooks.pub/healthalts/open/download?type=xhtml",
+      "role": "diversification_export",
+      "kind": "book",
+      "collection": "medical_textbooks",
+      "book": "healthalts"
+    },
+    {
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12256482/fullTextXML",
+      "role": "diversification_xml",
+      "kind": "research",
+      "collection": "research_publications",
+      "identity": "PMC12256482",
+      "domain": "dermatology"
+    },
+    {
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13051705/fullTextXML",
+      "role": "diversification_xml",
+      "kind": "research",
+      "collection": "research_publications",
+      "identity": "PMC13051705",
+      "domain": "obstetrics"
+    },
+    {
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13803959/fullTextXML",
+      "role": "diversification_xml",
+      "kind": "research",
+      "collection": "research_publications",
+      "identity": "PMC13803959",
+      "domain": "postpartum_recovery"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=revisions%7Cinfo&inprop=url&rvprop=ids%7Ctimestamp%7Ccontent&rvslots=main&titles=Anatomy%7CPhysiology%7CDengue_fever%7CPediatrics%7CDermatology",
+      "role": "diversification_api",
+      "kind": "wikipedia",
+      "collection": "supplementary_wikipedia",
+      "max_items": 5
+    },
+    {
+      "url": "https://api.stackexchange.com/2.3/questions/1037?site=biology&filter=withbody&pagesize=5",
+      "role": "diversification_api",
+      "kind": "questions",
+      "collection": "medical_qa_discussion",
+      "max_items": 5
+    },
+    {
+      "url": "https://api.stackexchange.com/2.3/questions/1037/answers?site=biology&filter=withbody&pagesize=5",
+      "role": "diversification_api",
+      "kind": "answers",
+      "collection": "medical_qa_discussion",
+      "max_items": 5
+    },
+    {
+      "url": "https://api.stackexchange.com/2.3/posts/1037/comments?site=biology&filter=withbody&pagesize=5",
+      "role": "diversification_api",
+      "kind": "comments",
+      "collection": "medical_qa_discussion",
+      "max_items": 5
+    },
+    {
+      "url": "https://www.ebi.ac.uk/chembl/api/data/status.json",
+      "role": "diversification_api",
+      "kind": "chembl_status",
+      "collection": "medication_references"
+    },
+    {
+      "url": "https://www.ebi.ac.uk/chembl/api/data/molecule.json?molecule_chembl_id__in=CHEMBL25%2CCHEMBL112%2CCHEMBL1201585&limit=3",
+      "role": "diversification_api",
+      "kind": "chemical",
+      "collection": "medication_references",
+      "max_items": 3
+    }
+  ],
+  "limits": {
+    "requests": 17,
+    "transfer_bytes": 67108864,
+    "storage_bytes": 134217728,
+    "response_bytes": 8388608,
+    "interval_seconds": 1,
+    "concurrency": 1,
+    "deadline_seconds": 900,
+    "max_chunks": 2000,
+    "max_records": 500
+  },
+  "operations": {
+    "acquisition": true,
+    "normalization": true,
+    "private_lexical_staging": true,
+    "embeddings": false,
+    "training": false,
+    "application_activation": false,
+    "redistribution": false
+  },
+  "rights": {
+    "books": "CC BY 4.0 exact first-party components only; overrides/privacy/media held",
+    "research": "Only explicit CC BY 4.0 / CC0 JATS articles, source/body identity checked; otherwise quarantine",
+    "wikipedia": "CC BY-SA 4.0 supplementary only, exact oldid/history/license/reference attribution; training held",
+    "qa": "Per-item content_license/author/revision required; general biology only, no clinical authority or unchecked advice; no retrieval pending curation",
+    "chemical": "Names/synonyms/IDs only; ChEMBL release and CC BY-SA 3.0 attribution; no calculated properties or prescribing claims; training held"
+  },
+  "policy_references": {
+    "wikipedia": "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use",
+    "stack_exchange": "https://stackoverflow.com/help/licensing",
+    "stack_api": "https://api.stackexchange.com/docs/throttle",
+    "chembl": "https://chembl.github.io/chembl-licensing/",
+    "europe_pmc": "https://europepmc.org/RestfulWebService"
+  },
+  "restrictions": [
+    "exact URLs only",
+    "one attempt per route; no redirects/retries or fallback",
+    "stop host on 401/403/429 or API backoff/quota failure",
+    "robots required unless official documented API route; robots disallow always honored",
+    "no prior held NLM/NIH/India/Wayne/SA/NZ content cleared",
+    "unreadable/oversized/restricted/identifiable narratives quarantined",
+    "clinical cases/India guidelines and brand-strength/interaction gaps remain unfilled unless separately cleared"
+  ]
+}

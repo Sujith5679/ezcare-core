@@ -8,8 +8,8 @@ from uuid import UUID
 
 from ..api.errors import Failure, ServiceError
 from ..appointments.contracts import ReminderTarget
-from ..chat import emergency_reply
 from ..knowledge.documents import canonical, digest
+from ..orchestration.policy import emergency_reply
 from .contracts import LABEL, QUESTIONS
 from .store import PostgresWorkerStore
 

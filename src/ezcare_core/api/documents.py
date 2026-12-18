@@ -100,7 +100,7 @@ async def delete(identity: UUID, caller: Verified, service: Documents):
 @router.post("/{identity}/review")
 async def review(identity: UUID, request: Request, caller: Verified, service: Documents):
     from ..documents.review import ReviewChange
-    from .chat import _read
+    from .dependencies import _read
 
     body = await _read(request, ReviewChange)
     return await service.review(caller, identity, body)

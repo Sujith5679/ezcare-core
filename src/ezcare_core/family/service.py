@@ -7,8 +7,8 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from ..api.errors import Failure, ServiceError
 from ..api.schemas import PatientProfile
-from ..chat import emergency_reply
 from ..knowledge.answers.authorization import ApplicationAuthorization, Denied
+from ..orchestration.policy import emergency_reply
 from .contracts import LABEL
 
 

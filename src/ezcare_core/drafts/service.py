@@ -208,7 +208,7 @@ class ClinicalDrafts:
         self.forget(key)
         current = self.chat._conversations.get(key)
         if current:
-            from ..chat import ChatReply
+            from ..orchestration.contracts import ChatReply
 
             current.turns[:] = [
                 t.model_copy(

@@ -1,5 +1,18 @@
 # EzCare Core
 
+## Current milestone: Phase A2 and Phase B
+
+Dataset diversification now uses isolated collection-aware acquisition/staging, with [actual acquisition results and remaining source blocks](docs/knowledge/PHASE_A2_RESULTS.md). Core chat contracts, deterministic policy, graph construction and bounded API JSON parsing are separated; feature answer components share the loopback transport. Gateway contract 0.1 and all historical knowledge artifacts remain intact. [All three folder structures and verification](docs/PHASE_B.md) - [Roadmap](docs/ROADMAP.md).
+
+Launch the existing offline synthetic chatbot and frontend from Core:
+
+```powershell
+.venv\Scripts\python.exe scripts/run_demo.py --frontend
+```
+
+Open `http://127.0.0.1:5173`, choose Private staff sandbox and use the ephemeral launcher token. No provider credentials are needed. The launcher never installs packages or starts Docker. For prepared PostgreSQL family workflows, retain `scripts/prepare_family.py`, then use `scripts/run_demo.py --feature family --frontend`; all older launch commands remain compatible. `--check` verifies imports without starting services. Phase C Groq integration, training and clinical delivery remain disabled.
+
+
 ## Phase A - medical knowledge expansion
 
 The accepted V0.1-V0.6 synthetic app is preserved. Phase A adds owner-operated publisher OER acquisition and a separate rights-filtered lexical staging index, with no training, embeddings or application activation. [Results, rights decisions and offline commands](docs/knowledge/PHASE_A_RESULTS.md) - [Pre-training roadmap](docs/ROADMAP.md). From Core, run `.\.venv\Scripts\ezcare-knowledge.exe acquisition phase-a verify` or `acquisition phase-a query --query "pharmacology"` after staging. These commands inspect local evidence and generate no clinical answer.

@@ -4,8 +4,8 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..appointments.contracts import Confirmation, Consent, Proposal, Reconciliation
-from ..chat import emergency_reply
-from .chat import _read
+from ..orchestration.policy import emergency_reply
+from .dependencies import _read
 from .errors import Failure, ServiceError
 from .schemas import BrowserSession
 from .v1 import Verified

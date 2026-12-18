@@ -6,7 +6,8 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from .chat import Chat, ChatCaller, _read
+from .chat import Chat, ChatCaller
+from .dependencies import _read
 from .errors import Failure, ServiceError
 from .schemas import Input
 

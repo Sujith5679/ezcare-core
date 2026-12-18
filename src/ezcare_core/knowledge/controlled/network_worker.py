@@ -18,7 +18,13 @@ HOSTS = {
     "digitalcommons.wayne.edu",
     "opentextbc.ca",
     "pressbooks.library.torontomu.ca",
+    "wtcs.pressbooks.pub",
+    "www.ebi.ac.uk",
+    "en.wikipedia.org",
+    "api.stackexchange.com",
 }
+
+API_HOSTS = {"www.ebi.ac.uk", "en.wikipedia.org", "api.stackexchange.com"}
 
 
 def exchange(url, role, cap, seconds):
@@ -39,7 +45,9 @@ def exchange(url, role, cap, seconds):
             parts.path + ("?" + parts.query if parts.query else ""),
             headers={
                 "User-Agent": "EzCare-Research/0.1 (bounded patient-education acquisition)",
-                "Accept": "text/html,application/xhtml+xml,text/plain,application/pdf",
+                "Accept": "application/xml,text/xml"
+                if role == "diversification_xml"
+                else "text/html,application/xhtml+xml,text/plain,application/pdf",
                 "Accept-Encoding": "identity",
             },
         )
@@ -57,7 +65,13 @@ def exchange(url, role, cap, seconds):
             )
             return row, None
         expected = (
-            {"application/xhtml+xml", "text/html", "text/xml", "application/xml"}
+            {"application/json", "text/javascript"}
+            if role == "diversification_api" and parts.hostname in API_HOSTS
+            else {"application/xml", "text/xml"}
+            if role == "diversification_xml" and parts.hostname == "www.ebi.ac.uk"
+            else {"application/xhtml+xml", "text/html", "text/xml", "application/xml"}
+            if role == "diversification_export" and parts.hostname == "wtcs.pressbooks.pub"
+            else {"application/xhtml+xml", "text/html", "text/xml", "application/xml"}
             if role == "oer_export"
             and parts.hostname in {"opentextbc.ca", "pressbooks.library.torontomu.ca"}
             else {"application/pdf"}
@@ -66,9 +80,12 @@ def exchange(url, role, cap, seconds):
             if role == "robots"
             else {"text/html", "application/xhtml+xml"}
         )
-        if (
-            row["content_type"].split(";")[0].lower() not in expected
-            or response.getheader("Content-Encoding", "identity").lower() != "identity"
+        if row["content_type"].split(";")[0].lower() not in expected or response.getheader(
+            "Content-Encoding", "identity"
+        ).lower() not in (
+            {"identity", "gzip"}
+            if role == "diversification_api" and parts.hostname in API_HOSTS
+            else {"identity"}
         ):
             raise KnowledgeError("Publisher media or compression is outside the approved scope.")
         length = response.getheader("Content-Length")

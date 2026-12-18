@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "checked_on": "2026-12-18",
+  "scope": "Logical collection map; not source activation, clinical approval or training authorization",
+  "collections": {
+    "authoritative_clinical_evidence": {
+      "status": "no new clinically approved evidence; never infer authority from collection name",
+      "roots": []
+    },
+    "medical_textbooks": {
+      "status": "reuse prior Phase A: 212 normalized chapter records, 71 candidate records, 957 lexical chunks; A2 publisher 403",
+      "roots": [
+        "data/corpus/phase-a-oer-001/"
+      ],
+      "new_publications": 0
+    },
+    "research_publications": {
+      "status": "one existing CC BY review reused through A4/B1 gates: 22 source sections, 32 lexical chunks; one other retained review body-held; all live article routes failed",
+      "roots": [
+        "data/registry/corpus.sqlite3",
+        "data/corpus/phase-a2-diversification-001/"
+      ],
+      "new_publications": 0
+    },
+    "supplementary_wikipedia": {
+      "status": "robots-held; no article snapshot acquired; supplementary only",
+      "rights": "CC BY-SA 4.0 with exact oldid/history/reference attribution; model rights held",
+      "roots": []
+    },
+    "medication_references": {
+      "status": "3 ChEMBL_37 compound-name records / 3 lexical chunks; chemical reference only",
+      "rights": "CC BY-SA 3.0; attribution/release; training rights held",
+      "clinical_fields": "Indian brands, composition, strengths/forms, indications/adverse effects/contraindications/interactions all unknown",
+      "roots": [
+        "data/corpus/phase-a2-diversification-001/"
+      ]
+    },
+    "patient_education": {
+      "status": "no new records; original 4280 NLM/NIH rights holds and other source restrictions unchanged",
+      "roots": [
+        "data/registry/patient-rights.json"
+      ]
+    },
+    "medical_qa_discussion": {
+      "status": "5 Biology Stack Exchange items: 1 question, 3 answers, 1 comment; all curation-held, no retrieval",
+      "rights": "per-item CC BY-SA 3.0, public authorship and exact snapshots; no clinical authority or training clearance",
+      "roots": [
+        "data/corpus/phase-a2-diversification-001/"
+      ]
+    },
+    "clinical_case_studies": {
+      "status": "no externally permitted privacy-safe case acquired; real/personal narratives excluded",
+      "roots": []
+    },
+    "model_evaluation": {
+      "status": "no new evaluation dataset; preserve existing isolated E4 artifacts; Phase F deferred",
+      "roots": [
+        "data/evaluation/e4/"
+      ]
+    },
+    "future_fine_tuning": {
+      "status": "9 provenance/rights metadata rows only, zero training-eligible records; no examples or training",
+      "roots": [
+        "data/corpus/phase-a2-diversification-001/indexes/<generation>/training-foundations.jsonl"
+      ]
+    }
+  },
+  "source_policy_evidence": {
+    "wikipedia": "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use",
+    "stack_exchange": "https://stackoverflow.com/help/licensing",
+    "stack_api": "https://api.stackexchange.com/docs",
+    "chembl": "https://chembl.github.io/chembl-licensing/",
+    "open_rn": "https://www.ncbi.nlm.nih.gov/books/NBK590025/",
+    "europe_pmc": "https://europepmc.org/RestfulWebService"
+  },
+  "prior_source_catalogue": "phase-a-source-catalogue.json",
+  "indian_guidelines": "existing ICMR/NHM/NCVBDC/NCDC/WHO item permissions remain unresolved; no source hold cleared",
+  "newly_acquired_publications": 0,
+  "newly_acquired_community_items": 5,
+  "newly_acquired_structured_compounds": 3,
+  "reused_review_publications": 1,
+  "training_started": false,
+  "application_activation": false
+}

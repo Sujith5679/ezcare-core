@@ -4,16 +4,16 @@ import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import ValidationError
-from starlette.requests import ClientDisconnect
 
 from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.v1 import Service, Verified
 from ezcare_core.chat import ChatHistory, ChatMessage, ChatService, ConversationId
 from ezcare_core.supabase import Caller
 
+from .dependencies import _body_schema as _body_schema
+from .dependencies import _read as _read
+
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
-MAX_BODY_BYTES = 16_384
 
 
 def _chat(request: Request) -> ChatService:
@@ -27,8 +27,10 @@ async def chat_caller(request: Request, caller: Verified, supabase: Service, cha
     account = await supabase.account(caller)
     staff = account.role in {"doctor", "admin"} and account.assurance_level == "aal2"
     caregiver = account.role == "caregiver" and getattr(request.app.state, "family", None)
-    if account.role != "patient" and not caregiver and not (
-        staff and (chat.private_medical_enabled or chat.discovery_enabled)
+    if (
+        account.role != "patient"
+        and not caregiver
+        and not (staff and (chat.private_medical_enabled or chat.discovery_enabled))
     ):
         raise ServiceError(Failure.DENIED)
     request.state.chat_account = account
@@ -43,33 +45,6 @@ async def chat_caller(request: Request, caller: Verified, supabase: Service, cha
 
 
 ChatCaller = Annotated[Caller, Depends(chat_caller)]
-
-
-async def _read[Body: ConversationId](request: Request, model: type[Body]) -> Body:
-    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-    if content_type != "application/json":
-        raise ServiceError(Failure.INVALID)
-    total = bytearray()
-    try:
-        async with asyncio.timeout(5):
-            async for chunk in request.stream():
-                if len(total) + len(chunk) > MAX_BODY_BYTES:
-                    raise ServiceError(Failure.BODY_TOO_LARGE)
-                total.extend(chunk)
-        return model.model_validate_json(total)
-    except (ValidationError, ValueError, RecursionError):
-        raise ServiceError(Failure.INVALID) from None
-    except (ClientDisconnect, TimeoutError):
-        raise ServiceError(Failure.CHAT_CANCELLED) from None
-
-
-def _body_schema(model: type[ConversationId]) -> dict:
-    return {
-        "requestBody": {
-            "required": True,
-            "content": {"application/json": {"schema": model.model_json_schema()}},
-        }
-    }
 
 
 @router.get("")

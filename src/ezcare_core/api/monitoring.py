@@ -2,11 +2,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 
-from ..chat import emergency_reply
 from ..monitoring.contracts import CheckIn, CreatePlan, Decision
 from ..monitoring.recovery import AlertDecision
+from ..orchestration.policy import emergency_reply
 from .appointments import Interruption
-from .chat import _read
+from .dependencies import _read
 from .errors import Failure, ServiceError
 from .v1 import Verified
 

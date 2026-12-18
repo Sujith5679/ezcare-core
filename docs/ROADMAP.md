@@ -1,7 +1,25 @@
 # EzCare — Development Roadmap
 **Version:** 1.1 draft | **Updated:** 2026-12-18
 
-## Pre-training roadmap update - 2026-12-18
+## Current roadmap: A2/B - 2026-12-18
+
+The owner authorizes Phase A2 and Phase B from Core `9b5714bf175b2e0edf295bd2d7731e9e0c99146c`. This named sequence supersedes the earlier provisional B-E suggestions below, without changing Constitution v1.1.0 or application version numbering. Dataset acquisition may continue alongside future phases under separate bounded permits.
+
+| Milestone | Scope / boundary |
+| --- | --- |
+| Phase A | Initial medical dataset expansion; accepted. |
+| **Phase A2** | Dataset diversification: implemented collection/provenance tooling and executed both approved batches. New community/chemical records retained; clinical publication acquisition remains blocked. [Actual counts and limits](knowledge/PHASE_A2_RESULTS.md). |
+| **Phase B** | Incremental architecture/codebase cleanup across the independent Core, Gateway and Model repositories; implementation and focused checks complete. [Folder structure and verification](PHASE_B.md). |
+| Phase C | Actual Groq integration, separately authorized; not started. |
+| Phase D | Functional and intelligence improvements; not started. |
+| Phase E | Complete UI/UX polish; component boundaries prepared, redesign not started. |
+| Phase F | Comprehensive testing, evaluation and optimization; not started. |
+| V0.7 | Medical model training and integration; no training authorized by A2/B. |
+| V1.0 | Open-source reference release, preserving the original release gates. |
+
+Keep INR 0, synthetic workflows, emergency interruption, exact clinical approvals, consent and privacy boundaries. A2 permits do not authorize new embedding runs, clinical application retrieval, real-patient use, live providers or training. Stop after A2/B; no commit or push. Earlier implementation/evaluation letters and the following Phase A snapshot are historical, not renewed execution authority.
+
+## Historical Phase A roadmap snapshot - 2026-12-18
 
 The owner accepts V0.1-V0.6 as the private synthetic application foundation. Phase A now precedes V0.7 without renumbering the application milestones or changing Constitution v1.1.0. Earlier acquisition/index/evaluation stages named A-G remain historical; these new preparation phases do not renew their execution permits.
 

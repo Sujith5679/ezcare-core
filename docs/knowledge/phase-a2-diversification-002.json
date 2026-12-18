@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "phase-a2-diversification-002",
+  "receipt_directory": "phase-a2-diversification-002",
+  "approval": "pending_explicit_owner_continuation",
+  "pages": [
+    {
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12256482/fullTextXML",
+      "role": "diversification_xml",
+      "kind": "research",
+      "collection": "research_publications",
+      "identity": "PMC12256482",
+      "domain": "dermatology"
+    },
+    {
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13051705/fullTextXML",
+      "role": "diversification_xml",
+      "kind": "research",
+      "collection": "research_publications",
+      "identity": "PMC13051705",
+      "domain": "obstetrics"
+    },
+    {
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13803959/fullTextXML",
+      "role": "diversification_xml",
+      "kind": "research",
+      "collection": "research_publications",
+      "identity": "PMC13803959",
+      "domain": "postpartum_recovery"
+    }
+  ],
+  "limits": {
+    "requests": 3,
+    "transfer_bytes": 6291456,
+    "storage_bytes": 16777216,
+    "response_bytes": 2097152,
+    "interval_seconds": 1,
+    "concurrency": 1,
+    "deadline_seconds": 180,
+    "max_records": 3,
+    "max_chunks": 1000
+  },
+  "operations": {
+    "acquisition": true,
+    "normalization": true,
+    "private_lexical_staging": true,
+    "embeddings": false,
+    "training": false,
+    "application_activation": false,
+    "redistribution": false
+  },
+  "prior_robots": {
+    "url": "https://www.ebi.ac.uk/robots.txt",
+    "sha256": "7323e61e8b2366dd673a609e50b7541d1f4bc05ab17cc69f6d563e450b470845"
+  },
+  "reason": "Earlier XML routes returned HTTP 406 because Accept lacked application/xml. Three exact routes only, now explicit XML Accept; separately authorized continuation, not retry under the consumed permit. No new publisher, textbook/Wikipedia attempt, redirect or further retry.",
+  "rights": "Only explicit CC BY 4.0 / CC0 JATS articles, source/body identity checked; otherwise quarantine"
+}

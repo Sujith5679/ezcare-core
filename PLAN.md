@@ -1,5 +1,14 @@
 # Core development plan
 
+## Current scope: Phase C - Live LLM integration, 2026-12-18
+
+Owner authorizes functional implementation from current Core `432622f633140c38c87c38d0dfcc699903186d85`, preserving the uncommitted Gateway Phase B work and uncommitted Model scaffold. Add configurable baseline Groq inference exclusively through contract 0.1, bounded permits/requests/tokens/deadlines, structured local validation, safe failure/cancellation, truthful live/offline indicators and synthetic-only provider payloads. Reuse LangGraph, authorized memory, evidence/citation validation, medication/report and clinician-only draft interfaces. No unrestricted tools, source rights override, real patient access, clinical execution or automatic model replacement.
+
+Keep 20B as baseline; document 120B availability/structured-output support without changing the approved inference model. Prepare E5 configuration with source-specific external-sharing controls, no actual corpus activation/new embeddings. Restore existing Docker storage without reset/pull and run affected focused PostgreSQL/RLS checks if available. Prepare a concrete bounded synthetic live/browser permit, obtain explicit execution authorization before any Groq request, and use an owner-confirmed free-only account. No paid fallback, key/payload/reasoning logs, exhaustive benchmarks, Phase D, training, commit or push. Update docs/PHASE_C.md and concise status/roadmap/launch instructions.
+
+
+Outcome: implemented in the existing app; owner-authorized 24-request 20B live demonstration and browser/clinical continuations completed. Permit consumed, no further calls. Existing offline, consent/MFA/profile/exact-review and emergency controls remain. Ten actual PostgreSQL checks and focused contract/frontend checks passed; one legacy OCR image ready-window timeout remains open. Real-corpus/provider-sharing activation and clinical accuracy remain unapproved. [Setup, genuine metrics and limitations](docs/PHASE_C.md). Stop after Phase C; no Phase D, training, commit or push.
+
 ## Current scope: Phase A2 and Phase B - 2026-12-18
 
 Owner authorizes the combined diversification and incremental code cleanup from Core `9b5714bf175b2e0edf295bd2d7731e9e0c99146c`. Preserve independent repositories, public contracts, synthetic workflows, deterministic emergency/authorization/consent gates and every historical migration/data/index pin. Use isolated pinned acquisition receipts and versioned collections; no simultaneous journal rewrites. Acquire permitted publisher/API data only under new grouped bounded approvals; separate publications, chapters, community and structured records from chunks, and hold unclear rights/privacy/currency. Preserve original corpus and prior Phase A indexes.

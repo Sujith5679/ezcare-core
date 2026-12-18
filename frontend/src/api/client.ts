@@ -85,8 +85,8 @@ export const changeConsent = (session: Session, action: ConsentAction, body: Con
 
 export const maxChatMessage = 1000
 
-export type ChatReply = {
-  kind: 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake' | 'triage' | 'clinical_draft' | 'discovery' | 'appointment' | 'monitoring'
+export type ChatReply = { inference_origin?: 'deterministic' | 'live_groq';
+  kind: 'conversation' | 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake' | 'triage' | 'clinical_draft' | 'discovery' | 'appointment' | 'monitoring'
   message: string
   knowledge?: GroundedAnswer | null
   medication?: MedicationResult | null
@@ -326,7 +326,7 @@ function validReport(r: ReportResult): boolean {
   } catch { return false }
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
-export type ChatHistory = { conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean; appointments_enabled?: boolean; monitoring_enabled?: boolean; discovery_enabled?: boolean; discovery?: DiscoveryResult | null }
+export type ChatHistory = { inference_mode?: 'offline' | 'live_groq'; conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean; appointments_enabled?: boolean; monitoring_enabled?: boolean; discovery_enabled?: boolean; discovery?: DiscoveryResult | null }
 export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue' | 'triage' | 'draft'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number; report_context?: ReportReference[]; discovery_command?: DiscoveryCommand }
 
 export type DiscoveryPreferences = { place?: string | null; latitude?: number | null; longitude?: number | null; radius_km?: number | null; kinds: ('hospital' | 'clinic' | 'doctor')[]; specialty?: string | null; language?: string | null; budget_inr?: number | null; wheelchair?: boolean | null; preferred_id?: string | null; live?: boolean }
@@ -403,7 +403,8 @@ async function chatRequest(path: string, options: RequestOptions): Promise<ChatH
       (history.intake != null && !(sessionIsStaff(options.session) && validIntake(history.intake))) ||
       !history.turns.every(turn => turn && typeof turn.turn_id === 'string' &&
         typeof turn.message === 'string' && turn.reply && typeof turn.reply.message === 'string' &&
-        ['application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake', 'triage', 'clinical_draft', 'discovery', 'appointment', 'monitoring'].includes(turn.reply.kind) &&
+        ['conversation', 'application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake', 'triage', 'clinical_draft', 'discovery', 'appointment', 'monitoring'].includes(turn.reply.kind) &&
+        (turn.reply.kind !== 'conversation' || sessionIsStaff(options.session) && ['live_groq', 'deterministic'].includes(turn.reply.inference_origin ?? '')) &&
         (turn.reply.kind === 'discovery' ? validDiscovery(turn.reply.discovery!) : !turn.reply.discovery) &&
         (turn.reply.kind === 'clinical_draft' ? sessionIsDoctor(options.session) && validDraftOutcome(turn.reply.draft!) : !turn.reply.draft) &&
         (turn.reply.kind === 'triage' ? sessionIsStaff(options.session) && validTriage(turn.reply.triage!) : !turn.reply.triage) &&
@@ -470,7 +471,7 @@ function validateClinicalDraft(result: ClinicalDraft, ref: DraftReference): Clin
     if (result.contract !== 'ezcare.clinical-draft.0.3.4.1' || result.id !== ref.id || result.version !== ref.version || result.patient_delivery_enabled !== false || result.clinical_execution_enabled !== false ||
         !['generated', 'awaiting_review'].includes(result.status) || result.label !== 'SYNTHETIC CLINICAL DRAFT — NOT A DIAGNOSIS OR PRESCRIPTION' || result.expires_at * 1000 <= Date.now() || result.expires_at !== ref.expires_at ||
         result.review_target.draft_id !== ref.id || result.review_target.version !== ref.version || result.review_target.content_sha256 !== ref.content_sha256 || result.review_target.clinician_review_required !== true || result.review_target.review_actions_enabled !== false || result.review_target.release_enabled !== false ||
-        result.sources.policy_version !== 'ezcare-draft-policy-0.3.4.1' || result.sources.model_version !== 'synthetic-draft-v034' || result.sources.consent_scope !== 'synthetic_record_storage_and_access' ||
+        result.sources.policy_version !== 'ezcare-draft-policy-0.3.4.1' || !['synthetic-draft-v034', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'].includes(result.sources.model_version) || result.sources.consent_scope !== 'synthetic_record_storage_and_access' ||
         !validTriage(result.triage) || !validKnowledge(result.grounded_evidence) || !result.grounded_evidence.answer ||
         !Array.isArray(result.intake_observations) || result.intake_observations.length > 48 || result.intake_observations.some(o => !o || typeof o.source !== 'string' || typeof o.value !== 'string' || !['present', 'absent', 'historical', 'uncertain'].includes(o.assertion) || typeof o.superseded !== 'boolean' || !Number.isInteger(o.start) || !Number.isInteger(o.end) || o.start < 0 || o.end <= o.start || Array.from(o.source).slice(o.start, o.end).join('') !== o.value) ||
         ![result.clinical_case_summary, result.allergies_and_medications].every(list => Array.isArray(list) && list.length <= 48 && list.every(f => typeof f.label === 'string' && (f.value === null || typeof f.value === 'string') && typeof f.origin === 'string' && typeof f.verification === 'string' && typeof f.source_ref === 'string' && Array.isArray(f.uncertainty))) ||

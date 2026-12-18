@@ -1,6 +1,10 @@
 # EzCare — Development Roadmap
 **Version:** 1.1 draft | **Updated:** 2026-12-18
 
+## Phase C update - 2026-12-18
+
+Live integration is implemented behind a bounded synthetic execution permit, with offline mode retained. Owner-authorized actual 20B inference/browser execution completed; its 24-completion permit is consumed. Report/draft handoff and local outage/emergency continuation passed. The remaining legacy OCR ready-window timeout and accuracy/source-rights limitations stay deferred. [Phase C setup and verification](PHASE_C.md). No corpus activation, model replacement, embedding run, Phase D or training follows automatically. The named A/A2/B/C/D/E/F/V0.7/V1.0 sequence below is preserved.
+
 ## Current roadmap: A2/B - 2026-12-18
 
 The owner authorizes Phase A2 and Phase B from Core `9b5714bf175b2e0edf295bd2d7731e9e0c99146c`. This named sequence supersedes the earlier provisional B-E suggestions below, without changing Constitution v1.1.0 or application version numbering. Dataset acquisition may continue alongside future phases under separate bounded permits.

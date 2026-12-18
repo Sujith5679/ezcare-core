@@ -1,4 +1,4 @@
-"""Offline Gateway selection of source-bound fictional proposals, never free clinical text."""
+"""Bounded Gateway selection of source-bound fictional proposals, never free clinical text."""
 
 import asyncio
 import json
@@ -198,16 +198,28 @@ class ClinicalDraftAgent:
                     "Draft abstained; required facts/source confirmations are missing or unresolved.",
                 ),
             }
-        if getattr(self.provider, "name", None) != "offline_draft":
+        from ..phase_c.runtime import is_live
+
+        live = is_live(self.provider)
+        if getattr(self.provider, "name", None) != "offline_draft" and not live:
             return {
                 "missing": ("authorized offline draft provider",),
                 "uncertainty": ("Live providers remain disabled.",),
             }
         try:
-            async with asyncio.timeout(7):
+            async with asyncio.timeout(32 if live else 7):
                 # Fixed public fictional topic only: no profile, intake or report records.
                 grounded = AnswerResult.model_validate(
-                    (await self.evidence.answer(caller, {"text": TOPIC})).model_dump()
+                    (
+                        await self.evidence.answer(
+                            caller,
+                            {
+                                "text": f"Explain all source-defined differential, investigation and care placeholders for the {TOPIC} fictional software fixture, preserving their qualifications."
+                                if live
+                                else TOPIC
+                            },
+                        )
+                    ).model_dump()
                 )
                 if not grounded.answer or grounded.safety_outcome != "research_only":
                     raise ValueError("Evidence unavailable")
@@ -225,7 +237,7 @@ class ClinicalDraftAgent:
                     messages=[
                         {
                             "role": "system",
-                            "content": "Select the supplied fictional proposal and citation IDs only. No clinical inference, free text, prescriptions, instructions or hidden reasoning.",
+                            "content": "Return all supplied proposal_ids and all citation_ids in the given order. This is fictional schema assembly only. No clinical inference, free text, prescriptions, instructions or hidden reasoning.",
                         },
                         {
                             "role": "user",
@@ -252,7 +264,9 @@ class ClinicalDraftAgent:
                         return False
 
                 gateway = Gateway(
-                    GatewaySettings(
+                    self.provider.settings(POLICY, input_tokens=8192)
+                    if live
+                    else GatewaySettings(
                         provider="offline_draft",
                         model_id=MODEL,
                         allowed_model_ids={MODEL},

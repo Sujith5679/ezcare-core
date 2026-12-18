@@ -83,8 +83,10 @@ class ChatMessage(ConversationId):
 
 
 class ChatReply(BaseModel):
+    inference_origin: Literal["deterministic", "live_groq"] = "deterministic"
     model_config = ConfigDict(frozen=True)
     kind: Literal[
+        "conversation",
         "application_help",
         "capability_unavailable",
         "unsupported",
@@ -156,6 +158,7 @@ class ChatTurn(BaseModel):
 
 
 class ChatHistory(BaseModel):
+    inference_mode: Literal["offline", "live_groq"] = "offline"
     conversation_id: UUID
     revision: int
     turns: list[ChatTurn]
@@ -171,6 +174,9 @@ class ChatHistory(BaseModel):
 
 class SupervisorState(TypedDict):
     urgent: bool
+    routing_text: NotRequired[str]
+    recent: NotRequired[tuple]
+    live_authorized: NotRequired[bool]
     emergency_signals: NotRequired[tuple[EmergencySignal, ...]]
     cues: tuple[ChatIntent, ...]
     topic: HelpTopic | None

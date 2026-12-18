@@ -1,4 +1,4 @@
-"""Bounded hybrid intake using the existing Gateway; live providers remain disabled.
+"""Bounded hybrid intake; live inference requires the explicitly authorized Phase C runtime.
 
 Only the current synthetic utterance and field names enter Gateway. Historical memory,
 report text, identifiers and hidden reasoning are never supplied to this task.
@@ -149,6 +149,9 @@ class HybridIntakeAgent(IntakeAgent):
         return any(e.correction for e in candidates(text, None))
 
     async def advance_async(self, state, text, *, action="answer"):
+        from .phase_c.runtime import is_live
+
+        live = is_live(self.provider)
         old = state or IntakeState()
         base = super().advance(state, text, action=action)
         if (
@@ -164,7 +167,7 @@ class HybridIntakeAgent(IntakeAgent):
         calls = old.model_calls
         if self.provider is not None and calls < 12:
             mode = "fallback"
-            if getattr(self.provider, "name", None) == "offline_intake":
+            if getattr(self.provider, "name", None) == "offline_intake" or live:
                 calls += 1
                 payload = {
                     "utterance": text,
@@ -204,7 +207,9 @@ class HybridIntakeAgent(IntakeAgent):
 
                 expected_request = request.model_dump()
                 gateway = Gateway(
-                    GatewaySettings(
+                    self.provider.settings("0.3.3", input_tokens=8192, output_tokens=1024)
+                    if live
+                    else GatewaySettings(
                         provider="offline_intake",
                         model_id=MODEL,
                         allowed_model_ids={MODEL},
@@ -222,7 +227,7 @@ class HybridIntakeAgent(IntakeAgent):
                 )
                 try:
                     with tracing_context(enabled=False, parent=False):
-                        async with asyncio.timeout(1.7):
+                        async with asyncio.timeout(11 if live else 1.7):
                             response = await gateway.run(request)
                     if response.status == "ok":
                         result = Proposal.model_validate(response.output)

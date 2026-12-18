@@ -161,6 +161,7 @@ def demo_app(
     appointment_store=None,
     monitoring_store=None,
     family_store=None,
+    intelligence=None,
 ):
     from .appointments.service import Appointments
     from .care.service import Care
@@ -169,15 +170,23 @@ def demo_app(
     from .family.service import Family
     from .monitoring.service import Monitoring
 
+    intelligence = intelligence or {}
     return create_app(
         AppSettings(_env_file=None),
         supabase_service=service or SimulatedStaff(),
-        knowledge_factory=demo_agent,
-        medication_factory=lambda service: demo_medication_agent(service, MockGroq()),
-        document_factory=lambda service: demo_documents(service, MockGroq()),
+        chat_provider=intelligence.get("chat_provider"),
+        knowledge_factory=intelligence.get("knowledge_factory", demo_agent),
+        medication_factory=intelligence.get(
+            "medication_factory", lambda service: demo_medication_agent(service, MockGroq())
+        ),
+        document_factory=intelligence.get(
+            "document_factory", lambda service: demo_documents(service, MockGroq())
+        ),
         intake_factory=lambda service: HybridIntakeAgent(OfflineIntakeProvider()),
         triage_factory=lambda service: TriageAgent(),
-        draft_factory=demo_draft_agent if memory_store is not None else None,
+        draft_factory=intelligence.get("draft_factory", demo_draft_agent)
+        if memory_store is not None
+        else None,
         memory_factory=(lambda service: ClinicalMemory(service, memory_store))
         if memory_store is not None
         else None,
@@ -237,6 +246,9 @@ def main():
         action="store_true",
         help="Enable isolated family profiles, scoped caregivers and simulated contacts; implies --monitoring --appointments",
     )
+    parser.add_argument("--llm-mode", choices=("offline", "live"), default="offline")
+    parser.add_argument("--authorization-sha256")
+    parser.add_argument("--free-tier-confirmed", action="store_true")
     args = parser.parse_args()
     if args.family:
         args.monitoring = args.appointments = True
@@ -289,7 +301,7 @@ def main():
 
         family_store = PostgresFamilyStore()
     print(
-        "PRIVATE SANDBOX: simulated staff/MFA, synthetic clinical evidence, offline Gateway. Public discovery is separately gated."
+        "PRIVATE SANDBOX: simulated staff/MFA and synthetic clinical evidence. Public discovery is separately gated."
     )
     print(
         (
@@ -297,7 +309,11 @@ def main():
             if args.memory or args.appointments
             else "No database. "
         )
-        + "No real corpus retrieval, actual clinical execution or live LLM provider. Session lasts 10 minutes."
+        + (
+            "Live Groq selected under its bounded permit; no real corpus retrieval or clinical execution. Session lasts ten minutes."
+            if args.llm_mode == "live"
+            else "No real corpus retrieval, actual clinical execution or live LLM provider. Session lasts 10 minutes."
+        )
     )
     print("Paste this ephemeral token into Private staff sandbox on the sign-in page:")
     if args.care or args.appointments:
@@ -307,8 +323,24 @@ def main():
                 print(f"Synthetic patient receiving ID: {person.claims.sub}")
     else:
         print(service.token)
+    runtime = None
+    app_factory = demo_app
+    if args.llm_mode == "live":
+        from .phase_c.application import application
+        from .phase_c.runtime import LiveRuntime
+
+        runtime = LiveRuntime(
+            authorization=args.authorization_sha256, free_tier_confirmed=args.free_tier_confirmed
+        )
+
+        def app_factory(service, **stores):
+            return application(runtime, service, **stores)
+
+        print(
+            "LIVE GROQ: private synthetic inference; bounded owner permit; no real corpus or clinical execution."
+        )
     uvicorn.run(
-        demo_app(
+        app_factory(
             service,
             memory_store=store,
             care_store=care_store,

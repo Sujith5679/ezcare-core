@@ -233,6 +233,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
 
   return <WorkspaceLayout role={session.account.role} path="/chat" go={go} profileReady={!staff}>
     <section className="panel chat-panel" aria-labelledby="chat-title">
+      {history?.inference_mode === 'live_groq' && <p role="status">Live Groq enabled for this private synthetic session. Individual tasks can abstain or fall back deterministically. Evidence is fictional; no clinical use.</p>}
       <header className="chat-header">
         <div><h1 id="chat-title">EzCare chat</h1><p>{staff ? 'Private staff sandbox · Experimental medical knowledge' : 'Get help using your demo workspace.'}</p></div>
         <button type="button" className="button secondary" disabled={!history || ['loading', 'resetting'].includes(activity)} onClick={() => void startNew()}>
@@ -242,7 +243,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
 
       <div className="chat-safety">
         <strong>Use made-up information only.</strong> This chat cannot rule out an emergency. In an emergency, call 112 in India or your local emergency number.
-        {staff && <p>Research only. Candidate sources are unreviewed. No patient delivery, clinical decisions, personalized treatment or prescription generation. Prescription text is an unverified synthetic extract only. Offline demo sessions simulate staff MFA and use fictional evidence and a mocked model.</p>}
+        {staff && <p>Research only. Candidate sources are unreviewed. No patient delivery, clinical decisions, personalized treatment or prescription generation. Prescription text is an unverified synthetic extract only. {history?.inference_mode === 'live_groq' ? 'This session uses actual Groq inference under a bounded permit, fictional evidence and simulated staff MFA; individual tasks may abstain or fall back deterministically.' : 'Offline demo sessions simulate staff MFA and use fictional evidence and a mocked model.'}</p>}
       </div>
       <Messages error={error} notice={notice} />
       {urgent && <section className="chat-urgent" role="alert" aria-label="Emergency interruption"><h2>Urgent help</h2><p>{urgent.message}</p>
@@ -266,6 +267,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             <div className="chat-user"><strong>You</strong><p>{turn.message}</p></div>
             <div className={turn.reply.kind === 'emergency' ? 'chat-assistant chat-urgent' : 'chat-assistant'}>
               <strong>{turn.reply.kind === 'emergency' ? 'Urgent help' : 'EzCare assistant'}</strong><p>{turn.reply.message}</p>
+              {turn.reply.kind === 'conversation' && <small>{turn.reply.inference_origin === 'live_groq' ? 'Live Groq inference' : 'Deterministic fallback; no live answer'}</small>}
               {staff && turn.reply.kind === 'medical_knowledge' && turn.reply.knowledge && <MedicalAnswer value={turn.reply.knowledge} turnId={turn.turn_id} />}
               {!urgent && turn.reply.kind === 'discovery' && turn.reply.discovery && history.discovery && turn.turn_id === history.turns.filter(t => t.reply.kind === 'discovery').at(-1)?.turn_id && <DiscoveryAnswer value={turn.reply.discovery} disabled={activity !== 'idle' || pending !== null} select={discoveryAction} />}
               {staff && turn.reply.kind === 'report' && turn.reply.report && <ReportAnswer value={turn.reply.report} turnId={turn.turn_id} session={session} end={end} onReviewed={reportReviewed} />}
@@ -297,7 +299,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             <button type="button" className="button secondary" disabled={!intakeConsent || activity !== 'idle' || pending !== null} onClick={() => intakeAction('start')}>Start synthetic intake</button>
             {memoryView?.active?.consent && !!memoryView.context?.items.length && <button type="button" className="button secondary" disabled={!intakeConsent || activity !== 'idle' || pending !== null} onClick={() => intakeAction('start', true)}>Start intake and confirm displayed history</button>}
           </> : <>
-            <IntakeSummary value={history.intake} disabled={activity !== 'idle' || pending !== null} correct={key => {
+            <IntakeSummary live={history.inference_mode === 'live_groq'} value={history.intake} disabled={activity !== 'idle' || pending !== null} correct={key => {
               setDocumentId(null); setDraft(`Correct ${key}: `); textbox.current?.focus()
             }} />
             {history.intake.status === 'collecting' && <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => intakeAction('summary')}>Show intake summary</button>}

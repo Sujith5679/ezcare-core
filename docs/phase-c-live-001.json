@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "phase-c-synthetic-live-001",
+  "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+  "model_catalog_endpoint": "https://api.groq.com/openai/v1/models",
+  "inference_models": [
+    "openai/gpt-oss-20b"
+  ],
+  "candidate_metadata_only": [
+    "openai/gpt-oss-120b"
+  ],
+  "limits": {
+    "completions": 24,
+    "model_catalog_requests": 1,
+    "input_reservation_tokens": 120000,
+    "output_reservation_tokens": 24576,
+    "max_input_per_call": 16384,
+    "max_output_per_call": 1024,
+    "timeout_seconds": 10,
+    "duration_seconds": 1200,
+    "concurrency": 1,
+    "minimum_interval_seconds": 7,
+    "retries": 0
+  },
+  "free_plan_confirmation_required": true,
+  "budget_inr": 0,
+  "tasks": [
+    "chat_intent_live",
+    "synthetic_conversation",
+    "clinical_intake_extract",
+    "grounded_medical_knowledge",
+    "clinical_draft_select"
+  ],
+  "payload_scope": "Owner-declared synthetic utterances, bounded synthetic conversation history, field names and original CC0 fictional evidence only. No raw clinical memory/profile/report records, actor/session IDs, tokens or real corpus content.",
+  "clinical_controls": "Deterministic emergency interruption, existing current role/MFA/profile/consent and exact doctor approval remain authoritative. No model tools, diagnosis, prescribing or clinical release.",
+  "excluded": [
+    "120B inference or baseline switch",
+    "real corpus activation",
+    "new embeddings",
+    "model training",
+    "real patients",
+    "paid fallback",
+    "external tools",
+    "hidden reasoning storage"
+  ],
+  "approval": "pending_explicit_owner_bounded_execution_reply"
+}

@@ -35,7 +35,9 @@ class SourceBinding(Contract):
     catalog_sha256: str
     policy_version: str = POLICY
     model_version: str = MODEL
-    intake_model_version: Literal["synthetic-intake-v033"] = "synthetic-intake-v033"
+    intake_model_version: Literal[
+        "synthetic-intake-v033", "openai/gpt-oss-20b", "openai/gpt-oss-120b"
+    ] = "synthetic-intake-v033"
     triage_policy_version: Literal["ezcare.triage.0.3.3.1"] = "ezcare.triage.0.3.3.1"
     evidence_policy_version: Literal["0.2.2-F"] = "0.2.2-F"
 

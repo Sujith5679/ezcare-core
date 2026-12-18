@@ -111,6 +111,14 @@ class ClinicalDrafts:
             evidence_sha256="",
             triage_sha256=sha(triage),
             catalog_sha256=catalog_sha(),
+            model_version=getattr(self.chat._supervisor.draft_agent.provider, "model", MODEL),
+            intake_model_version=getattr(
+                getattr(self.chat._supervisor.intake, "provider", None),
+                "model",
+                "synthetic-intake-v033",
+            )
+            if conversation.intake.model_calls
+            else "synthetic-intake-v033",
         )
         return DraftRun(
             binding,
@@ -240,7 +248,8 @@ class ClinicalDrafts:
                 or draft.expires_at <= time.time()
                 or source.catalog_sha256 != catalog_sha()
                 or source.policy_version != POLICY
-                or source.model_version != MODEL
+                or source.model_version
+                != getattr(self.chat._supervisor.draft_agent.provider, "model", MODEL)
             ):
                 raise ServiceError(Failure.CONFLICT)
             await self.chat.memory.recheck(caller, entry.guard)

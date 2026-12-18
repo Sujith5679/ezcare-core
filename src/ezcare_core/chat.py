@@ -49,6 +49,8 @@ class Supervisor:
         draft_agent=None,
         discovery=None,
     ) -> None:
+        self.live = False
+        self._ai = ai
         self.knowledge = knowledge
         self.medication = medication
         self.documents = documents
@@ -87,6 +89,8 @@ class Supervisor:
         # Emergency interruption precedes every agent, consent question and model call.
         if state["urgent"]:
             return _expected_reply(state)
+        if self.live and medical_allowed:
+            state.update(routing_text=text, recent=tuple(recent[-3:]), live_authorized=True)
         wants_monitoring = (
             self.monitoring is not None
             and re.search(_INTENT_CUES[ChatIntent.MONITORING], text, re.I) is not None
@@ -287,6 +291,8 @@ class Supervisor:
                     if state.get("draft_requested")
                     else GRAPH_TIMEOUT_SECONDS
                 )
+                if self.live:
+                    seconds = max(seconds, 35)
                 async with asyncio.timeout(seconds):
                     result = await self._graph.ainvoke(
                         state,
@@ -453,6 +459,9 @@ class ChatService:
 
     def _history(self, conversation: _Conversation) -> ChatHistory:
         return ChatHistory(
+            inference_mode="live_groq"
+            if self._supervisor.live and conversation.medical_allowed
+            else "offline",
             conversation_id=conversation.conversation_id,
             revision=conversation.revision,
             turns=list(conversation.turns),

@@ -34,16 +34,39 @@ def build_graph(self, ai):
             return {"intent": ChatIntent.MEDICATION_INFORMATION}
         if state.get("medical_question") is not None:
             return {"intent": ChatIntent.MEDICAL_KNOWLEDGE}
-        result = await ai.classify_chat(state["cues"])
+        result = (
+            await ai.classify_text(state["routing_text"], state["cues"])
+            if state.get("live_authorized")
+            else await ai.classify_chat(state["cues"])
+        )
+        if result.status != "ok" and state.get("live_authorized"):
+            result = await ai.classify_chat(state["cues"])
         return {"intent": ChatIntent(result.output["intent"]) if result.status == "ok" else None}
 
     def screen(state: SupervisorState) -> dict:
         return {"reply": _expected_reply(state) if state["urgent"] else None}
 
-    def respond(state: SupervisorState) -> dict:
+    async def respond(state: SupervisorState) -> dict:
+        if state.get("live_authorized") and state.get("intent") in {
+            ChatIntent.APPLICATION_ASSISTANCE,
+            ChatIntent.UNSUPPORTED,
+        }:
+            return {
+                "reply": await ai.converse(
+                    state["routing_text"], state.get("recent", ()), state["intent"]
+                )
+            }
         return {"reply": _expected_reply(state)}
 
     def validate(state: SupervisorState) -> dict:
+        if (
+            state.get("live_authorized")
+            and not state["urgent"]
+            and state.get("reply")
+            and state["reply"].kind == "conversation"
+            and state.get("intent") in {ChatIntent.APPLICATION_ASSISTANCE, ChatIntent.UNSUPPORTED}
+        ):
+            return {"reply": ChatReply.model_validate(state["reply"].model_dump())}
         if state.get("monitoring_requested") and not state["urgent"]:
             reply = state.get("reply")
             return {"reply": reply if reply and reply.kind == "monitoring" else None}

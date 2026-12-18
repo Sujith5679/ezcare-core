@@ -23,6 +23,9 @@ def main():
         action="store_true",
         help="Import the existing offline app without starting services",
     )
+    p.add_argument("--llm-mode", choices=("offline", "live"), default="offline")
+    p.add_argument("--authorization-sha256")
+    p.add_argument("--free-tier-confirmed", action="store_true")
     args = p.parse_args()
     if args.check:
         from ezcare_core.private_chat_demo import SimulatedStaff, demo_app
@@ -50,6 +53,11 @@ def main():
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
         command = [sys.executable, "-m", "ezcare_core.private_chat_demo"]
+        command += ["--llm-mode", args.llm_mode]
+        if args.authorization_sha256:
+            command += ["--authorization-sha256", args.authorization_sha256]
+        if args.free_tier_confirmed:
+            command.append("--free-tier-confirmed")
         if args.feature != "offline":
             command.append("--" + args.feature)
         subprocess.run(command, cwd=ROOT, check=True)

@@ -1,6 +1,11 @@
 # EzCare Core
 
-## Current milestone: Phase A2 and Phase B
+## Phase C - configurable live Groq, offline retained
+
+The same private synthetic chatbot now supports an explicitly permitted live Gateway runtime for routing, nonclinical conversation, adaptive extraction, source-validated explanations and fictional doctor drafts. Default launch stays offline. [Setup, exact live-execution bounds, source-sharing gates and current verification](docs/PHASE_C.md). The authorized live/browser demonstration completed with 24 bounded 20B requests; the permit is consumed. Final report/draft handoff passed. No mocked result is presented as live. A legacy OCR ready-window timeout remains open. No real corpus activation, embeddings, training, clinical use, commit or push.
+
+
+## Prior milestone: Phase A2 and Phase B
 
 Dataset diversification now uses isolated collection-aware acquisition/staging, with [actual acquisition results and remaining source blocks](docs/knowledge/PHASE_A2_RESULTS.md). Core chat contracts, deterministic policy, graph construction and bounded API JSON parsing are separated; feature answer components share the loopback transport. Gateway contract 0.1 and all historical knowledge artifacts remain intact. [All three folder structures and verification](docs/PHASE_B.md) - [Roadmap](docs/ROADMAP.md).
 

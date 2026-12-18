@@ -1,0 +1,19 @@
+{
+  "source": "NLM RxNorm public API, non-proprietary endpoints only",
+  "reviewed_on": "2026-12-18",
+  "version": "07-Dec-2026",
+  "api_version": "3.1.358",
+  "terms_url": "https://lhncbc.nlm.nih.gov/RxNav/TermsofService.html",
+  "documentation_url": "https://lhncbc.nlm.nih.gov/RxNav/APIs/RxNormAPIs.html",
+  "rag": "approved_phase_d_name_reference_only",
+  "fine_tuning": "not_executed; separate source/use review required",
+  "evaluation": "focused local functional checks only; no clinical accuracy claim",
+  "redistribution": "public metadata/provenance only; source-specific review before dataset publication",
+  "provider_sharing": "only under exact current Phase D permit; no raw clinical records",
+  "clinical_verification": false,
+  "india_availability": "unknown",
+  "publication_count_increment": 0,
+  "acquired_responses": 4,
+  "artifact_location": "ignored local-data/phase-d-functional-001/public",
+  "training_started": false
+}

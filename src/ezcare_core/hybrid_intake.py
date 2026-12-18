@@ -37,7 +37,7 @@ from .intake import (
 MODEL = "synthetic-intake-v033"
 TASK = "clinical_intake_extract"
 SYMPTOMS = re.compile(
-    r"\b(?:headache|head (?:aches?|throbbing)|throbbing head|fever|cough(?:ing)?|nause(?:a|ous)|vomit(?:ing)?|dizz(?:y|iness)|rash|itch(?:ing|y)?|pain|sore throat|fatigue|tiredness)\b",
+    r"\b(?:headache|head (?:aches?|throbbing|hurts)|throbbing head|fever|cough(?:ing)?|nause(?:a|ous)|vomit(?:ing)?|throwing up|dizz(?:y|iness)|lightheaded|rash|itch(?:ing|y)?|pain|stomach (?:ache|hurts)|sore throat|fatigue|tiredness|loose stools|diarrh(?:ea|oea))\b",
     re.I,
 )
 
@@ -45,7 +45,15 @@ SYMPTOMS = re.compile(
 def assertion(text, start, end):
     if UNKNOWN.fullmatch(text[start:end].strip()):
         return "uncertain"
-    clause = re.split(r"[.;\n]|\bbut\b", text[:start], flags=re.I)[-1]
+    if re.match(r"(?:no|not|without|denies)\b", text[start:end].strip(), re.I):
+        return "absent"
+    clause = re.split(
+        r"[.;\n]|\b(?:but|however|yet)\b|\b(?:and|also)\s+i\s+(?:have|feel)\b",
+        text[:start],
+        flags=re.I,
+    )[-1]
+    if re.search(r"\bnot\s+(?:(?:very|particularly)\s+)?$", clause, re.I):
+        return "absent"
     suffix = re.split(r"[.;\n]|\bbut\b", text[end:], flags=re.I)[0]
     if re.search(
         r"\b(?:last year|years? ago|used to|history of|previously)\b", clause + " " + suffix, re.I
@@ -53,6 +61,12 @@ def assertion(text, start, end):
         return "historical"
     if re.search(r"\b(?:maybe|possibly|unsure|not sure|might)\b", clause, re.I):
         return "uncertain"
+    if re.search(r"\b(?:if|would|could develop|might develop)\b", clause, re.I):
+        return "uncertain"
+    if re.search(
+        r"\b(?:no|denies|without|do not have|don't have)\s+(?:[\w,]+\s*){0,7}$", clause, re.I
+    ) and not re.search(r"\b(?:started|began|now|have developed)\b", clause, re.I):
+        return "absent"
     if re.search(
         r"\b(?:no|denies|without|don't have|do not have|not experiencing)\s+(?:any\s+)?(?:\w+\s+){0,2}$",
         clause,
@@ -165,7 +179,18 @@ class HybridIntakeAgent(IntakeAgent):
         mode = "deterministic"
         question_field = None
         calls = old.model_calls
-        if self.provider is not None and calls < 12:
+        labelled = (
+            len(
+                re.findall(
+                    r"(?:^|[;\n])\s*(?:symptoms|onset|duration|severity|location|progression|associated_symptoms|medical_history|allergies|medications|risk_factors)\s*:",
+                    text,
+                    re.I,
+                )
+            )
+            >= 3
+        )
+        explicit_correction = bool(proposed) and all(e.correction for e in proposed)
+        if self.provider is not None and calls < 12 and not labelled and not explicit_correction:
             mode = "fallback"
             if getattr(self.provider, "name", None) == "offline_intake" or live:
                 calls += 1
@@ -189,21 +214,24 @@ class HybridIntakeAgent(IntakeAgent):
 
                 def valid(output):
                     try:
-                        result = Proposal.model_validate(output)
-                        if result.question_field and old.facts[result.question_field].addressed:
-                            return False
-                        for e in result.extracts:
-                            if not 0 <= e.start < e.end <= len(text) or e.assertion != assertion(
-                                text, e.start, e.end
-                            ):
-                                return False
-                            if e.correction and not re.search(
-                                r"\b(?:actually|correct\w*|i meant|instead)\b", text, re.I
-                            ):
-                                return False
+                        Proposal.model_validate(output)
                         return True
                     except Exception:
                         return False
+
+                def supported(e):
+                    return (
+                        0 <= e.start < e.end <= len(text)
+                        and e.assertion == assertion(text, e.start, e.end)
+                        and (
+                            not e.correction
+                            or bool(
+                                re.search(
+                                    r"\b(?:actually|correct\w*|i meant|instead)\b", text, re.I
+                                )
+                            )
+                        )
+                    )
 
                 expected_request = request.model_dump()
                 gateway = Gateway(
@@ -231,6 +259,7 @@ class HybridIntakeAgent(IntakeAgent):
                             response = await gateway.run(request)
                     if response.status == "ok":
                         result = Proposal.model_validate(response.output)
+                        accepted = [e for e in result.extracts if supported(e)]
                         # Model omissions must not erase deterministic observations,
                         # including pain later combined with a chest location.
                         known = {
@@ -240,12 +269,17 @@ class HybridIntakeAgent(IntakeAgent):
                             *proposed,
                             *(
                                 e
-                                for e in result.extracts
+                                for e in accepted
                                 if (e.field, e.start, e.end, e.assertion, e.correction) not in known
                             ),
                         ][:12]
-                        question_field = result.question_field
-                        mode = "gateway_assisted"
+                        question_field = (
+                            result.question_field
+                            if result.question_field
+                            and not old.facts[result.question_field].addressed
+                            else None
+                        )
+                        mode = "gateway_assisted" if accepted or question_field else "fallback"
                 except Exception:
                     pass
         facts = dict(base.facts)
@@ -277,6 +311,22 @@ class HybridIntakeAgent(IntakeAgent):
                 assertion=e.assertion,
             )
             observations.append(observation)
+            if e.assertion == "absent" and e.field in {
+                IntakeField.SEVERITY,
+                IntakeField.ONSET,
+                IntakeField.DURATION,
+                IntakeField.LOCATION,
+                IntakeField.PROGRESSION,
+            }:
+                facts[e.field] = Fact(
+                    value=None,
+                    origin="unknown",
+                    uncertainty="not_provided",
+                    source=text,
+                    source_turn=base.turns,
+                    addressed=False,
+                )
+                continue
             if UNKNOWN.fullmatch(value.strip()):
                 facts[e.field] = Fact(
                     value=None,
@@ -340,6 +390,32 @@ class HybridIntakeAgent(IntakeAgent):
         status = base.status
         if status not in {"interrupted", "limit_reached"}:
             status = "collecting" if pending else "summary"
+        question = QUESTIONS[pending] if pending and status == "collecting" else None
+        present = " ".join(
+            o.value
+            for o in observations
+            if o.field == IntakeField.SYMPTOMS
+            and o.assertion in {"present", "uncertain"}
+            and not o.superseded
+        )
+        symptom = next(
+            (
+                label
+                for label in ("headache", "cough", "rash", "nausea", "pain")
+                if re.search(r"\b" + label + r"\b", present, re.I)
+            ),
+            None,
+        )
+        if symptom and pending in {
+            IntakeField.ONSET,
+            IntakeField.DURATION,
+            IntakeField.PROGRESSION,
+        }:
+            question = {
+                IntakeField.ONSET: f"When did the reported {symptom} begin?",
+                IntakeField.DURATION: f"How long has the reported {symptom} lasted?",
+                IntakeField.PROGRESSION: f"Has the reported {symptom} improved, worsened or stayed the same?",
+            }[pending]
         return IntakeState.model_validate(
             base.model_copy(
                 update={
@@ -347,7 +423,7 @@ class HybridIntakeAgent(IntakeAgent):
                     "observations": tuple(observations[-48:]),
                     "status": status,
                     "pending": pending if status == "collecting" else None,
-                    "question": QUESTIONS[pending] if pending and status == "collecting" else None,
+                    "question": question,
                     "extraction_mode": mode,
                     "model_calls": calls,
                 }

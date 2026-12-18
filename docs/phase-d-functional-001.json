@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "phase-d-functional-001",
+  "baseline_core": "1e8b3196b79f4ce2b94a033e11b7ecc3208febd4",
+  "budget_inr": 0,
+  "duration_seconds": 1800,
+  "local_retrieval": {
+    "generation": "4975a4fe5cd94a2b06191cd7cd24936ae776c14b17fde5d115bd8fb70dbe29b5",
+    "index_sha256": "b2576ae532c20b4935d9708ab76b0158372c84f58816f54903c966cc045e8171",
+    "allowed_books": [
+      "bc-pharmacology-ca-2023"
+    ],
+    "max_queries": 80,
+    "max_results": 5,
+    "max_context_characters": 24000,
+    "mode": "private_staff_synthetic_educational_only",
+    "embeddings": 0
+  },
+  "groq": {
+    "model": "openai/gpt-oss-20b",
+    "max_calls": 20,
+    "input_reservation_units": 160000,
+    "output_reservation_tokens": 20480,
+    "max_input_per_call": 16384,
+    "max_output_per_call": 1024,
+    "timeout_seconds": 10,
+    "minimum_interval_seconds": 7,
+    "concurrency": 1,
+    "retries": 0,
+    "free_only_account_previously_confirmed": true,
+    "source_sharing": "Only exact-version CC BY 4.0 eligible text from the pinned pharmacology staging index, original CC0 fixtures and public RxNorm name metadata if acquired. Preserve attribution and item exclusions; no raw profile, clinical memory, reports, IDs, private history or community records."
+  },
+  "public_network": {
+    "max_requests": 8,
+    "max_bytes": 8388608,
+    "storage_bytes": 16777216,
+    "timeout_seconds": 15,
+    "retries": 0,
+    "redirects": false,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://overpass-api.de/api/status"
+      },
+      {
+        "method": "POST",
+        "url": "https://overpass-api.de/api/interpreter",
+        "scope": {
+          "latitude": 28.6315,
+          "longitude": 77.2167,
+          "radius_km": 3,
+          "kinds": [
+            "hospital"
+          ]
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://dgehs.delhi.gov.in/robots.txt"
+      },
+      {
+        "method": "GET",
+        "url": "https://dgehs.delhi.gov.in/sites/default/files/DGHS/universal/ome_1.pdf",
+        "only_if_robots_permits": true,
+        "pdf_pages": 3
+      },
+      {
+        "method": "GET",
+        "url": "https://rxnav.nlm.nih.gov/REST/version.json"
+      },
+      {
+        "method": "GET",
+        "url": "https://rxnav.nlm.nih.gov/REST/drugs.json?name=aspirin"
+      },
+      {
+        "method": "GET",
+        "url": "https://rxnav.nlm.nih.gov/REST/drugs.json?name=acetaminophen"
+      },
+      {
+        "method": "GET",
+        "url": "https://rxnav.nlm.nih.gov/REST/drugs.json?name=paracetamol"
+      }
+    ]
+  },
+  "excluded": [
+    "new embeddings",
+    "PaddleOCR downloads",
+    "model training",
+    "120B inference",
+    "unapproved corpus sources",
+    "real patients",
+    "real clinical execution",
+    "bookings",
+    "payments",
+    "provider contacts",
+    "paid fallback",
+    "hidden reasoning retention"
+  ],
+  "approval": "requires_explicit_owner_reply_before_execution"
+}

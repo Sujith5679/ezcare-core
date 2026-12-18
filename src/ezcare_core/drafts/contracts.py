@@ -3,7 +3,7 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from ..intake import Observation
 from ..knowledge.answers.contracts import AnswerResult
@@ -111,6 +111,8 @@ class ClinicalDraft(Contract):
     uncertainty: tuple[str, ...]
     triage: TriageResult
     grounded_evidence: AnswerResult
+    educational_reference: AnswerResult | None = None
+    educational_reference_generation: str | None = None
     review_target: ReviewTarget
     patient_delivery_enabled: Literal[False] = False
     clinical_execution_enabled: Literal[False] = False
@@ -120,6 +122,13 @@ class ClinicalDraft(Contract):
         from ..knowledge.documents import canonical, digest
 
         evidence = AnswerResult.model_validate(self.grounded_evidence.model_dump())
+        if self.educational_reference is not None:
+            AnswerResult.model_validate(self.educational_reference.model_dump())
+            if (
+                not self.educational_reference_generation
+                or len(self.educational_reference_generation) != 64
+            ):
+                raise ValueError("Educational reference needs its exact index generation.")
         statements = (
             {s.citation_id: s.text for s in evidence.answer.statements} if evidence.answer else {}
         )
@@ -157,6 +166,14 @@ class ClinicalDraft(Contract):
 
     def content(self):
         return self.model_dump(mode="json", exclude={"status", "lifecycle", "review_target"})
+
+    @model_serializer(mode="wrap")
+    def legacy_content(self, handler):
+        value = handler(self)
+        if self.educational_reference is None:
+            value.pop("educational_reference", None)
+            value.pop("educational_reference_generation", None)
+        return value
 
 
 class DraftReference(Contract):

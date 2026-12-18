@@ -148,7 +148,7 @@ function validIntake(value: IntakeState): boolean {
       (fact.origin === 'unknown' ? fact.value === null : fact.value !== null && fact.source !== null)
   })
 }
-type Located = { text: string; page: number; line: number; start: number; end: number }
+type Located = { text: string; page: number; line: number; start: number; end: number; confidence?: number | null }
 export type ReportReview = { document_id: string; source_sha256: string; revision: number;
   corrections: { finding_index: number; field: string; original: string | null; replacement: string | null; revision: number; origin: 'user_reported_correction'; clinically_verified: false }[]
   confirmed_findings: { finding_index: number; test_name: string | null; value: string | null; unit: string | null; reference_range: string | null; report_flag: string | null; comparison: string; uncertainty: string[]; confirmation: 'synthetic_user_transcription_review'; clinically_verified: false }[] }
@@ -164,7 +164,7 @@ export type ReportResult = {
   review?: ReportReview | null
   patient_delivery_enabled: false; clinical_use_enabled: false
 }
-export type DocumentStatus = { id: string; state: 'processing' | 'ready' | 'failed'; expires_at: number; message: string; screening: 'synthetic_allowlist_only' | 'verified_scanner' }
+export type DocumentStatus = { id: string; state: 'processing' | 'ready' | 'failed'; expires_at: number; processing_deadline?: number | null; message: string; screening: 'synthetic_allowlist_only' | 'verified_scanner' }
 
 export async function uploadDocument(session: Session, file: File, signal: AbortSignal, id: string): Promise<DocumentStatus> {
   const response = await fetch(endpoint('/documents'), {
@@ -196,6 +196,7 @@ export type MedicationResult = {
   contract: 'ezcare.medication.0.2.3.1'
   status: 'completed' | 'clarification' | 'denied' | 'unavailable' | 'timeout' | 'emergency'
   message: string; resolution: Resolution | null; education: GroundedAnswer | null
+  reference_names?: { name: string; rxcui: string; term_type: string; source_url: string; source_version: string; retrieved_at: number; source_sha256: string; clinical_identity_verified: false; india_availability: 'unknown' }[]
   prescription: { kind: 'synthetic_text_extract'; original_instructions_modified: false; valid_prescription: false; lines: {
     raw: string; extracts: { field: string; text: string; start: number; end: number }[]
     resolution: Resolution; uncertainties: string[]; unparsed: string
@@ -204,9 +205,9 @@ export type MedicationResult = {
   patient_delivery_enabled: false; clinical_use_enabled: false
 }
 export type GroundedAnswer = {
-  contract: 'ezcare.grounded-answer.f.1'
+  contract: 'ezcare.grounded-answer.f.1' | 'ezcare.grounded-answer.d.1'
   status: 'completed' | 'abstained' | 'denied' | 'unavailable' | 'timeout' | 'cancelled' | 'invalid'
-  answer: { title: string; introduction: string; format: 'source_attributed_extracts'; statements: { text: string; citation_id: string; required_context: EvidenceContext[] }[] } | null
+  answer: { title: string; introduction: string; format: 'source_attributed_extracts' | 'evidence_grounded_explanation'; statements: { text: string; citation_id: string; required_context: EvidenceContext[]; source_text?: string | null; synthesis_checked?: boolean }[] } | null
   citations: { id: string; required_context_ids: string[]; citation: { span: SourceSpan; url: string; publisher: string; license: string; license_url: string; attribution: string; jurisdiction: string } }[]
   evidence_availability: 'not_checked' | 'candidate' | 'insufficient' | 'irrelevant' | 'conflicting'
   safety_outcome: 'research_only' | 'emergency' | 'blocked' | 'disabled'
@@ -227,7 +228,7 @@ function validKnowledge(value: GroundedAnswer): boolean {
 }
 
 function validKnowledgeContent(value: GroundedAnswer): boolean {
-  if (!value || value.contract !== 'ezcare.grounded-answer.f.1' || value.clinical_review !== 'pending' || value.patient_delivery_enabled !== false ||
+  if (!value || !['ezcare.grounded-answer.f.1', 'ezcare.grounded-answer.d.1'].includes(value.contract) || value.clinical_review !== 'pending' || value.patient_delivery_enabled !== false ||
       !['completed', 'abstained', 'denied', 'unavailable', 'timeout', 'cancelled', 'invalid'].includes(value.status) ||
       !['research_only', 'emergency', 'blocked', 'disabled'].includes(value.safety_outcome) ||
       !['not_checked', 'candidate', 'insufficient', 'irrelevant', 'conflicting'].includes(value.evidence_availability) ||
@@ -236,7 +237,7 @@ function validKnowledgeContent(value: GroundedAnswer): boolean {
   if (!value.answer) return value.citations.length === 0
   const answer = value.answer
   if (value.status !== 'completed' || value.safety_outcome !== 'research_only' || value.evidence_availability !== 'candidate' ||
-      typeof answer.title !== 'string' || typeof answer.introduction !== 'string' || answer.format !== 'source_attributed_extracts' ||
+      typeof answer.title !== 'string' || typeof answer.introduction !== 'string' || !['source_attributed_extracts', 'evidence_grounded_explanation'].includes(answer.format) ||
       !Array.isArray(answer.statements) || !answer.statements.length || !value.citations.length || value.citations.length > 5) return false
   const refs = new Map(value.citations.map(ref => [ref.id, ref]))
   if (refs.size !== value.citations.length || !value.citations.every(ref => ref && typeof ref.id === 'string' && ref.citation &&
@@ -244,6 +245,8 @@ function validKnowledgeContent(value: GroundedAnswer): boolean {
       ['publisher', 'license', 'attribution', 'jurisdiction'].every(key => typeof ref.citation[key as keyof typeof ref.citation] === 'string') &&
       ref.citation.span && Array.isArray(ref.required_context_ids))) return false
   return new Set(answer.statements.map(s => s.citation_id)).size === refs.size && answer.statements.every(statement => {
+    const generated = answer.format === 'evidence_grounded_explanation'
+    if (generated && (value.contract !== 'ezcare.grounded-answer.d.1' || statement.synthesis_checked !== true || typeof statement.source_text !== 'string')) return false
     const ref = refs.get(statement.citation_id)
     if (!ref || typeof statement.text !== 'string' || !Array.isArray(statement.required_context) ||
         statement.required_context.length !== ref.required_context_ids.length) return false
@@ -251,7 +254,7 @@ function validKnowledgeContent(value: GroundedAnswer): boolean {
     return ids.size === ref.required_context_ids.length && ref.required_context_ids.every(id => ids.has(id)) &&
       statement.required_context.every(c => c.span && typeof c.text === 'string' && c.span.document === ref.citation.span.document && c.span.version === ref.citation.span.version) &&
       statement.required_context.some(c => c.span.section === ref.citation.span.section &&
-        Array.from(c.text).slice(ref.citation.span.start, ref.citation.span.end).join('') === statement.text)
+        Array.from(c.text).slice(ref.citation.span.start, ref.citation.span.end).join('') === (generated ? statement.source_text : statement.text))
   })
 }
 
@@ -284,6 +287,7 @@ function validMedication(m: MedicationResult): boolean {
       !Array.isArray(m.clarifications) || !m.clarifications.every(s => typeof s === 'string') ||
       !Array.isArray(m.limitations) || !m.limitations.every(s => typeof s === 'string')) return false
     if (m.resolution !== null && !validResolution(m.resolution)) return false
+    if (m.reference_names !== undefined && (!Array.isArray(m.reference_names) || m.reference_names.length > 8 || !m.reference_names.every(n => typeof n.name === 'string' && /^\d{1,12}$/.test(n.rxcui) && ['SCD','SBD','GPCK','BPCK','IN','BN'].includes(n.term_type) && n.source_url.startsWith('https://rxnav.nlm.nih.gov/REST/') && safeSource(n.source_url) && /^[a-f0-9]{64}$/.test(n.source_sha256) && typeof n.source_version === 'string' && Number.isFinite(n.retrieved_at) && n.clinical_identity_verified === false && n.india_availability === 'unknown'))) return false
     if (['denied', 'unavailable', 'timeout', 'emergency'].includes(m.status) && (m.resolution || m.education || m.prescription)) return false
     if (m.education && (!validKnowledge(m.education) || !m.resolution?.selected || m.prescription ||
       !m.education.citations.every(r => m.resolution!.selected!.education_sources.includes(r.citation.span.document)))) return false
@@ -326,7 +330,7 @@ function validReport(r: ReportResult): boolean {
   } catch { return false }
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
-export type ChatHistory = { inference_mode?: 'offline' | 'live_groq'; conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean; appointments_enabled?: boolean; monitoring_enabled?: boolean; discovery_enabled?: boolean; discovery?: DiscoveryResult | null }
+export type ChatHistory = { inference_mode?: 'offline' | 'live_groq'; knowledge_origin?: 'synthetic' | 'permitted_sources'; conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean; appointments_enabled?: boolean; monitoring_enabled?: boolean; discovery_enabled?: boolean; discovery?: DiscoveryResult | null }
 export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue' | 'triage' | 'draft'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number; report_context?: ReportReference[]; discovery_command?: DiscoveryCommand }
 
 export type DiscoveryPreferences = { place?: string | null; latitude?: number | null; longitude?: number | null; radius_km?: number | null; kinds: ('hospital' | 'clinic' | 'doctor')[]; specialty?: string | null; language?: string | null; budget_inr?: number | null; wheelchair?: boolean | null; preferred_id?: string | null; live?: boolean }
@@ -452,6 +456,7 @@ export type ClinicalDraft = {
   intake_observations: NonNullable<IntakeState['observations']>
   supporting_evidence: DraftEvidence[]; conflicting_evidence: DraftEvidence[]; allergies_and_medications: DraftFact[]; safety_flags: string[]; missing_information: string[]; uncertainty: string[]
   triage: TriageResult; grounded_evidence: GroundedAnswer
+  educational_reference?: GroundedAnswer | null; educational_reference_generation?: string | null
   review_target: { draft_id: string; version: number; content_sha256: string; sources_sha256: string; clinician_review_required: true; review_actions_enabled: false; release_enabled: false }
   patient_delivery_enabled: false; clinical_execution_enabled: false
 }
@@ -473,6 +478,7 @@ function validateClinicalDraft(result: ClinicalDraft, ref: DraftReference): Clin
         result.review_target.draft_id !== ref.id || result.review_target.version !== ref.version || result.review_target.content_sha256 !== ref.content_sha256 || result.review_target.clinician_review_required !== true || result.review_target.review_actions_enabled !== false || result.review_target.release_enabled !== false ||
         result.sources.policy_version !== 'ezcare-draft-policy-0.3.4.1' || !['synthetic-draft-v034', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'].includes(result.sources.model_version) || result.sources.consent_scope !== 'synthetic_record_storage_and_access' ||
         !validTriage(result.triage) || !validKnowledge(result.grounded_evidence) || !result.grounded_evidence.answer ||
+        (result.educational_reference != null && (!validKnowledge(result.educational_reference) || !/^[a-f0-9]{64}$/.test(result.educational_reference_generation ?? ''))) ||
         !Array.isArray(result.intake_observations) || result.intake_observations.length > 48 || result.intake_observations.some(o => !o || typeof o.source !== 'string' || typeof o.value !== 'string' || !['present', 'absent', 'historical', 'uncertain'].includes(o.assertion) || typeof o.superseded !== 'boolean' || !Number.isInteger(o.start) || !Number.isInteger(o.end) || o.start < 0 || o.end <= o.start || Array.from(o.source).slice(o.start, o.end).join('') !== o.value) ||
         ![result.clinical_case_summary, result.allergies_and_medications].every(list => Array.isArray(list) && list.length <= 48 && list.every(f => typeof f.label === 'string' && (f.value === null || typeof f.value === 'string') && typeof f.origin === 'string' && typeof f.verification === 'string' && typeof f.source_ref === 'string' && Array.isArray(f.uncertainty))) ||
         ![result.supporting_evidence, result.conflicting_evidence].every(list => Array.isArray(list) && list.length <= 48 && list.every(e => typeof e.text === 'string' && typeof e.source_ref === 'string' && Array.isArray(e.uncertainty))) ||

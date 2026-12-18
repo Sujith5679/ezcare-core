@@ -1,5 +1,11 @@
 # EzCare Core
 
+## Phase D - permitted real references in the existing chatbot
+
+The private application now supports versioned CC BY textbook retrieval without sending it to a model, separately authorized source-grounded Groq explanations, real RxNorm name candidates and improved OCR/intake/report/doctor-reference workflows. Deterministic emergency, consent/profile/MFA, source freshness and simulated clinical-action gates remain. [Run instructions, bounded execution results and known limits](docs/PHASE_D.md).
+
+The completed demonstration used 17 bounded Groq responses. Live discovery returned no listings and retained diagnostic/manual fallback. The original offline launch remains available; the old Phase C permit and the expired Phase D time window do not authorize renewed execution. No real-patient clinical use, Phase E or model training.
+
 ## Phase C - configurable live Groq, offline retained
 
 The same private synthetic chatbot now supports an explicitly permitted live Gateway runtime for routing, nonclinical conversation, adaptive extraction, source-validated explanations and fictional doctor drafts. Default launch stays offline. [Setup, exact live-execution bounds, source-sharing gates and current verification](docs/PHASE_C.md). The authorized live/browser demonstration completed with 24 bounded 20B requests; the permit is consumed. Final report/draft handoff passed. No mocked result is presented as live. A legacy OCR ready-window timeout remains open. No real corpus activation, embeddings, training, clinical use, commit or push.

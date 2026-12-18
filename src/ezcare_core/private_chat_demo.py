@@ -182,7 +182,9 @@ def demo_app(
         document_factory=intelligence.get(
             "document_factory", lambda service: demo_documents(service, MockGroq())
         ),
-        intake_factory=lambda service: HybridIntakeAgent(OfflineIntakeProvider()),
+        intake_factory=intelligence.get(
+            "intake_factory", lambda service: HybridIntakeAgent(OfflineIntakeProvider())
+        ),
         triage_factory=lambda service: TriageAgent(),
         draft_factory=intelligence.get("draft_factory", demo_draft_agent)
         if memory_store is not None
@@ -249,7 +251,25 @@ def main():
     parser.add_argument("--llm-mode", choices=("offline", "live"), default="offline")
     parser.add_argument("--authorization-sha256")
     parser.add_argument("--free-tier-confirmed", action="store_true")
+    parser.add_argument(
+        "--phase-d",
+        action="store_true",
+        help="Bounded permitted real-reference improvements in the existing chatbot",
+    )
+    parser.add_argument(
+        "--share-source-evidence",
+        action="store_true",
+        help="Separately permit eligible source context in the Phase D live tasks",
+    )
     args = parser.parse_args()
+    if args.live_discovery_smoke:
+        parser.error(
+            "The historical discovery permit cannot be renewed. Use the current --phase-d permit and its explicit controls."
+        )
+    if args.share_source_evidence and (not args.phase_d or args.llm_mode != "live"):
+        parser.error(
+            "Source sharing needs --phase-d, live mode and its exact bounded authorization."
+        )
     if args.family:
         args.monitoring = args.appointments = True
     if args.monitoring:
@@ -325,7 +345,25 @@ def main():
         print(service.token)
     runtime = None
     app_factory = demo_app
-    if args.llm_mode == "live":
+    if args.phase_d:
+        from .phase_d.application import application as improved_application
+        from .phase_d.permit import IntelligenceRuntime, Permit
+
+        permit = Permit(args.authorization_sha256)
+        if args.llm_mode == "live":
+            runtime = IntelligenceRuntime(
+                authorization=args.authorization_sha256,
+                free_tier_confirmed=args.free_tier_confirmed,
+                share_sources=args.share_source_evidence,
+            )
+
+        def app_factory(service, **stores):
+            return improved_application(permit, runtime, service, **stores)
+
+        print(
+            "PHASE D: versioned real educational references, separate source-sharing control, synthetic clinical workflows only."
+        )
+    elif args.llm_mode == "live":
         from .phase_c.application import application
         from .phase_c.runtime import LiveRuntime
 

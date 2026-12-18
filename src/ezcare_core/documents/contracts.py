@@ -36,6 +36,7 @@ class Page(Contract):
     deskew: float = Field(default=0, ge=-7, le=7)
     language: str | None = None
     preprocessing: tuple[str, ...] = ()
+    timings_ms: dict[str, float] = {}
     confidence_source: Literal["tesseract_word_score", "unavailable"] = "unavailable"
     coordinate_space: (
         Literal["original_image_pixels", "exif_normalized_pixels", "rendered_page_pixels"] | None
@@ -62,6 +63,7 @@ class Located(Contract):
     line: int
     start: int
     end: int
+    confidence: float | None = Field(default=None, ge=0, le=1)
 
 
 class Finding(Contract):
@@ -206,3 +208,4 @@ class DocumentStatus(Contract):
     state: Literal["processing", "ready", "failed"]
     message: str
     screening: Literal["synthetic_allowlist_only", "verified_scanner"]
+    processing_deadline: int | None = None

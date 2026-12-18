@@ -89,7 +89,7 @@ class Run:
             request_id=self.request_id,
             status=status,
             safety_outcome=safety,
-            limitations=grounding.LIMITATIONS,
+            limitations=(*grounding.LIMITATIONS, *getattr(self.service, "reference_warnings", ())),
             uncertainty=grounding.UNCERTAINTY,
             **kwargs,
         )
@@ -111,6 +111,8 @@ class MedicalKnowledgeAgent:
         self.gateway = GatewayAnswers(
             self.settings, mock_provider=mock_provider, provider_factory=provider_factory
         )
+        self.explainer = None
+        self.reference_warnings = ()
 
         def screen(state, runtime):
             run = runtime.context
@@ -329,16 +331,20 @@ class MedicalKnowledgeAgent:
                 state["topic"], state["packed"], generated.output["evidence_ids"]
             )
             run.alive()
-            return {
-                "result": run.result(
-                    "completed",
-                    answer=answer,
-                    citations=refs,
-                    evidence_availability="candidate",
-                    model=generated.model.model_dump(),
-                    usage=generated.usage.model_dump(),
+            result = run.result(
+                "completed",
+                answer=answer,
+                citations=refs,
+                evidence_availability="candidate",
+                model=generated.model.model_dump(),
+                usage=generated.usage.model_dump(),
+            )
+            if self.explainer is not None:
+                result = await self.explainer(
+                    result, run.check, run.deadline, question=run.question.text
                 )
-            }
+            await run.check()
+            return {"result": result}
 
         graph = StateGraph(State, context_schema=Run)
         nodes = (screen, authorize, plan, retrieve, assemble, generate, finalize)

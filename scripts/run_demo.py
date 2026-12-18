@@ -26,6 +26,8 @@ def main():
     p.add_argument("--llm-mode", choices=("offline", "live"), default="offline")
     p.add_argument("--authorization-sha256")
     p.add_argument("--free-tier-confirmed", action="store_true")
+    p.add_argument("--phase-d", action="store_true")
+    p.add_argument("--share-source-evidence", action="store_true")
     args = p.parse_args()
     if args.check:
         from ezcare_core.private_chat_demo import SimulatedStaff, demo_app
@@ -54,6 +56,10 @@ def main():
             )
         command = [sys.executable, "-m", "ezcare_core.private_chat_demo"]
         command += ["--llm-mode", args.llm_mode]
+        if args.phase_d:
+            command.append("--phase-d")
+        if args.share_source_evidence:
+            command.append("--share-source-evidence")
         if args.authorization_sha256:
             command += ["--authorization-sha256", args.authorization_sha256]
         if args.free_tier_confirmed:

@@ -164,7 +164,7 @@ class Supervisor:
                     and document_id is None
                     and ChatIntent.APPLICATION_ASSISTANCE not in state["cues"]
                     and not re.match(
-                        r"(?:what (?:is|are)|tell me about|explain|SYNTHETIC RX:|review .*report)\b",
+                        r"(?:(?:what (?:is|are)|tell me about|explain|review .*report)\b|(?:SYNTHETIC RX|reference)\s*:)",
                         text,
                         re.I,
                     )
@@ -459,6 +459,10 @@ class ChatService:
 
     def _history(self, conversation: _Conversation) -> ChatHistory:
         return ChatHistory(
+            knowledge_origin="permitted_sources"
+            if self._supervisor.knowledge is not None
+            and not getattr(self._supervisor.knowledge.retriever, "synthetic", False)
+            else "synthetic",
             inference_mode="live_groq"
             if self._supervisor.live and conversation.medical_allowed
             else "offline",
@@ -662,6 +666,19 @@ class ChatService:
                 self.drafts.invalidate(key)
             if draft_run and draft_run.candidate and reply.kind == "clinical_draft":
                 await self.drafts.commit(caller, draft_run)
+            reference_permit = (
+                getattr(getattr(self._supervisor.knowledge, "retriever", None), "permit", None)
+                if reply.knowledge and reply.knowledge.answer
+                else None
+            )
+            if reference_permit is not None:
+                lease = int(reference_permit.check()["expires"])
+                if lease < conversation.expires_at:
+                    conversation.expires_at = lease
+                    conversation.timer.cancel()
+                    conversation.timer = asyncio.get_running_loop().call_later(
+                        max(0, lease - time.time()), self._discard, key
+                    )
             conversation.turns.append(
                 ChatTurn(
                     turn_id=message.turn_id,

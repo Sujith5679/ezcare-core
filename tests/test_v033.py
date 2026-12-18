@@ -283,7 +283,12 @@ def test_report_source_corrections_confirmed_context_and_deletion(ocr_fixtures):
         )
         assert upload.status_code == 202
         identity = upload.json()["id"]
-        for _ in range(200):
+        # The contained worker permits 30 s, with a shared 35 s queue/processing
+        # deadline. The former fixed 10 s poll could fail while valid work ran.
+        from ezcare_core.documents.pipeline import PROCESSING_SECONDS
+
+        deadline = time.monotonic() + PROCESSING_SECONDS + 1
+        while time.monotonic() < deadline:
             status = client.get("/api/v1/documents/" + identity, headers=auth).json()
             if status["state"] != "processing":
                 break

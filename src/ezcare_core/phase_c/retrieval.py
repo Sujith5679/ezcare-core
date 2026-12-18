@@ -16,9 +16,9 @@ class E5Configuration:
         return cls(Path(os.getenv("EZCARE_E5_DATA_ROOT", "data")).resolve())
 
     def adapter(self, *, retrieval_authorized=False):
-        if not (self.enabled and retrieval_authorized and self.external_sharing_authorized):
+        if not (self.enabled and retrieval_authorized):
             raise PermissionError(
-                "Separate corpus execution and exact source/provider-sharing authority required."
+                "Separate corpus execution authority is required. Provider sharing is a distinct gate."
             )
         from ..knowledge.answers.retrieval import E5Adapter
 

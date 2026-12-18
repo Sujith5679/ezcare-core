@@ -18,7 +18,7 @@ from ..api.errors import Failure, ServiceError
 from ..knowledge.answers.authorization import Denied
 from .analysis import understand
 from .contracts import DocumentStatus
-from .pipeline import extract
+from .pipeline import PROCESSING_SECONDS, extract
 
 MIMES = {"application/pdf", "image/png", "image/jpeg", "text/plain"}
 
@@ -56,6 +56,7 @@ class Entry:
     review_revision: int = 0
     corrections: list = field(default_factory=list)
     confirmed: set = field(default_factory=set)
+    processing_started: float = field(default_factory=time.time)
 
 
 def private_root(parent):
@@ -218,12 +219,31 @@ class DocumentService:
 
     async def process(self, entry):
         try:
-            async with self.semaphore:
-                result = await self.extractor(entry.path, entry.mime)
-                if result.sha256 != entry.sha256:
-                    raise ValueError("Source content changed during extraction")
-                if entry.id in self.entries:
-                    entry.extraction = result
+            async with asyncio.timeout(PROCESSING_SECONDS):
+                async with self.semaphore:
+                    previous = next(
+                        (
+                            e
+                            for e in self.entries.values()
+                            if e is not entry
+                            and e.key == entry.key
+                            and e.snapshot == entry.snapshot
+                            and e.sha256 == entry.sha256
+                            and e.mime == entry.mime
+                            and e.extraction is not None
+                            and e.expires_at > time.time()
+                        ),
+                        None,
+                    )
+                    result = (
+                        previous.extraction
+                        if previous
+                        else await self.extractor(entry.path, entry.mime)
+                    )
+                    if result.sha256 != entry.sha256:
+                        raise ValueError("Source content changed during extraction")
+                    if entry.id in self.entries:
+                        entry.extraction = result
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -241,6 +261,9 @@ class DocumentService:
             if entry.extraction
             else "Extracting locally; no partial document content is released.",
             screening=entry.screening,
+            processing_deadline=int(entry.processing_started + PROCESSING_SECONDS)
+            if not entry.extraction and not entry.error
+            else None,
         )
 
     async def answer(self, caller, identity):

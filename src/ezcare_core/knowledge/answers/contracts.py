@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_serializer, model_validator
 
 from ...ai import DEFAULT_MODEL
 from ..documents import digest
@@ -35,6 +35,7 @@ class Settings(Contract):
     enabled: bool = False
     real_retrieval_authorized: bool = False
     live_provider_authorized: bool = False
+    allow_reference_context: bool = False
     provider: str = "groq"
     model_id: str = DEFAULT_MODEL
     allowed_models: frozenset[str] = frozenset({DEFAULT_MODEL})
@@ -57,13 +58,25 @@ class Statement(Contract):
     text: str
     citation_id: str
     required_context: tuple[Context, ...]
+    source_text: str | None = None
+    synthesis_checked: bool = False
+
+    @model_serializer(mode="wrap")
+    def compatible(self, handler):
+        value = handler(self)
+        if not self.synthesis_checked:
+            value.pop("source_text", None)
+            value.pop("synthesis_checked", None)
+        return value
 
 
 class StructuredAnswer(Contract):
     title: str
     introduction: str
     statements: tuple[Statement, ...]
-    format: Literal["source_attributed_extracts"] = "source_attributed_extracts"
+    format: Literal["source_attributed_extracts", "evidence_grounded_explanation"] = (
+        "source_attributed_extracts"
+    )
 
 
 class RequestError(Contract):
@@ -72,7 +85,9 @@ class RequestError(Contract):
 
 
 class AnswerResult(Contract):
-    contract: Literal["ezcare.grounded-answer.f.1"] = "ezcare.grounded-answer.f.1"
+    contract: Literal["ezcare.grounded-answer.f.1", "ezcare.grounded-answer.d.1"] = (
+        "ezcare.grounded-answer.f.1"
+    )
     request_id: str
     status: Literal[
         "completed", "abstained", "denied", "unavailable", "timeout", "cancelled", "invalid"
@@ -110,6 +125,17 @@ class AnswerResult(Contract):
         ):
             raise ValueError("Answer state and citations disagree.")
         for statement in self.answer.statements:
+            synthesized = self.answer.format == "evidence_grounded_explanation"
+            if synthesized:
+                from ...phase_d.synthesis import anchored
+
+                if (
+                    self.contract != "ezcare.grounded-answer.d.1"
+                    or not statement.synthesis_checked
+                    or not statement.source_text
+                    or not anchored(statement.text, statement.source_text)
+                ):
+                    raise ValueError("Generated claim lacks conservative source validation.")
             ref = refs[statement.citation_id]
             pool = {c.id: c for c in statement.required_context}
             if len(pool) != len(statement.required_context) or set(pool) != set(
@@ -126,8 +152,10 @@ class AnswerResult(Contract):
             if (
                 text is None
                 or span.end > len(text)
-                or statement.text != text[span.start : span.end]
-                or digest(statement.text.encode()) != span.sha256
+                or (statement.source_text if synthesized else statement.text)
+                != text[span.start : span.end]
+                or digest((statement.source_text if synthesized else statement.text).encode())
+                != span.sha256
             ):
                 raise ValueError("Medical statement is not the bound source wording.")
         return self

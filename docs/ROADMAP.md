@@ -1,6 +1,10 @@
 # EzCare — Development Roadmap
 **Version:** 1.1 draft | **Updated:** 2026-12-18
 
+## Phase D update - 2026-12-18
+
+Functional/intelligence improvements are implemented in the existing application: real permitted textbook/name references, separate local/source-sharing gates, conservative generated explanations, OCR readiness and workflow/reliability improvements. Actual bounded API/browser and PostgreSQL demonstrations are recorded in [PHASE_D.md](PHASE_D.md), including unavailable discovery and remaining validation/coverage limits. Phase E, comprehensive Phase F evaluation and V0.7 training remain separate future work; no automatic continuation or renewed execution.
+
 ## Phase C update - 2026-12-18
 
 Live integration is implemented behind a bounded synthetic execution permit, with offline mode retained. Owner-authorized actual 20B inference/browser execution completed; its 24-completion permit is consumed. Report/draft handoff and local outage/emergency continuation passed. The remaining legacy OCR ready-window timeout and accuracy/source-rights limitations stay deferred. [Phase C setup and verification](PHASE_C.md). No corpus activation, model replacement, embedding run, Phase D or training follows automatically. The named A/A2/B/C/D/E/F/V0.7/V1.0 sequence below is preserved.
@@ -14,8 +18,8 @@ The owner authorizes Phase A2 and Phase B from Core `9b5714bf175b2e0edf295bd2d77
 | Phase A | Initial medical dataset expansion; accepted. |
 | **Phase A2** | Dataset diversification: implemented collection/provenance tooling and executed both approved batches. New community/chemical records retained; clinical publication acquisition remains blocked. [Actual counts and limits](knowledge/PHASE_A2_RESULTS.md). |
 | **Phase B** | Incremental architecture/codebase cleanup across the independent Core, Gateway and Model repositories; implementation and focused checks complete. [Folder structure and verification](PHASE_B.md). |
-| Phase C | Actual Groq integration, separately authorized; not started. |
-| Phase D | Functional and intelligence improvements; not started. |
+| Phase C | Complete: actual bounded Groq integration and private synthetic demonstration. |
+| Phase D | Implemented: permission-scoped real references, OCR/workflow/discovery/reliability improvements; explicit remaining limits. |
 | Phase E | Complete UI/UX polish; component boundaries prepared, redesign not started. |
 | Phase F | Comprehensive testing, evaluation and optimization; not started. |
 | V0.7 | Medical model training and integration; no training authorized by A2/B. |

@@ -242,7 +242,9 @@ class OverpassAdapter:
         kinds = "|".join(tags[k] for k in query.kinds)
         healthcare = "|".join("doctor" if k == "doctor" else k for k in query.kinds)
         area = f"(around:{query.radius_km * 1000:.0f},{query.latitude:.5f},{query.longitude:.5f})"
-        q = f'[out:json][timeout:8][maxsize:16777216];(nwr{area}["amenity"~"^({kinds})$"];nwr{area}["healthcare"~"^({healthcare})$"];);out tags center 64;'
+        # body includes node coordinates; tags verbosity omits them even with
+        # center (which supplies centres for ways/relations, not node positions).
+        q = f'[out:json][timeout:8][maxsize:16777216];(nwr{area}["amenity"~"^({kinds})$"];nwr{area}["healthcare"~"^({healthcare})$"];);out body center 64;'
         raw = await self.transport.fetch(OVERPASS, query, form={"data": q})
         return osm_records(raw, int(time.time()))
 

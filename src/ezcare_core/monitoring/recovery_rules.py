@@ -5,6 +5,7 @@ import re
 from ..knowledge.documents import canonical, digest
 
 RULE_VERSION = "synthetic-monitoring-rules.0.6.2.1"
+ALGORITHM_REVISION = "phase-d-recovery-1"
 CAUTION = "Unverified synthetic patient or caregiver reports only. No clinical recovery or safety is established; absence of flags is not proof of safety."
 UNKNOWN = re.compile(
     r"\b(?:unknown|unsure|uncertain|not sure|cannot tell|don't know|no information)\b", re.I
@@ -17,7 +18,7 @@ CUES = {
     "reported_deterioration": r"\b(?:worse|worsening|deteriorat\w*|increas\w*|more severe)\b",
     "reported_improvement": r"\b(?:better|improv\w*|less severe|decreas\w*)\b",
     "unchanged_symptoms": r"\b(?:unchanged|same|no change|stable)\b",
-    "unresolved_concern": r"\b(?:still concerned|unresolved|not resolved|persists?|continuing concern)\b",
+    "unresolved_concern": r"\b(?:still concerned|unresolved|not resolved|persists?|continuing concern|not getting better|not improving|has not improved)\b",
 }
 
 
@@ -39,9 +40,9 @@ def matches(text, pattern):
 
 def summarize(data):
     observations = sorted(data.get("observations", ()), key=lambda o: (o["recorded_at"], o["id"]))[
-        :16
+        -16:
     ]
-    jobs = sorted(data.get("jobs", ()), key=lambda j: (j["due_at"], j["occurrence"]))[:16]
+    jobs = sorted(data.get("jobs", ()), key=lambda j: (j["due_at"], j["occurrence"]))[-16:]
     timeline, signals = (
         [],
         {k: [] for k in ("worsening", "potential_side_effects", "unresolved_concern")},
@@ -162,8 +163,11 @@ def summarize(data):
     return {
         "contract": "ezcare.recovery-report.0.6.2.1",
         "rule_version": RULE_VERSION,
+        "algorithm_revision": ALGORITHM_REVISION,
         "reported_status": status,
         "timeline": timeline,
+        "history_truncated": len(data.get("observations", ())) > 16
+        or len(data.get("jobs", ())) > 16,
         "missed_job_ids": missed,
         "counts": {
             "completed": sum(o["status"] == "completed" for o in observations),

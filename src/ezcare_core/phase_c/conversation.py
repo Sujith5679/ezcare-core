@@ -36,6 +36,12 @@ class LiveAI(AIService):
         ).run(request)
 
     async def classify_text(self, text, cues):
+        if re.fullmatch(
+            r"(?:synthetic\s+)?(?:hi|hello|hey|thanks?|thank you)[,.! ]*(?:how can i use (?:this|the) (?:private )?app\??)?",
+            text,
+            re.I,
+        ):
+            return await self.classify_chat((ChatIntent.APPLICATION_ASSISTANCE,))
         clinical = {
             i.value
             for i in cues

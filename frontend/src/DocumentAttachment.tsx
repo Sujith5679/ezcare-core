@@ -37,7 +37,9 @@ export function DocumentAttachment({ session, end, ready, removed, disabled }: {
         if (controller.signal.aborted) { await deleteDocument(session, value.id); return }
       }
       current.current = value; setStatus(value)
+      const processingDeadline = value.processing_deadline ? value.processing_deadline * 1000 + 1000 : Date.now() + 36000
       while (value.state === 'processing') {
+        if (Date.now() >= processingDeadline) throw new Error('Processing deadline reached')
         await new Promise<void>((resolve, reject) => {
           const cancel = () => { clearTimeout(timer); reject(new Error('cancelled')) }
           const timer = setTimeout(() => { controller.signal.removeEventListener('abort', cancel); resolve() }, 400)

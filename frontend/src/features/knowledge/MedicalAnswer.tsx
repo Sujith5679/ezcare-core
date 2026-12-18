@@ -7,7 +7,7 @@ export function MedicalAnswer({ value, turnId }: { value: GroundedAnswer; turnId
     {value.answer && <>
       <h2>{value.answer.title}</h2><p>{value.answer.introduction}</p>
       {value.answer.statements.map((statement, index) => <div className="medical-statement" key={`${statement.citation_id}-${index}`}>
-        <blockquote>{statement.text}</blockquote>
+        {value.answer?.format === 'evidence_grounded_explanation' ? <><p>{statement.text}</p><p><strong>AI-generated educational claim; not clinical advice</strong></p><details><summary>Exact supporting source wording</summary><blockquote>{statement.source_text}</blockquote></details></> : <blockquote>{statement.text}</blockquote>}
         <a href={`#${sourceId(statement.citation_id)}`}>Source [{value.citations.findIndex(ref => ref.id === statement.citation_id) + 1}]</a>
         <details><summary>Required source context and qualifications</summary>
           {statement.required_context.map(context => <p key={context.id}>{context.text}</p>)}

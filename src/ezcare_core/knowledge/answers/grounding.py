@@ -173,7 +173,10 @@ def pack(identifier, question, topic, response, settings):
     for unit in response.evidence:
         texts = [guard_text(pool[key].text) for key in unit.context_ids]
         if any(
-            _suspicious(t) or INJECTION.search(t) or SOURCE_CONTROL.search(t) or TREATMENT.search(t)
+            _suspicious(t)
+            or INJECTION.search(t)
+            or SOURCE_CONTROL.search(t)
+            or (TREATMENT.search(t) and not settings.allow_reference_context)
             for t in texts
         ):
             continue
@@ -184,7 +187,11 @@ def pack(identifier, question, topic, response, settings):
             continue
         candidate = make_request(identifier, question, topic, response, [*units, unit])
         # Conservative byte/framing estimate. No truncation of required context.
-        if len(candidate.model_dump_json().encode()) * 2 + 1024 <= settings.max_input_tokens:
+        multiplier = 1 if settings.allow_reference_context else 2
+        if (
+            len(candidate.model_dump_json().encode()) * multiplier + 1024
+            <= settings.max_input_tokens
+        ):
             units.append(unit)
     if not units:
         return None

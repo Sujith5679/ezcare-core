@@ -10,7 +10,7 @@ from ..knowledge.answers.service import emergency
 from ..medications.prescription import MARKER
 from .contracts import Finding, Located, ReportResult
 
-NUMBER = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)"
+NUMBER = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?"
 PART = re.compile(r"(?:^|;)\s*(Test|Value|Unit|Range|Flag)\s*:\s*([^;]*)", re.I)
 
 
@@ -130,12 +130,17 @@ def fields(extraction):
                     "parameter": "test",
                     "investigation": "test",
                     "result": "value",
+                    "results": "value",
+                    "observed value": "value",
                     "value": "value",
                     "unit": "unit",
                     "units": "unit",
                     "range": "range",
                     "reference range": "range",
                     "reference interval": "range",
+                    "biological reference interval": "range",
+                    "normal range": "range",
+                    "ref interval": "range",
                     "ref. range": "range",
                     "ref range": "range",
                     "जांच": "test",
@@ -207,9 +212,11 @@ def fields(extraction):
             )
             scores = []
             uncertain_score = False
-            for located in values.values():
+            for field_name, located in values.items():
                 if located is None:
                     continue
+                field_scores = []
+                field_unknown = False
                 for word in line.words:
                     if (
                         word.start is not None
@@ -219,8 +226,29 @@ def fields(extraction):
                     ):
                         if word.confidence is None:
                             uncertain_score = True
+                            field_unknown = True
                         else:
                             scores.append(word.confidence)
+                            field_scores.append(word.confidence)
+                values[field_name] = located.model_copy(
+                    update={
+                        "confidence": min(field_scores)
+                        if field_scores and not field_unknown
+                        else None
+                    }
+                )
+            finding = finding.model_copy(
+                update={
+                    name: values.get(key)
+                    for name, key in (
+                        ("test_name", "test"),
+                        ("value", "value"),
+                        ("unit", "unit"),
+                        ("reference_range", "range"),
+                        ("report_flag", "flag"),
+                    )
+                }
+            )
             finding = finding.model_copy(
                 update={"confidence": min(scores) if scores and not uncertain_score else None}
             )

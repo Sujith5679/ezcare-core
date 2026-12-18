@@ -49,19 +49,22 @@ def is_live(provider):
 class LiveRuntime:
     name = "groq"
     live = True
+    pin = PIN
+    load_policy = staticmethod(manifest)
+    default_home = PROJECT_ROOT / "local-data/phase-c-live-001"
 
     def __init__(self, *, authorization, free_tier_confirmed, model=None, provider=None, home=None):
-        self.policy = manifest()
+        self.policy = self.load_policy()
         self.model = model or os.getenv("EZCARE_AI_MODEL_ID", DEFAULT_MODEL)
         if (
-            authorization != PIN
+            authorization != self.pin
             or free_tier_confirmed is not True
             or self.model not in self.policy["inference_models"]
         ):
             raise ValueError(
                 "Explicit exact permit, free-only account confirmation and approved model required."
             )
-        self.home = home or PROJECT_ROOT / "local-data/phase-c-live-001"
+        self.home = home or self.default_home
         self.home.mkdir(parents=True, exist_ok=True)
         self.path = self.home / "receipt.json"
         self.file_lock = FileLock(self.home / "receipt.lock", timeout=0)
@@ -71,7 +74,7 @@ class LiveRuntime:
             if not self.path.exists():
                 self._save(
                     dict(
-                        manifest_sha256=PIN,
+                        manifest_sha256=self.pin,
                         model=self.model,
                         free_only_owner_confirmed=True,
                         expires_epoch=time.time() + self.policy["limits"]["duration_seconds"],
@@ -94,10 +97,10 @@ class LiveRuntime:
         temp.replace(self.path)
 
     def check(self):
-        manifest()
+        self.load_policy()
         value = self._read()
         if (
-            value["manifest_sha256"] != PIN
+            value["manifest_sha256"] != self.pin
             or value["model"] != self.model
             or time.time() >= value["expires_epoch"]
         ):
@@ -122,6 +125,15 @@ class LiveRuntime:
     async def factory(self):
         yield self
 
+    def context_permitted(self, request):
+        return all(
+            any(mark in c.text.upper() for mark in ("SYNTHETIC", "FICTIONAL", "IMAGINARY"))
+            for c in request.context
+        )
+
+    async def before_dispatch(self, request):
+        return None
+
     def prepare(self, request, settings):
         self.check()
         data = json.dumps([m.model_dump() for m in request.messages], ensure_ascii=True)
@@ -132,10 +144,7 @@ class LiveRuntime:
             or PRIVATE.search(data + context)
         ):
             raise ProviderFailure(ErrorCode.POLICY_BLOCKED)
-        if request.context and any(
-            not any(mark in c.text.upper() for mark in ("SYNTHETIC", "FICTIONAL", "IMAGINARY"))
-            for c in request.context
-        ):
+        if not self.context_permitted(request):
             raise ProviderFailure(ErrorCode.POLICY_BLOCKED)
         input_bound = len(request.model_dump_json().encode()) + 512
         output_bound = settings.max_output_tokens
@@ -161,6 +170,7 @@ class LiveRuntime:
                     raise ProviderFailure(ErrorCode.RATE_LIMITED)
                 if delay:
                     await asyncio.sleep(delay)
+                await self.before_dispatch(request)
                 with self.file_lock:
                     value = self.check()
                     limits = self.policy["limits"]

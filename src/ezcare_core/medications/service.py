@@ -37,8 +37,11 @@ class MedicationAgent:
             seconds,
         )
         self.aliases = tuple(aliases)
+        self.name_reference = None
 
     def routes(self, text: str) -> bool:
+        if re.match(r"\s*reference\s*:", text, re.I):
+            return False
         return bool(
             re.search(
                 r"\b(?:medicines?|medications?|prescriptions?|rx|generic|composition|strength|tablets?|capsules?|dosage|dose|side effects?|contraindications?|interactions?)\b",
@@ -124,6 +127,23 @@ class MedicationAgent:
                         status="clarification",
                         message="Only explicitly synthetic prescription text is accepted. Start with SYNTHETIC RX: and use fictional medicines; no patient identifiers.",
                     )
+                if self.name_reference is not None and not synthetic_rx:
+                    names = self.name_reference.lookup(text)
+                    if names:
+                        if await self.authorization.snapshot(caller, None) != before:
+                            raise Denied
+                        return MedicationResult(
+                            status="clarification",
+                            message="Source-reported RxNorm name candidates, not a confirmed medicine or treatment recommendation. Confirm the exact label, ingredient, strength, formulation and local availability; no substitution is inferred.",
+                            reference_names=names,
+                            clarifications=(
+                                "US nomenclature reference only; Indian brands/availability and patient suitability remain unknown.",
+                            ),
+                            limitations=(
+                                "No personalized treatment, dosing or prescription is generated.",
+                                "This product uses publicly available data from the U.S. National Library of Medicine (NLM), National Institutes of Health, Department of Health and Human Services; NLM is not responsible for the product and does not endorse or recommend this or any other product.",
+                            ),
+                        )
                 if self.reference is None or (
                     not self.real_reference_authorized and not self.reference.synthetic
                 ):

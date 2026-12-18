@@ -9,7 +9,7 @@ from pydantic import Field
 from ..api.errors import Failure, ServiceError
 from ..appointments.contracts import Contract
 from .contracts import LABEL
-from .recovery_rules import summarize
+from .recovery_rules import ALGORITHM_REVISION, summarize
 from .store import PostgresRecoveryQueue, PostgresRecoveryStore
 
 
@@ -35,7 +35,12 @@ class Recovery:
             return await self.store.dispatch(
                 identity, "sync", {**body, "content": summarize(source["input"])}
             )
-        return await self.store.dispatch(identity, "state", body)
+        current = await self.store.dispatch(identity, "state", body)
+        if (current.get("assessment") or {}).get("algorithm_revision") != ALGORITHM_REVISION:
+            return await self.store.dispatch(
+                identity, "sync", {**body, "content": summarize(source["input"])}
+            )
+        return current
 
     async def get(self, caller, plan_id):
         m = self.monitoring

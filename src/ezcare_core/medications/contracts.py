@@ -101,6 +101,18 @@ class Prescription(Contract):
     valid_prescription: Literal[False] = False
 
 
+class ReferenceName(Contract):
+    name: str = Field(min_length=1, max_length=500)
+    rxcui: str = Field(pattern=r"^[0-9]{1,12}$")
+    term_type: Literal["SCD", "SBD", "GPCK", "BPCK", "IN", "BN"]
+    source_url: str = Field(pattern=r"^https://rxnav\.nlm\.nih\.gov/REST/")
+    source_version: str = Field(min_length=1, max_length=80)
+    retrieved_at: int
+    source_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    clinical_identity_verified: Literal[False] = False
+    india_availability: Literal["unknown"] = "unknown"
+
+
 class MedicationResult(Contract):
     contract: Literal["ezcare.medication.0.2.3.1"] = "ezcare.medication.0.2.3.1"
     status: Literal["completed", "clarification", "denied", "unavailable", "timeout", "emergency"]
@@ -108,6 +120,7 @@ class MedicationResult(Contract):
     resolution: Resolution | None = None
     prescription: Prescription | None = None
     education: AnswerResult | None = None
+    reference_names: tuple[ReferenceName, ...] = Field(default=(), max_length=8)
     clarifications: tuple[str, ...] = ()
     limitations: tuple[str, ...] = (
         "Private educational sandbox only; no patient or clinical use.",
@@ -135,7 +148,7 @@ class MedicationResult(Contract):
             ):
                 raise ValueError("Education crossed medication source scope.")
         if self.status in {"denied", "unavailable", "timeout", "emergency"} and any(
-            (self.resolution, self.prescription, self.education)
+            (self.resolution, self.prescription, self.education, self.reference_names)
         ):
             raise ValueError("Failed requests must not release medication content.")
         return self

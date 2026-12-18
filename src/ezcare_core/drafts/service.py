@@ -141,6 +141,8 @@ class ClinicalDrafts:
             )
         if result.get("emergency"):
             return None
+        if result.get("reference_expires_at"):
+            run.expires_at = min(run.expires_at, result["reference_expires_at"])
         binding = run.sources.model_copy(update={"evidence_sha256": result["evidence_sha"]})
         identity = uuid4()
         content = dict(
@@ -181,6 +183,8 @@ class ClinicalDrafts:
             ),
             triage=run.triage,
             grounded_evidence=result["evidence"],
+            educational_reference=result.get("educational_reference"),
+            educational_reference_generation=result.get("educational_reference_generation"),
         )
         provisional = ClinicalDraft.model_construct(**content)
         target = ReviewTarget(
@@ -188,6 +192,7 @@ class ClinicalDrafts:
             version=run.version,
             content_sha256=sha(provisional.content()),
             sources_sha256=sha(binding),
+            model_version=binding.model_version,
         )
         run.candidate = ClinicalDraft(**content, review_target=target)
         return DraftOutcome(
@@ -241,6 +246,17 @@ class ClinicalDrafts:
         source = draft.sources
         current = self.chat._find(caller)
         try:
+            if draft.educational_reference is not None:
+                reference = self.chat._supervisor.draft_agent.reference_agent
+                try:
+                    if (
+                        reference is None
+                        or reference.retriever.generation != draft.educational_reference_generation
+                    ):
+                        raise PermissionError()
+                    reference.retriever.validate_answer(draft.educational_reference)
+                except (ValueError, PermissionError):
+                    raise ServiceError(Failure.CONFLICT) from None
             if (
                 not current
                 or current.conversation_id != source.conversation

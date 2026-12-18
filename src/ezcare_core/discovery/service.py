@@ -245,8 +245,13 @@ class DiscoveryAgent:
         q = PublicQuery(*prefs.coordinates(), prefs.radius_km, tuple(sorted(set(prefs.kinds))))
         notices = []
         if prefs.live:
-            permit = self.transport.permit
-            if permit is None or permit.query != q or permit.expires_at <= time.time():
+            permit = getattr(self.transport, "permit", None)
+            permitted = (
+                self.transport.execution_permitted(q)
+                if hasattr(self.transport, "execution_permitted")
+                else permit is not None and permit.query == q and permit.expires_at > time.time()
+            )
+            if not permitted:
                 return Result(
                     status="gated",
                     message="Live discovery is closed for this search. Use offline synthetic fixtures or obtain a bounded operator authorization.",
@@ -297,6 +302,11 @@ class DiscoveryAgent:
                 "OFFLINE SYNTHETIC RESULTS — all displayed facilities, people and contacts are fictional fixtures."
             )
         cards, excluded = rank(rows, prefs)
+        if prefs.live and getattr(self.transport, "diagnostics", None):
+            notices.extend(
+                f"Source diagnostic: {event.get('status', 'unknown')}; HTTP {event.get('http_status', 'unknown')}; {event.get('bytes', 0)} bytes; {event.get('latency_ms', 'unknown')} ms. {event.get('url', '')}"
+                for event in self.transport.diagnostics
+            )
         result = Result(
             status="completed" if cards else "unavailable",
             cards=cards,

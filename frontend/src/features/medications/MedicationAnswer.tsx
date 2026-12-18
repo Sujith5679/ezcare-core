@@ -23,6 +23,7 @@ export function MedicationAnswer({ value, turnId, choose, disabled }: { value: M
     <h2>Medication and prescription understanding</h2>
     <p><strong>Private educational sandbox · {value.status} · No clinical use</strong></p>
     {selected && <Identity medicine={selected} />}
+    {!!value.reference_names?.length && <><h3>Source-reported medication names</h3><p>Reference candidates only. Clinical identity, Indian availability, formulation and suitability are unverified.</p><ul>{value.reference_names.map(n => <li key={n.rxcui}>{n.name} ({n.term_type}) · <a href={n.source_url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">NLM RxNorm {n.rxcui}</a> · Version {n.source_version} · Retrieved {new Date(n.retrieved_at * 1000).toLocaleString()}</li>)}</ul></>}
     {value.resolution && !selected && <>
       <h3>Confirm medicine identity</h3><p>Match status: {value.resolution.status.replaceAll('_', ' ')}. Suggestions are not confirmed identities.</p>
       {value.resolution.candidates.map(medicine => <div key={medicine.id}>

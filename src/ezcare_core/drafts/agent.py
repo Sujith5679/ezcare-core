@@ -140,6 +140,7 @@ class ClinicalDraftAgent:
     def __init__(self, *, evidence, provider=None):
         self.evidence = evidence
         self.provider = provider
+        self.reference_agent = None
 
     async def generate(self, caller, intake, memory, reports, triage):
         missing = (
@@ -302,7 +303,23 @@ class ClinicalDraftAgent:
                     )
                     for (key, (kind, text)), citation in zip(CATALOG.items(), ids, strict=True)
                 )
+                reference = None
+                generation = None
+                if self.reference_agent is not None:
+                    candidate = await self.reference_agent.answer(
+                        caller, {"text": "Reference: explain drug absorption"}
+                    )
+                    if candidate.answer:
+                        reference = candidate
+                        generation = self.reference_agent.retriever.generation
                 return {
+                    "reference_expires_at": int(
+                        self.reference_agent.retriever.permit.check()["expires"]
+                    )
+                    if reference is not None
+                    else None,
+                    "educational_reference": reference,
+                    "educational_reference_generation": generation,
                     "summary": summary,
                     "support": support,
                     "conflict": conflict,

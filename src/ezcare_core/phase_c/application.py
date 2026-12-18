@@ -26,7 +26,7 @@ def evidence(agent, runtime):
     return agent
 
 
-def application(runtime, service=None, **stores):
+def application(runtime, service=None, *, overrides=None, **stores):
     # Keep the same app, fixture scanners, original CC0 evidence, roles and consent services.
     from ..documents.fixtures import demo_documents
     from ..drafts.fixtures import demo_draft_agent
@@ -64,7 +64,8 @@ def application(runtime, service=None, **stores):
             medication_factory=medicine,
             document_factory=documents,
             draft_factory=drafts,
-        ),
+        )
+        | (overrides or {}),
     )
     original = app.router.lifespan_context
 

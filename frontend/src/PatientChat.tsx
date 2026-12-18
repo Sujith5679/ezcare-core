@@ -233,7 +233,8 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
 
   return <WorkspaceLayout role={session.account.role} path="/chat" go={go} profileReady={!staff}>
     <section className="panel chat-panel" aria-labelledby="chat-title">
-      {history?.inference_mode === 'live_groq' && <p role="status">Live Groq enabled for this private synthetic session. Individual tasks can abstain or fall back deterministically. Evidence is fictional; no clinical use.</p>}
+      {history?.inference_mode === 'live_groq' && <p role="status">Live Groq enabled for this private synthetic session. Individual tasks can abstain or fall back deterministically. {history.knowledge_origin === 'permitted_sources' ? 'Permitted medical education sources; not clinically validated.' : 'Evidence is fictional; no clinical use.'}</p>}
+      {history?.knowledge_origin === 'permitted_sources' && <p role="status">Permitted medical references · local retrieval. Source text is shared with a model only under separate authorization. No patient clinical use.</p>}
       <header className="chat-header">
         <div><h1 id="chat-title">EzCare chat</h1><p>{staff ? 'Private staff sandbox · Experimental medical knowledge' : 'Get help using your demo workspace.'}</p></div>
         <button type="button" className="button secondary" disabled={!history || ['loading', 'resetting'].includes(activity)} onClick={() => void startNew()}>
@@ -243,7 +244,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
 
       <div className="chat-safety">
         <strong>Use made-up information only.</strong> This chat cannot rule out an emergency. In an emergency, call 112 in India or your local emergency number.
-        {staff && <p>Research only. Candidate sources are unreviewed. No patient delivery, clinical decisions, personalized treatment or prescription generation. Prescription text is an unverified synthetic extract only. {history?.inference_mode === 'live_groq' ? 'This session uses actual Groq inference under a bounded permit, fictional evidence and simulated staff MFA; individual tasks may abstain or fall back deterministically.' : 'Offline demo sessions simulate staff MFA and use fictional evidence and a mocked model.'}</p>}
+        {staff && <p>Research only. Candidate sources are unreviewed. No patient delivery, clinical decisions, personalized treatment or prescription generation. Prescription text is an unverified synthetic extract only. {history?.knowledge_origin === 'permitted_sources' ? 'Versioned licensed educational sources; local source selection and separately authorized AI explanations are labelled individually. Clinical journeys and staff MFA remain simulated.' : history?.inference_mode === 'live_groq' ? 'This session uses actual Groq inference under a bounded permit, fictional evidence and simulated staff MFA; individual tasks may abstain or fall back deterministically.' : 'Offline demo sessions simulate staff MFA and use fictional evidence and a mocked model.'}</p>}
       </div>
       <Messages error={error} notice={notice} />
       {urgent && <section className="chat-urgent" role="alert" aria-label="Emergency interruption"><h2>Urgent help</h2><p>{urgent.message}</p>

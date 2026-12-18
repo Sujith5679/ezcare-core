@@ -20,11 +20,12 @@ export function ReportAnswer({ value, turnId, session, end, onReviewed }: { valu
     {!!value.uncertainty.length && <ul>{value.uncertainty.map((text, i) => <li key={i}>{text}</li>)}</ul>}
     {value.dates.map((field, i) => <p key={i}>Report-provided date text: {field.text} (page {field.page})</p>)}
     {!!value.qualifications.length && <><h3>Report qualifications</h3><ul>{value.qualifications.map((q, i) => <li key={i}>{q.text} (page {q.page})</li>)}</ul></>}
+    {!!value.findings.length && <details><summary>Plain-language source summary</summary><p>This describes the written fields, not their clinical meaning. Missing information stays unknown and OCR requires source confirmation.</p>{value.findings.slice(0, 10).map((f, i) => <p key={i}>The source lists {f.test_name.text} with written value {f.value?.text ?? 'unknown'} and unit {f.unit?.text ?? 'unknown'}. Its written reference interval is {f.reference_range?.text ?? 'unknown'}. No diagnosis or treatment follows from this transcription.</p>)}</details>}
     {!!value.findings.length && <div className="report-table"><table>
       <caption>Extracted report fields — ranges and flags are copied from this report</caption>
       <thead><tr><th>Test</th><th>Written value</th><th>Unit</th><th>Report range</th><th>Report flag</th><th>Deterministic comparison</th><th>Uncertainty / location</th></tr></thead>
       <tbody>{value.findings.map((f, i) => <tr key={i}>
-        <th scope="row">{f.test_name.text}</th><td>{f.value?.text ?? 'Missing'}</td><td>{f.unit?.text ?? 'Missing'}</td>
+        <th scope="row">{f.test_name.text}</th><td>{f.value?.text ?? 'Missing'}{f.value?.confidence != null && <small> · OCR engine score {Math.round(f.value.confidence * 100)}%; not verified accuracy</small>}</td><td>{f.unit?.text ?? 'Missing'}</td>
         <td>{f.reference_range?.text ?? 'Missing'}</td><td>{f.report_flag?.text ?? 'Not provided'}</td>
         <td>{f.comparison.replaceAll('_', ' ')}</td><td>Page {f.test_name.page}, line {f.test_name.line + 1}. {f.uncertainty.join(' ')}</td>
       </tr>)}</tbody></table></div>}

@@ -109,6 +109,12 @@ def extract(path, mime):
 
 
 def main():
+    if os.name == "posix":
+        import resource
+
+        resource.setrlimit(resource.RLIMIT_AS, (1024**3, 1024**3))
+        resource.setrlimit(resource.RLIMIT_CPU, (25, 25))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (16 * 1024**2, 16 * 1024**2))
     # Parent attaches the process-tree memory/kill boundary before permitting parsing.
     if sys.stdin.buffer.readline(16) != b"run\n":
         return

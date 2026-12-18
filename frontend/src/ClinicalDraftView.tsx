@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, careRequest, loadAssignedDraft, loadClinicalDraft, sessionDenied } from './api/client'
 import type { ClinicalDraft, DraftReference, Session, SessionDenied } from './api/client'
+import { MedicalAnswer } from './features/knowledge/MedicalAnswer'
 
 export function ClinicalDraftView({ reference, session, end, close, caseId, careEnabled = false }: { reference: DraftReference; session: Session; end: SessionDenied; close: () => void; caseId?: string; careEnabled?: boolean }) {
   const [value, setValue] = useState<ClinicalDraft | null>(null)
@@ -58,6 +59,7 @@ export function ClinicalDraftView({ reference, session, end, close, caseId, care
       <h2>{value.label}</h2>{caseId && <h3>Original source snapshot — unchanged by case-review revisions</h3>}<p>Version {value.version} · {value.status.replaceAll('_', ' ')} · Clinician review required. No clinical release or execution.</p>
       <p>Synthetic triage: {value.triage.urgency.replaceAll('_', ' ')}. {value.triage.message}</p>
       <h3>Clinical case summary</h3><dl>{value.clinical_case_summary.map((f, i) => <div key={i}><dt>{f.label.replaceAll('_', ' ')}</dt><dd>{f.value ?? 'Unknown'} · {f.origin.replaceAll('_', ' ')} · {f.verification.replaceAll('_', ' ')}. {f.uncertainty.join(' ')} <small>Source: {f.source_ref}</small></dd></div>)}</dl>
+      {value.educational_reference && <section><h3>Separate educational background</h3><p>Real reference material for reading only. It does not support the fictional differential or authorize care. Exact index generation: {value.educational_reference_generation}</p><MedicalAnswer value={value.educational_reference} turnId={value.id} /></section>}
       <details><summary>Intake assertion and correction provenance</summary><ul>{value.intake_observations.map((o, i) => <li key={i}>{o.value} · {o.assertion} · {o.superseded ? 'Superseded' : 'Unverified extract'} · turn {o.source_turn}, characters {o.start}–{o.end}. Source wording: {o.source}</li>)}</ul></details>
       {[['Synthetic differential considerations', value.differential_considerations], ['Mock investigation proposals', value.mock_investigations], ['Mock treatment proposals — non-actionable', value.mock_treatment_proposals]].map(([title, list]) => <section key={String(title)}><h3>{String(title)}</h3>{(list as ClinicalDraft['differential_considerations']).map(p => <p key={p.id}>{p.text} <small>Citation: {p.citation_id}; supporting sources: {p.supporting_refs.join(', ')}; conflicting sources: {p.conflicting_refs.join(', ') || 'none recorded'}. Not executable.</small></p>)}</section>)}
       <h3>Allergies and medication considerations</h3>{value.allergies_and_medications.map((f, i) => <p key={i}>{f.label}: {f.value ?? 'Unknown'} · {f.origin} · {f.verification}. {f.uncertainty.join(' ')}</p>)}

@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Protocol
@@ -62,6 +63,8 @@ class TesseractOCR:
     def image(self, image, number, *, temp_parent=None):
         from PIL import Image, ImageFilter, ImageOps
 
+        started = time.monotonic()
+        timings = {}
         has_exif_rotation = image.getexif().get(274, 1) != 1
         image = ImageOps.exif_transpose(image).convert("RGB")
         width, height = image.size
@@ -88,7 +91,14 @@ class TesseractOCR:
                     rotation = int(angle[1])
             except (ValueError, subprocess.TimeoutExpired):
                 pass
+            timings["orientation"] = round((time.monotonic() - started) * 1000, 2)
+            before_preprocess = time.monotonic()
             oriented = image.rotate(-rotation, expand=True)
+            scale = min(2, 1400 / max(oriented.size)) if max(oriented.size) < 1400 else 1
+            if scale > 1:
+                oriented = oriented.resize(
+                    tuple(round(v * scale) for v in oriented.size), Image.Resampling.LANCZOS
+                )
             grayscale = ImageOps.autocontrast(ImageOps.grayscale(oriented)).filter(
                 ImageFilter.MedianFilter(3)
             )
@@ -99,9 +109,13 @@ class TesseractOCR:
 
             def projection(angle):
                 sample = thumb.rotate(angle, resample=Image.Resampling.BILINEAR, fillcolor=255)
-                pixels = sample.load()
+                # PIL reductions keep the pixel loop in native code, avoiding
+                # Python/GIL contention with readiness polling and other uploads.
+                from PIL import ImageStat
+
                 rows = [
-                    sum(255 - pixels[x, y] for x in range(sample.width))
+                    255 * sample.width
+                    - ImageStat.Stat(sample.crop((0, y, sample.width, y + 1))).sum[0]
                     for y in range(sample.height)
                 ]
                 return sum((b - a) ** 2 for a, b in zip(rows, rows[1:], strict=False))
@@ -114,6 +128,8 @@ class TesseractOCR:
                 grayscale = grayscale.rotate(skew, resample=Image.Resampling.BICUBIC, fillcolor=255)
             path = home / "prepared.png"
             grayscale.save(path, dpi=(300, 300))
+            timings["preprocessing"] = round((time.monotonic() - before_preprocess) * 1000, 2)
+            before_recognition = time.monotonic()
             rows = csv.DictReader(
                 io.StringIO(self.run(path, "-l", self.language, "--oem", "1", "--psm", "3", "tsv")),
                 delimiter="\t",
@@ -125,6 +141,7 @@ class TesseractOCR:
                 groups[(int(row["block_num"]), int(row["par_num"]), int(row["line_num"]))].append(
                     row
                 )
+            timings["recognition"] = round((time.monotonic() - before_recognition) * 1000, 2)
             lines = []
 
             def back(x, y):
@@ -136,6 +153,7 @@ class TesseractOCR:
                     dx, dy = x - cx, y - cy
                     x = cx + math.cos(a) * dx - math.sin(a) * dy
                     y = cy + math.sin(a) * dx + math.cos(a) * dy
+                x, y = x / scale, y / scale
                 if rotation == 90:
                     x, y = y, original[1] - x
                 elif rotation == 180:
@@ -188,6 +206,7 @@ class TesseractOCR:
                 if len(text) > 2000 or len(lines) >= 500:
                     raise ValueError("OCR line budget exceeded")
                 lines.append({"text": text, "words": output})
+            timings["total"] = round((time.monotonic() - started) * 1000, 2)
             return {
                 "number": number,
                 "method": "tesseract_ocr",
@@ -207,7 +226,9 @@ class TesseractOCR:
                     "autocontrast",
                     "median_filter",
                     "bounded_deskew",
+                    "bounded_small_text_upscale",
                 ],
+                "timings_ms": timings,
                 "lines": lines,
             }
 

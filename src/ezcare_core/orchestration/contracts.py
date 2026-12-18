@@ -159,6 +159,7 @@ class ChatTurn(BaseModel):
 
 class ChatHistory(BaseModel):
     inference_mode: Literal["offline", "live_groq"] = "offline"
+    knowledge_origin: Literal["synthetic", "permitted_sources"] = "synthetic"
     conversation_id: UUID
     revision: int
     turns: list[ChatTurn]

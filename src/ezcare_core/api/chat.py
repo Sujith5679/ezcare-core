@@ -34,7 +34,16 @@ async def chat_caller(request: Request, caller: Verified, supabase: Service, cha
     ):
         raise ServiceError(Failure.DENIED)
     request.state.chat_account = account
-    request.state.medical_allowed = staff and chat.private_medical_enabled
+    restricted_admin = account.role == "admin" and getattr(chat, "restrict_admin_clinical", False)
+    if restricted_admin and request.url.path.startswith("/api/v1/chat/memory"):
+        raise ServiceError(Failure.DENIED)
+    request.state.medical_allowed = staff and chat.private_medical_enabled and not restricted_admin
+    request.state.intake_allowed = False
+    if account.role == "patient" and getattr(chat, "synthetic_patient_intake", False):
+        family = getattr(request.app.state, "family", None)
+        if family:
+            _, profile = await family.selection(caller, consent=True)
+            request.state.intake_allowed = profile["owned"]
     request.state.clinician_allowed = (
         account.role == "doctor" and account.assurance_level == "aal2" and chat.drafts is not None
     )
@@ -55,6 +64,7 @@ async def history(request: Request, caller: ChatCaller, chat: Chat) -> ChatHisto
         caller,
         medical_allowed=request.state.medical_allowed,
         clinician_allowed=request.state.clinician_allowed,
+        intake_allowed=request.state.intake_allowed,
     )
 
 
@@ -66,6 +76,7 @@ async def reset(request: Request, caller: ChatCaller, chat: Chat) -> ChatHistory
         body.conversation_id,
         medical_allowed=request.state.medical_allowed,
         clinician_allowed=request.state.clinician_allowed,
+        intake_allowed=request.state.intake_allowed,
     )
 
 
@@ -114,6 +125,7 @@ async def send(request: Request, caller: ChatCaller, chat: Chat, supabase: Servi
             medical_allowed=request.state.medical_allowed,
             emergency_override=override,
             clinician_allowed=request.state.clinician_allowed,
+            intake_allowed=request.state.intake_allowed,
         )
     )
     try:

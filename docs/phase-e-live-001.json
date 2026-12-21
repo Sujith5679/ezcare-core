@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "phase-e-synthetic-live-001",
+  "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+  "inference_models": ["openai/gpt-oss-20b"],
+  "limits": {
+    "completions": 16,
+    "model_catalog_requests": 0,
+    "input_reservation_tokens": 160000,
+    "output_reservation_tokens": 16384,
+    "max_input_per_call": 16384,
+    "max_output_per_call": 1024,
+    "timeout_seconds": 10,
+    "duration_seconds": 1200,
+    "concurrency": 1,
+    "minimum_interval_seconds": 7,
+    "retries": 0
+  },
+  "free_plan_confirmation_required": true,
+  "budget_inr": 0,
+  "tasks": ["chat_intent_live", "synthetic_conversation", "clinical_intake_extract", "grounded_medical_knowledge", "clinical_draft_select"],
+  "payload_scope": "Original fictional utterances, bounded fictional conversation history, intake field names and original CC0 fictional evidence only. No raw profile, memory or report records, patient identifiers, credentials or real corpus content.",
+  "demonstration": "Existing unified application with genuine local Auth, synthetic conversation/intake, sourced fictional education, clinician-only fictional draft selection and a browser demonstration. Provider outage and emergency checks use local failures without extra requests.",
+  "excluded": ["model catalogue requests", "120B inference", "real corpus activation", "embeddings", "source acquisition", "discovery", "training", "real patients", "paid fallback", "tools", "notifications", "bookings", "hidden reasoning storage"],
+  "approval": "pending_explicit_owner_bounded_execution_reply"
+}

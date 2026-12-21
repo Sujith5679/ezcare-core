@@ -31,11 +31,12 @@ router = APIRouter(prefix="/api/v1")
 class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
     mode: Literal["sandbox"] = "sandbox"
+    auth_mode: Literal["unconfigured", "local_supabase"] = "unconfigured"
 
 
 @router.get("/health")
-async def health() -> HealthResponse:
-    return HealthResponse()
+async def health(request: Request) -> HealthResponse:
+    return HealthResponse(auth_mode="local_supabase" if getattr(request.app.state, "local_auth", None) else "unconfigured")
 
 
 def supabase(request: Request) -> Supabase:
@@ -75,6 +76,7 @@ async def verified_caller(
                 "/api/v1/family/guardian-requests",
                 "/api/v1/auth/logout",
                 "/api/v1/account",
+                "/api/v1/patient/profile",
             }
             if account.role in {"patient", "caregiver"} and not bootstrap:
                 await family.check_context(caller, request.headers.get("X-EzCare-Profile-Context"))

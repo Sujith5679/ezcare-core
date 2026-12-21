@@ -60,6 +60,13 @@ class Proposal(Contract):
         return self
 
 
+class Resume(Contract):
+    profile_id: UUID
+    snapshot_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    operation_id: UUID
+    confirmed: Literal[True]
+
+
 class Confirmation(Contract):
     profile_id: UUID
     consent_revision: int = Field(ge=1, strict=True)

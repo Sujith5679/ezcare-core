@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, attachCareSession, attachStaffSession, attachAppointmentSession, attachFamilySession, sendCode, verifyCode } from './api/client'
 import type { Session } from './api/client'
-import hero from './sandbox-hero.jpg'
 import { Arrow, Icon, Link, Messages, useRequestSignal } from './ui'
 import type { Navigate } from './ui'
 
@@ -16,26 +15,32 @@ export function Landing({ go }: { go: Navigate }) {
   return <>
     <section className="hero page-width" aria-labelledby="landing-title">
       <div className="hero-copy">
-        <p className="eyebrow"><span /> An India-first healthcare research project</p>
-        <h1 id="landing-title">A simpler way to <em>explore healthcare.</em></h1>
-        <p>Try EzCare in a safe demo space. Set up a profile, explore your workspace and choose how your sample information is used.</p>
-        <Link to="/sign-in" go={go} className="button primary">Get started <Arrow /></Link>
+        <p className="eyebrow"><span /> Thoughtful technology. Human-led care.</p>
+        <h1 id="landing-title">Healthcare feels better <em>with a little clarity.</em></h1>
+        <p>Make sense of medical information. Keep your care journey in one place. Explore EzCare with fictional records and clinician-supervised, simulated workflows.</p>
+        <div className="hero-entry-actions"><Link to="/sign-in" go={go} className="button primary">Get started <Arrow /></Link><Link to="/sign-in" go={go} className="button secondary">Doctor workspace</Link></div>
+        <p className="hero-footnote"><Icon shape="lock" />Local-first research sandbox. You choose what to save.</p>
       </div>
       <div className="hero-visual">
-        <img src={hero} alt="" width="1122" height="1402" fetchPriority="high" />
-        <div className="hero-note"><span className="icon-tile"><Icon shape="lock" /></span>
-          <p><strong>Practice with sample data</strong><br />Use made-up details in this sandbox.</p></div>
+        <div className="landing-preview" aria-label="Illustration of EzCare capabilities, not a patient record">
+          <div className="preview-top"><span className="brand"><Icon shape="mark" />EzCare</span><span>YOUR CARE, CONNECTED</span></div>
+          <div className="preview-greeting"><span className="icon-tile"><Icon shape="chat" /></span><h2>Let’s make things<br />a little clearer.</h2><p>Questions, records and your next step.<br />All in one thoughtful space.</p></div>
+          <div className="preview-row"><Icon shape="chat" /><div><strong>Understand your health information</strong><p>Clear explanations. Traceable sources.</p></div></div>
+          <div className="preview-row"><Icon shape="person" /><div><strong>Stay connected with your care team</strong><p>Doctor review comes before simulated release.</p></div></div>
+          <div className="preview-bottom"><Icon shape="lock" /><span>Private by design. Fictional data only.</span></div>
+        </div>
       </div>
     </section>
     <section id="about" tabIndex={-1} className="how-it-works" aria-labelledby="steps-title">
       <div className="page-width">
-        <h2 id="steps-title">How it works</h2>
+        <p className="eyebrow">A calmer way to navigate care</p><h2 id="steps-title">Useful tools. One connected journey.</h2>
         <div className="step-grid">
           {steps.map((step) => <article className="step-card" key={step.shape}>
             <span className="icon-tile"><Icon shape={step.shape} /></span>
             <h3>{step.title}</h3><p>{step.text}</p>
           </article>)}
         </div>
+        <div className="landing-disclosure"><Icon shape="lock" /><p><strong>A research application, with clear limits.</strong> EzCare is not clinically validated. Use fictional information only. Clinical drafts, doctor verification, prescriptions, appointments and notifications are explicitly simulated. In an emergency in India, call 112.</p></div>
       </div>
     </section>
   </>

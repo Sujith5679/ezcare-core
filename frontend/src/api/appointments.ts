@@ -21,8 +21,8 @@ export function validAppointments(v: AppointmentWorkspace): boolean {
 }
 
 export async function appointmentRequest(session: Session, signal: AbortSignal, path = '', body?: object): Promise<AppointmentWorkspace> {
-  if (!['', '/consent', '/proposals', '/confirm', '/reconcile'].includes(path)) throw new ApiError(502)
-  const value = await request<AppointmentWorkspace>('/appointments' + path, { session, signal, timeoutMs: 15_000, ...(body ? { method: 'POST', body } : {}) })
+  if (!['', '/consent', '/proposals', '/confirm', '/reconcile', '/resume'].includes(path)) throw new ApiError(502)
+  const value = await request<AppointmentWorkspace>('/appointments' + path, { session, signal, timeoutMs: session.retained_sources_enabled ? 70_000 : 15_000, ...(body ? { method: 'POST', body } : {}) })
   if (!validAppointments(value)) throw new ApiError(502)
   return value
 }

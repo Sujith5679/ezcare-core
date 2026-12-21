@@ -35,7 +35,7 @@ describe('backend connection', () => {
 
     expect(screen.getByRole('status').textContent).toBe('Checking connection…')
     expect(screen.getByText('Sandbox mode').textContent).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('A simpler way to explore healthcare.')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Healthcare feels better with a little clarity.')
     const [url, options] = fetchHealth.mock.calls[0] ?? []
     expect(url?.toString()).toBe('http://localhost:8100/api/v1/health')
     expect(options).toMatchObject({ cache: 'no-store', credentials: 'omit' })
@@ -171,7 +171,7 @@ describe('patient chat', () => {
       return completedChat(posted, { kind: 'capability_unavailable', message: 'Report interpretation is unavailable in this sandbox.' })
     })
     await openChat()
-    await screen.findByRole('heading', { name: 'How can I help?' })
+    await screen.findByRole('heading', { name: 'A little clarity, one question at a time.' })
     submitChat('Interpret a report')
     expect((await screen.findByRole('alert')).textContent).toMatch(/couldn’t get a reply/)
     expect(screen.queryByText('upstream-canary')).toBeNull()
@@ -193,7 +193,7 @@ describe('patient chat', () => {
       return completedChat(JSON.parse(String(options.body)), { kind: 'emergency', message: 'If this is happening now, call 112 in India.' })
     })
     await openChat()
-    await screen.findByRole('heading', { name: 'How can I help?' })
+    await screen.findByRole('heading', { name: 'A little clarity, one question at a time.' })
     submitChat('Review a synthetic report')
     fireEvent.click(await screen.findByRole('button', { name: 'Stop waiting' }))
     expect(signal).toMatchObject({ aborted: true })
@@ -208,7 +208,7 @@ describe('patient chat', () => {
     chatApi((path) => path === '/chat' ? Response.json({ ...initialChat, revision: loads++ })
       : Response.json({}, { status: 409 }))
     await openChat()
-    await screen.findByRole('heading', { name: 'How can I help?' })
+    await screen.findByRole('heading', { name: 'A little clarity, one question at a time.' })
     submitChat('What can you do?')
     expect(await screen.findByText(/This conversation changed/)).toBeTruthy()
     const textbox = await screen.findByRole('textbox', { name: 'Your message' }) as HTMLTextAreaElement

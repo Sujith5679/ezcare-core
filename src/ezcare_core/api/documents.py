@@ -91,6 +91,32 @@ async def status(identity: UUID, caller: Verified, service: Documents):
     return service.status(await service.check(caller, identity))
 
 
+@router.get("/{identity}/transcription")
+async def transcription(identity: UUID, caller: Verified, service: Documents):
+    from ..documents.analysis import fields
+    from ..documents.review import reviewed
+
+    entry = await service.check(caller, identity)
+    if entry.extraction is None:
+        raise ServiceError(Failure.CONFLICT)
+    findings = fields(entry.extraction)[0]
+    result = {
+        "contract": "ezcare.document.transcription.e1",
+        "document_id": str(entry.id),
+        "expires_at": entry.expires_at,
+        "extraction": entry.extraction.model_dump(mode="json"),
+        "findings": [
+            f.model_copy(update={"comparison": "not_compared"}).model_dump(mode="json")
+            for f in findings
+        ],
+        "review": reviewed(entry).model_dump(mode="json"),
+        "clinical_use_enabled": False,
+        "retention": "temporary",
+    }
+    await service.check(caller, identity)
+    return result
+
+
 @router.delete("/{identity}", status_code=204)
 async def delete(identity: UUID, caller: Verified, service: Documents):
     await service.delete(caller, identity)
@@ -103,4 +129,9 @@ async def review(identity: UUID, request: Request, caller: Verified, service: Do
     from .dependencies import _read
 
     body = await _read(request, ReviewChange)
+    retained = getattr(getattr(request.app.state, "care", None), "retained_sources", None)
+    if retained is not None and (await retained.care.service.account(caller)).role == "patient":
+        await service.check(caller, identity)
+        # Persist the invalidation before changing the in-memory source review.
+        await retained.document_changed(caller, identity)
     return await service.review(caller, identity, body)

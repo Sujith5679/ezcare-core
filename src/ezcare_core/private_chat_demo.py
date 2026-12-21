@@ -162,6 +162,8 @@ def demo_app(
     monitoring_store=None,
     family_store=None,
     intelligence=None,
+    conversation_store=None,
+    browser_auth=False,
 ):
     from .appointments.service import Appointments
     from .care.service import Care
@@ -173,6 +175,8 @@ def demo_app(
     intelligence = intelligence or {}
     return create_app(
         AppSettings(_env_file=None),
+        conversation_store=conversation_store,
+        browser_auth=browser_auth,
         supabase_service=service or SimulatedStaff(),
         chat_provider=intelligence.get("chat_provider"),
         knowledge_factory=intelligence.get("knowledge_factory", demo_agent),

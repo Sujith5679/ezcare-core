@@ -1,5 +1,28 @@
 # EzCare Core
 
+## Phase E — integrated local synthetic application
+
+The existing app now connects genuine local OTP/TOTP, responsive patient/doctor/
+caregiver/admin workspaces, consented PostgreSQL chat and medical facts, report
+review, exact doctor handoff/review/demo delivery, appointments and monitoring.
+Actual care, role and restart journeys passed. Appointment browser discovery, booking,
+rescheduling and cancellation. [Setup, demonstrations and limitations](docs/PHASE_E.md).
+
+From Core, with existing packages, Docker Desktop and cached images ready:
+
+```powershell
+.venv\Scripts\python.exe scripts/prepare_phase_e.py
+.venv\Scripts\python.exe scripts/prepare_conversations.py
+.venv\Scripts\python.exe scripts/run_application.py --frontend
+```
+
+Open **http://127.0.0.1:5173**; fictional `.test` OTP mail is at
+**http://127.0.0.1:55324**. Doctor/admin roles require TOTP and owner provisioning.
+Default inference is offline. The approved eight-response live demonstration is
+complete and its receipt sealed; no expired permit is renewed. All prescriptions,
+bookings and notifications are simulated. Real-patient use and clinical execution
+remain disabled. No Phase F, training, commit or push. Earlier entries are history.
+
 ## Phase D - permitted real references in the existing chatbot
 
 The private application now supports versioned CC BY textbook retrieval without sending it to a model, separately authorized source-grounded Groq explanations, real RxNorm name candidates and improved OCR/intake/report/doctor-reference workflows. Deterministic emergency, consent/profile/MFA, source freshness and simulated clinical-action gates remain. [Run instructions, bounded execution results and known limits](docs/PHASE_D.md).

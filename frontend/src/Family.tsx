@@ -16,6 +16,7 @@ type Workspace = { profile_id: string; context: string; appointments: { id: stri
 export function Family({ session, changed, children }: { session: Session; changed: (s: Session) => void; children: ReactNode }) {
   const [state, setState] = useState<State | null>(null), [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [urgent, setUrgent] = useState(false)
+  const [expanded, setExpanded] = useState(session.account.role === 'caregiver')
   const [label, setLabel] = useState('SYNTHETIC Dependent'), [caregiver, setCaregiver] = useState(''), [requested, setRequested] = useState<string[]>(['appointments.read'])
   const [confirmed, setConfirmed] = useState(false), [opted, setOpted] = useState(false), [inApp, setInApp] = useState(false)
   const [note, setNote] = useState('SYNTHETIC family note'), [guardianProfile, setGuardianProfile] = useState(''), [emergency, setEmergency] = useState('')
@@ -33,7 +34,7 @@ export function Family({ session, changed, children }: { session: Session; chang
       changed({ ...session, family_context: next.active?.context ?? null, family_revision: (session.family_revision ?? 0) + 1 })
       return
     }
-    if (next.active && (owner || caregiverRole)) {
+    if (expanded && next.active && (owner || caregiverRole)) {
       const data = await familyRequest<Workspace>(session, '/workspace', signal)
       if (data.profile_id !== next.active.profile_id || data.context !== next.active.context) throw new Error('Profile changed')
       if (!signal.aborted) setWorkspace(data)
@@ -55,7 +56,7 @@ export function Family({ session, changed, children }: { session: Session; chang
     return () => { c.abort(); controller.current?.abort(); controller.current = null; clearInterval(timer); window.removeEventListener('focus', refresh) }
     // The session object changes whenever the active profile/consent changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session])
+  }, [session, expanded])
 
   async function action(path: string, body: object) {
     if (busy) return
@@ -67,6 +68,7 @@ export function Family({ session, changed, children }: { session: Session; chang
       if (c.signal.aborted) return
       setState(next); setConfirmed(false); setNotice('Synthetic action recorded. Access is rechecked before display.')
       if (path === '/select' || path === '/consent') {
+        setExpanded(false)
         setUrgent(false); setEmergency(''); setNote('SYNTHETIC family note'); setCaregiver(''); setOpted(false); setInApp(false); setRequested(['appointments.read'])
         changed({ ...session, family_context: next.active?.context ?? null, family_revision: (session.family_revision ?? 0) + 1 })
       } else await read(c.signal)
@@ -103,15 +105,18 @@ export function Family({ session, changed, children }: { session: Session; chang
   })
 
   return <>
-    <section className="panel workspace-panel page-width" aria-label="Synthetic family workspace">
-      <h1>Family and caregiver sandbox</h1>
-      <strong>SIMULATED — fictional profiles and in-app notifications only.</strong>
-      <p>Your distinct {session.account.role} ID: <code>{session.account.account_id}</code>. No patient impersonation, legal verification or emergency dispatch.</p>
+    <section className="panel workspace-panel page-width family-toolbar" aria-label="Synthetic family workspace">
+      {caregiverRole && <><h1>Caregiver workspace</h1><p>Select an explicitly granted fictional profile to view its permitted information. Without a current grant, patient information and check-ins remain unavailable.</p></>}
+      <div className="section-heading"><h2>Profile & family</h2><span>Fictional records · Isolated access</span></div>
       {urgent && <p role="alert" className="error">{emergencyGuidance}</p>}
       {error && <p role="alert">{error}</p>}<p role="status">{notice}</p>
       <button className="button secondary" disabled={busy} onClick={() => void refreshNow()}>Refresh family access</button>
       {state && <>
-        {(owner || caregiverRole) && <div><label>Active fictional profile<select aria-label="Active fictional profile" value={state.active?.profile_id ?? ''} disabled={busy} onChange={e => { if (e.target.value) void action('/select', { profile_id: e.target.value, expected_revision: state.selection_revision ?? state.active?.revision ?? 0, confirmed: true }) }}><option value="" disabled>Select an authorized profile</option>{state.profiles.map(p => <option key={p.id} value={p.id}>{p.label} — {p.kind}</option>)}</select></label><p>Active: {selected?.label ?? 'none'}. Profile ID: {selected?.id ?? 'none'}. Switching clears chat and all prior profile context.</p></div>}
+        {(owner || caregiverRole) && <div><label>Active fictional profile<select aria-label="Active fictional profile" value={state.active?.profile_id ?? ''} disabled={busy} onChange={e => { if (e.target.value) void action('/select', { profile_id: e.target.value, expected_revision: state.selection_revision ?? state.active?.revision ?? 0, confirmed: true }) }}><option value="" disabled>Select an authorized profile</option>{state.profiles.map(p => <option key={p.id} value={p.id}>{p.label} — {p.kind}</option>)}</select></label><p>Active: {selected?.label ?? 'none'}. Switching clears chat and prior profile context.</p></div>}
+        <details className="workflow-details" open={expanded || !!selected && !selected.consented && (owner || caregiverRole)} onToggle={e => { const open = e.currentTarget.open; setExpanded(open); if (!open) setWorkspace(null) }}><summary>Manage family profiles, consent & caregiver access</summary>
+        <p>Your {session.account.role} reference: <code>{session.account.account_id}</code>. All guardian verification and notifications are simulated. No emergency dispatch.</p>
+        {selected && <p>Selected profile reference for scoped invitations: <code>{selected.id}</code>.</p>}
+        {owner && <p>Withdrawing this profile’s consent also withdraws associated clinical-memory consent. Regranting profile access does not reactivate old medical fact epochs.</p>}
         {owner && <form onSubmit={e => { e.preventDefault(); void action('/profiles', { operation_id: crypto.randomUUID(), label, kind: 'dependent', synthetic: true }) }}><label>Fictional dependent label<input aria-label="Fictional dependent label" pattern="SYNTHETIC [A-Za-z0-9 _.\-]+" maxLength={70} value={label} onChange={e => setLabel(e.target.value)} /></label><button className="button secondary" disabled={busy}>Create isolated fictional dependent</button></form>}
         {selected && owner && <><p>Separate profile persistence/access consent: {selected.consented ? 'granted' : 'not granted'}.</p><button className="button secondary" disabled={busy} onClick={() => void action('/consent', { profile_id: selected.id, expected_revision: selected.revision, operation_id: crypto.randomUUID(), granted: !selected.consented, confirmed: true })}>{selected.consented ? 'Revoke this profile consent and grants' : 'Explicitly consent to synthetic profile storage and access'}</button></>}
         {(owner && selected?.consented || caregiverRole) && <fieldset disabled={busy || urgent} onChange={() => setConfirmed(false)}><legend>Exact caregiver scopes</legend>{scopes.map(scope => <label key={scope}><input type="checkbox" checked={requested.includes(scope)} onChange={e => setRequested(e.target.checked ? [...requested, scope] : requested.filter(s => s !== scope))} />{scope}</label>)}<p>Check-ins require followups.read. Grants expire with the exact patient and caregiver sessions.</p>
@@ -137,6 +142,7 @@ export function Family({ session, changed, children }: { session: Session; chang
           <h3>Patient-safe follow-ups and reminders</h3>{!workspace.plans.length && <p>No authorized follow-ups available. Clinical source sessions must remain current.</p>}
           {workspace.plans.map(p => <div key={p.id}><p>Fictional plan {p.id}: {p.state}; reminders {p.in_app_reminders ? 'in app' : 'disabled'}</p>{p.jobs.map(j => <div key={j.id}><p>{new Date(j.due_at * 1000).toLocaleString('en-IN', { timeZone: p.schedule.timezone })} — {j.state}</p>{caregiverRole && activeScopes.includes('checkins.write') && ['delivered','suppressed'].includes(j.state) && <CaregiverCheckin session={session} profileId={selected!.id} plan={p} jobId={j.id} emergency={emergencyNow} refreshed={refreshNow} />}</div>)}</div>)}
         </div>}
+        </details>
       </>}
     </section>
     {!busy && !urgent && state && (!owner && !caregiverRole || selected?.consented) && <div key={`${session.family_context}:${session.family_revision}`}>{children}</div>}

@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..appointments.contracts import Confirmation, Consent, Proposal, Reconciliation
+from ..appointments.contracts import Confirmation, Consent, Proposal, Reconciliation, Resume
 from ..orchestration.policy import emergency_reply
 from .dependencies import _read
 from .errors import Failure, ServiceError
@@ -45,6 +45,16 @@ async def consent(request: Request, caller: Verified):
 @router.post("/proposals")
 async def propose(request: Request, caller: Verified):
     return await service(request).propose(caller, await _read(request, Proposal))
+
+
+@router.get("/resume")
+async def resume_preview(request: Request, caller: Verified):
+    return await service(request).resume_preview(caller)
+
+
+@router.post("/resume")
+async def resume(request: Request, caller: Verified):
+    return await service(request).resume(caller, await _read(request, Resume))
 
 
 @router.post("/confirm")

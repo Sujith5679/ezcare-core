@@ -85,11 +85,11 @@ export function ClinicalMemory({ session, end, disabled, changed, onView, histor
   }
   const blocked = busy || disabled
   return <section className="memory-panel" aria-label="Synthetic clinical memory">
-    <h2>Clinical memory · Synthetic profiles only</h2>
+    <h2>{session.account.role === 'patient' ? 'My medical history · Fictional records' : 'Clinical memory · Synthetic profiles only'}</h2>
     <p>Records belong to the explicitly selected fictional profile. Chat messages are temporary; only the records you choose to save persist.</p>
     {error && <p role="alert">{error}</p>}
     {!view ? <button type="button" className="button secondary" disabled={blocked} onClick={changed}>Refresh memory</button> : <>
-      <label>Active synthetic profile<select aria-label="Active synthetic profile" disabled={blocked} value={view.active?.id ?? ''} onChange={e => {
+      <label>{session.account.role === 'patient' ? 'Medical record set' : 'Active synthetic profile'}<select aria-label={session.account.role === 'patient' ? 'Medical record set' : 'Active synthetic profile'} disabled={blocked} value={view.active?.id ?? ''} onChange={e => {
         const profile_id = e.target.value || null
         void perform(signal => memoryRequest(session, '/select', { profile_id }, signal))
       }}><option value="">No selected profile</option>{view.profiles.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
@@ -97,8 +97,8 @@ export function ClinicalMemory({ session, end, disabled, changed, onView, histor
         const created = await createMemoryProfile(session, `SYNTHETIC ${label.trim()}`, crypto.randomUUID(), signal)
         await memoryRequest(session, '/select', { profile_id: created.profile_id }, signal)
       }) }}>
-        <label>Synthetic profile name<input aria-label="Synthetic profile name" maxLength={65} value={label} disabled={blocked} onChange={e => setLabel(e.target.value)} /></label>
-        <button className="button secondary" disabled={blocked || !label.trim() || view.profiles.length >= 8}>Create synthetic profile</button>
+        <label>{session.account.role === 'patient' ? 'Record set name' : 'Synthetic profile name'}<input aria-label={session.account.role === 'patient' ? 'Record set name' : 'Synthetic profile name'} maxLength={65} value={label} disabled={blocked} onChange={e => setLabel(e.target.value)} /></label>
+        <button className="button secondary" disabled={blocked || !label.trim() || view.profiles.length >= 8}>{session.account.role === 'patient' ? 'Create medical record set' : 'Create synthetic profile'}</button>
       </form>
       {view.active && <>
         <p><strong>{view.active.label} · Memory consent {view.active.consent ? 'granted' : 'not granted'} · Revision {view.active.revision}</strong></p>

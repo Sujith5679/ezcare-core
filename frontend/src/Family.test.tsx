@@ -16,6 +16,7 @@ it('clears previous profile content while a switch is pending and sends exact se
   vi.stubGlobal('fetch', fetch)
   const changed=vi.fn()
   render(<Family session={session} changed={changed}><p>PRIVATE CHAT A</p></Family>)
+  fireEvent.click(await screen.findByText('Manage family profiles, consent & caregiver access'))
   await screen.findByText(/SYNTHETIC PRIVATE A/)
   fireEvent.change(screen.getByLabelText('Active fictional profile'),{target:{value:'b'}})
   expect(screen.queryByText(/SYNTHETIC PRIVATE A/)).toBeNull()
@@ -31,6 +32,7 @@ it('shows emergency guidance immediately during API outage and does not claim di
   const fetch=vi.fn().mockImplementation((url: URL)=>String(url).endsWith('/emergency') ? Promise.reject(new Error('offline')) : Promise.resolve(response(String(url).endsWith('/state') ? state : workspace)))
   vi.stubGlobal('fetch',fetch)
   render(<Family session={session} changed={vi.fn()}><p>PRIVATE CHAT A</p></Family>)
+  fireEvent.click(await screen.findByText('Manage family profiles, consent & caregiver access'))
   await screen.findByText(/SYNTHETIC PRIVATE A/)
   fireEvent(window, new CustomEvent('ezcare:case-emergency', { detail: 'I cannot breathe' }))
   expect(screen.getByText(emergencyGuidance)).toBeTruthy()
@@ -51,4 +53,13 @@ it('caregiver sees only explicitly granted patient-safe information and clears i
   revoked=true;fireEvent.click(screen.getByText('Refresh family access'))
   await waitFor(()=>expect(changed).toHaveBeenCalledWith(expect.objectContaining({family_context:null})))
   expect(screen.queryByText(/SYNTHETIC Clinic/)).toBeNull()
+})
+
+it('shows an empty caregiver workspace without granting profile or chat access', async () => {
+  const caregiver = { ...session, account: { ...session.account, role: 'caregiver' as const } }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ ...state, role: 'caregiver', active: null, profiles: [] })))
+  render(<Family session={caregiver} changed={vi.fn()}><p>PRIVATE DEPENDENT CHAT</p></Family>)
+  expect(screen.getByRole('heading', { name: 'Caregiver workspace' })).toBeTruthy()
+  await screen.findByText(/Without a current grant/)
+  expect(screen.queryByText('PRIVATE DEPENDENT CHAT')).toBeNull()
 })

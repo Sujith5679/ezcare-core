@@ -1,5 +1,23 @@
 # Core V0.1 implementation
 
+## Phase E integration
+
+The existing application now composes real local Supabase OTP/TOTP, current
+account/profile authorization, consented SQL archives/facts, retained exact-source
+handoff and existing care/appointment/monitoring services. Responsive role controls
+use backend contracts, not localStorage fixtures. Fresh sessions restore records
+only under explicit current consent; old approvals/actions/delegations stay stale.
+
+Local Auth uses bounded fixed-service Docker stdin/stdout on an internal-only
+network. A cancellable bounded patient request queue and lazy family details avoid
+observed lock/poll contention without bypassing backend checks. Request diagnostics
+exclude raw URLs, identifiers, bodies and secrets. No framework, dependency,
+Gateway contract or clinical release restriction changed.
+
+[Phase E](PHASE_E.md) records launch, additive schemas, genuine browser/Auth/SQL and
+new-process/database/worker restart results, sealed live execution and remaining
+security/clinical/portability limits. Earlier entries are historical.
+
 ## V0.2.2-E4 retrieval evaluation preparation — 2026-12-14
 
 `knowledge/evaluation` adds strict judgment/span/assessment contracts, guarded metric arithmetic, immutable partition/publication audits, blinded source-context review forms, request-local profiling, E4-only operation receipts and bounded natural-query encoding. Existing E2/C/D code supplies retrieval and deterministic query planning. The common adapter adds exact allowed-source scope and a separately authorized E4 path; C's new optional fusion callback preserves RRF by default. No new retrieval framework, dependency, schema migration or patient endpoint is introduced.

@@ -1,0 +1,90 @@
+"""Launch the existing application with real local Auth and offline inference.
+
+No automatic provisioning, downloads, permit renewal or provider calls.
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--frontend", action="store_true")
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--llm-mode", choices=("offline", "live"), default="offline")
+    p.add_argument("--live-authorization")
+    p.add_argument("--free-tier-confirmed", action="store_true")
+    args = p.parse_args()
+    if args.check:
+        from ezcare_core.local_auth import LocalSupabase
+
+        assert LocalSupabase
+        print(
+            "Application imports. Use prepare_phase_e.py and prepare_conversations.py before launch."
+        )
+        return
+    environment = dict(os.environ)
+    environment["EZCARE_PHASE_E_MODE"] = args.llm_mode
+    if args.llm_mode == "live":
+        from ezcare_core.phase_e_live import PIN
+
+        if args.live_authorization != PIN or not args.free_tier_confirmed:
+            p.error("Live inference requires the new exact Phase E permit and free-only confirmation.")
+        environment["EZCARE_PHASE_E_AUTHORIZATION"] = PIN
+        environment["EZCARE_PHASE_E_FREE_ONLY"] = "1"
+    frontend = None
+    inbox = None
+    try:
+        inbox = subprocess.Popen(
+            [sys.executable, str(ROOT / "scripts/run_auth_inbox.py")],
+            cwd=ROOT,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        if args.frontend:
+            node = shutil.which("node")
+            if not node or not (ROOT / "frontend/node_modules/vite/bin/vite.js").is_file():
+                p.error("Existing Node/frontend installation required; no automatic install.")
+            frontend = subprocess.Popen(
+                [node, str(ROOT / "frontend/node_modules/vite/bin/vite.js"), "--host", "127.0.0.1"],
+                cwd=ROOT / "frontend",
+                env={**os.environ, "VITE_API_BASE_URL": "http://127.0.0.1:8000"},
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            )
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "ezcare_core.local_auth:application_from_environment",
+                "--factory",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8000",
+                "--no-access-log",
+                "--log-level",
+                "warning",
+            ],
+            cwd=ROOT,
+            env=environment,
+            check=True,
+        )
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if frontend:
+            frontend.terminate()
+            frontend.wait(timeout=10)
+        if inbox:
+            inbox.terminate()
+            inbox.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    main()

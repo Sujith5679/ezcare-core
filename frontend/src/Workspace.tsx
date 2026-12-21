@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ApiError, changeConsent, getConsent, getProfile, saveProfile, sessionDenied } from './api/client'
 import type { ConsentAction, ConsentChange, ConsentHistory, Profile, Role, Session, SessionDenied } from './api/client'
-import { Arrow, Icon, Link, Messages, useRequestSignal } from './ui'
+import { Arrow, Icon, Link, Messages, useRequestSignal, WorkflowSection } from './ui'
 import type { Navigate } from './ui'
 import { CarePanel } from './CarePanel'
 import { Appointments } from './Appointments'
 import { MonitoringPanel } from './Monitoring'
+import { AdminOperations } from './features/admin/Operations'
+import { SourcePackets } from './features/care/SourcePackets'
 
 const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin', caregiver: 'Caregiver' }
 
-export function WorkspaceLayout({ role, path, go, profileReady, children }: {
-  role: Role; path: string; go: Navigate; profileReady?: boolean; children: ReactNode
+export function WorkspaceLayout({ role, path, go, profileReady, children, sidebar }: {
+  role: Role; path: string; go: Navigate; profileReady?: boolean; children: ReactNode; sidebar?: ReactNode
 }) {
   return <div className="workspace page-width">
     <aside className="workspace-side">
@@ -24,6 +26,7 @@ export function WorkspaceLayout({ role, path, go, profileReady, children }: {
           <Link to="/consent" go={go} current={path === '/consent'}><Icon shape="lock" />My consent</Link>
         </>}
       </nav>
+      {sidebar}
     </aside>
     <div className="workspace-main">{children}</div>
   </div>
@@ -35,15 +38,17 @@ export function PrivilegedWorkspace({ role, go, session, end }: { role: 'doctor'
     <section className="workspace-welcome">
       <p className="eyebrow">{roleLabels[role]} workspace</p>
       <h1>{roleLabels[role]} dashboard</h1>
-      <p>{doctor ? 'Preview the workspace for synthetic clinician workflows.' : 'Preview the workspace for sandbox administration.'}</p>
+      <p>{doctor ? 'Your authorized cases, evidence and review queue.' : 'Manage fictional onboarding and protected account operations.'}</p>
     </section>
     <section className="panel workspace-panel">
       <span className="icon-tile"><Icon shape="lock" /></span>
       <h2>{doctor ? 'Clinical review' : 'Account operations'}</h2>
-      <p>{session.care_enabled ? doctor ? 'Fictional onboarding, assigned-case review and consultation are available below. Clinical release remains disabled.' : 'Fictional onboarding verification is available below. Patient case content remains restricted to assigned doctors.' : doctor ? 'Patient records and review actions are unavailable in this build.' : 'Verification, account changes and audit access are unavailable in this build.'}</p>
+      <p>{session.care_enabled ? doctor ? 'Review exact versions, request clarification and confirm explicitly simulated releases. All clinical outputs are invalid for medical use.' : 'Review simulated doctor credentials. Patient records, conversations and private clinical drafts remain restricted.' : doctor ? 'Patient records and review actions are unavailable in this launch mode.' : 'Verification and account operations require a database-backed launch.'}</p>
       <Link to="/chat" go={go} className="button secondary">Open private sandbox chat <Arrow /></Link>
     </section>
+    {session.retained_sources_enabled && doctor && <SourcePackets session={session} end={end} />}
     {session.care_enabled && <CarePanel session={session} end={end} />}
+    {session.account.role === 'admin' && session.operational_admin_enabled && <AdminOperations session={session} end={end} />}
     {session.monitoring_enabled && session.account.role === 'doctor' && <MonitoringPanel session={session} end={end} />}
   </WorkspaceLayout>
 }
@@ -86,7 +91,7 @@ export function PatientWorkspace({ session, path, go, end }: {
       <section className="workspace-welcome">
         <p className="eyebrow">Patient workspace</p>
         <h1>Welcome, {profile.display_name}</h1>
-        <p>Manage your demo profile and decide how your sample records can be used.</p>
+        <p>Your questions, records and next steps, with privacy choices that stay in your hands.</p>
         <Link to="/chat" go={go} className="button primary"><Icon shape="chat" />Open EzCare chat</Link>
       </section>
       <div className="workspace-cards">
@@ -101,9 +106,9 @@ export function PatientWorkspace({ session, path, go, end }: {
           <Link to="/consent" go={go} className="text-link">Manage my consent <Arrow /></Link>
         </section>
       </div>
-      {session.care_enabled && <CarePanel session={session} end={end} />}
-      {session.appointments_enabled && <Appointments session={session} end={end} disabled={false} />}
-      {session.monitoring_enabled && <MonitoringPanel session={session} end={end} />}
+      {session.care_enabled && <WorkflowSection title="My care team" description="Doctor selection, case status and consultation"><CarePanel session={session} end={end} /></WorkflowSection>}
+      {session.appointments_enabled && <WorkflowSection title="My appointments" description="Upcoming and past sandbox bookings"><Appointments session={session} end={end} disabled={false} /></WorkflowSection>}
+      {session.monitoring_enabled && <WorkflowSection title="Recovery & follow-ups" description="Your plans, reminders and reported progress"><MonitoringPanel session={session} end={end} /></WorkflowSection>}
     </>
   }
   return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)}>{view}</WorkspaceLayout>

@@ -74,6 +74,7 @@ class Supervisor:
         recent=(),
         *,
         medical_allowed=False,
+        intake_allowed=False,
         document_id=None,
         intake_state=None,
         intake_action=None,
@@ -89,7 +90,7 @@ class Supervisor:
         # Emergency interruption precedes every agent, consent question and model call.
         if state["urgent"]:
             return _expected_reply(state)
-        if self.live and medical_allowed:
+        if self.live and (medical_allowed or intake_allowed):
             state.update(routing_text=text, recent=tuple(recent[-3:]), live_authorized=True)
         wants_monitoring = (
             self.monitoring is not None
@@ -175,7 +176,11 @@ class Supervisor:
             if intake_action in {"triage", "draft"}:
                 wants_intake = False
         if wants_intake:
-            if not (medical_allowed and self.intake is not None and self.intake.enabled):
+            if not (
+                (medical_allowed or intake_allowed)
+                and self.intake is not None
+                and self.intake.enabled
+            ):
                 raise ServiceError(Failure.DENIED)
             if document_id is not None:
                 raise ServiceError(Failure.INVALID)
@@ -326,6 +331,7 @@ class _Conversation:
     medical_allowed: bool = False
     intake: IntakeState | None = None
     clinician_allowed: bool = False
+    intake_allowed: bool = False
     draft_attempts: int = 0
     discovery: DiscoveryResult | None = None
 
@@ -459,18 +465,22 @@ class ChatService:
 
     def _history(self, conversation: _Conversation) -> ChatHistory:
         return ChatHistory(
+            conversation_archive_enabled=getattr(self, "conversation_archive_enabled", False),
+            synthetic_intake_enabled=conversation.intake_allowed,
+            synthetic_documents_enabled=conversation.intake_allowed and getattr(self, "synthetic_patient_documents", False),
+            medical_tools_enabled=conversation.medical_allowed,
             knowledge_origin="permitted_sources"
             if self._supervisor.knowledge is not None
             and not getattr(self._supervisor.knowledge.retriever, "synthetic", False)
             else "synthetic",
             inference_mode="live_groq"
-            if self._supervisor.live and conversation.medical_allowed
+            if self._supervisor.live and (conversation.medical_allowed or conversation.intake_allowed)
             else "offline",
             conversation_id=conversation.conversation_id,
             revision=conversation.revision,
             turns=list(conversation.turns),
             intake=conversation.intake,
-            memory_enabled=self.memory is not None and conversation.medical_allowed,
+            memory_enabled=self.memory is not None and (conversation.medical_allowed or conversation.intake_allowed and getattr(self.memory, "patient_family", None) is not None),
             drafts_enabled=self.drafts is not None and conversation.clinician_allowed,
             care_enabled=getattr(self, "care_enabled", False),
             discovery_enabled=getattr(self._supervisor, "discovery", None) is not None,
@@ -480,29 +490,31 @@ class ChatService:
         )
 
     def history(
-        self, caller: Caller, *, medical_allowed=False, clinician_allowed=False
+        self, caller: Caller, *, medical_allowed=False, clinician_allowed=False, intake_allowed=False
     ) -> ChatHistory:
         current = self._find(caller)
         if current is not None and (
             current.medical_allowed != medical_allowed
             or current.clinician_allowed != clinician_allowed
+            or current.intake_allowed != intake_allowed
         ):
             self.forget(caller)
             current = None
         current = current or self._start(caller)
         current.medical_allowed = medical_allowed
         current.clinician_allowed = clinician_allowed
+        current.intake_allowed = intake_allowed
         return self._history(current)
 
     def reset(
-        self, caller: Caller, expected: UUID, *, medical_allowed=False, clinician_allowed=False
+        self, caller: Caller, expected: UUID, *, medical_allowed=False, clinician_allowed=False, intake_allowed=False
     ) -> ChatHistory:
         current = self._find(caller)
         if current is None or current.conversation_id != expected:
             raise ServiceError(Failure.CHAT_CHANGED)
         self.forget(caller)
         return self.history(
-            caller, medical_allowed=medical_allowed, clinician_allowed=clinician_allowed
+            caller, medical_allowed=medical_allowed, clinician_allowed=clinician_allowed, intake_allowed=intake_allowed
         )
 
     async def reply(
@@ -514,6 +526,7 @@ class ChatService:
         medical_allowed=False,
         emergency_override=None,
         clinician_allowed=False,
+        intake_allowed=False,
     ) -> ChatHistory:
         conversation = self._find(caller)
         if conversation is None or conversation.conversation_id != message.conversation_id:
@@ -521,6 +534,7 @@ class ChatService:
         if (
             conversation.medical_allowed != medical_allowed
             or conversation.clinician_allowed != clinician_allowed
+            or conversation.intake_allowed != intake_allowed
         ):
             self.forget(caller)
             raise ServiceError(Failure.DENIED)
@@ -603,7 +617,7 @@ class ChatService:
             elif message.report_context:
                 raise ServiceError(Failure.INVALID)
             elif message.use_memory:
-                if self.memory is None or not medical_allowed:
+                if self.memory is None or not (medical_allowed or intake_allowed and message.intake_action == 'start'):
                     raise ServiceError(Failure.DENIED)
                 seed = await self.memory.seed(
                     caller, message.memory_profile, message.memory_revision
@@ -617,6 +631,7 @@ class ChatService:
                     message.message,
                     recent,
                     medical_allowed=medical_allowed,
+                    intake_allowed=intake_allowed,
                     document_id=message.document_id,
                     intake_state=conversation.intake,
                     intake_action=message.intake_action,
@@ -651,6 +666,9 @@ class ChatService:
             if reply.kind == "emergency":
                 conversation.discovery = None
             if reply.intake is not None:
+                hook = getattr(self, "on_retained_intake_change", None)
+                if hook is not None and reply.kind != "emergency":
+                    await hook(caller, conversation, reply.intake)
                 if self.drafts:
                     self.drafts.invalidate(key)
                 conversation.intake = reply.intake

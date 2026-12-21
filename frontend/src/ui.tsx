@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, useId } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 
 export type Navigate = (path: string, replace?: boolean) => void
@@ -20,6 +20,15 @@ export function Icon({ shape }: { shape: 'mark' | 'mail' | 'person' | 'lock' | '
 
 export function Arrow() {
   return <span aria-hidden="true" className="arrow">→</span>
+}
+
+export function WorkflowSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return <section className="panel workflow-section">
+    <button className="workflow-toggle" type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(v => !v)}><span><strong>{title}</strong><span>{description}</span></span><span aria-hidden="true">{open ? '−' : '+'}</span></button>
+    <div id={id} hidden={!open}>{open && children}</div>
+  </section>
 }
 
 export function Messages({ error, notice }: { error?: string; notice?: string }) {

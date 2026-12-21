@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { reviewDocument, sessionDenied } from './api/client'
 import type { ReportReference, ReportResult, ReportReview, Session, SessionDenied } from './api/client'
 
-export function ReportReviewControls({ value, session, end, onReviewed }: { value: ReportResult; session: Session; end: SessionDenied; onReviewed: (ref: ReportReference, confirmed: boolean) => void }) {
+export function ReportReviewControls({ value, session, end, onReviewed, transcriptionOnly = false }: { value: Pick<ReportResult, 'document_id' | 'expires_at' | 'review' | 'extraction' | 'findings'>; session: Session; end: SessionDenied; onReviewed: (ref: ReportReference, confirmed: boolean) => void; transcriptionOnly?: boolean }) {
   const [review, setReview] = useState<ReportReview>(() => value.review ?? { document_id: value.document_id, source_sha256: value.extraction!.sha256, revision: 0, corrections: [], confirmed_findings: [] })
   const [index, setIndex] = useState(0)
   const [field, setField] = useState('value')
@@ -38,7 +38,7 @@ export function ReportReviewControls({ value, session, end, onReviewed }: { valu
     <label>Corrected source wording (blank means unreadable)<input aria-label="Corrected source wording" maxLength={200} disabled={busy} value={replacement} onChange={e => setReplacement(e.target.value)} /></label>
     <label><input type="checkbox" checked={checked} disabled={busy} onChange={e => setChecked(e.target.checked)} /> I checked the synthetic source and reviewed the displayed transcription. This is not clinical verification.</label>
     <button type="button" className="button secondary" disabled={busy || !checked} onClick={() => void update('correct')}>Record transcription correction</button>
-    <button type="button" className="button secondary" disabled={busy || !checked} onClick={() => void update('confirm')}>Confirm displayed transcriptions for synthetic triage</button>
+    <button type="button" className="button secondary" disabled={busy || !checked} onClick={() => void update('confirm')}>{transcriptionOnly ? 'Confirm displayed transcriptions' : 'Confirm displayed transcriptions for synthetic triage'}</button>
     {!!review.corrections.length && <details><summary>Transcription correction history</summary><ul>{review.corrections.map(c => <li key={c.revision}>Revision {c.revision}, finding {c.finding_index + 1}, {c.field.replaceAll('_', ' ')}: original “{c.original ?? 'missing'}” → reported correction “{c.replacement ?? 'unreadable'}”. Unverified.</li>)}</ul></details>}
     {!!review.confirmed_findings.length && <section aria-label="Confirmed report transcriptions"><h4>User-confirmed wording · Review revision {review.revision}</h4>
       {review.confirmed_findings.map(f => <p key={f.finding_index}>{f.test_name ?? 'Unknown test'}: {f.value ?? 'Unknown value'} {f.unit ?? 'Unknown unit'}; report interval {f.reference_range ?? 'Unknown'}; {f.comparison.replaceAll('_', ' ')}. {f.uncertainty.join(' ')} No clinical verification.</p>)}

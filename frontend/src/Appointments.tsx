@@ -3,6 +3,9 @@ import type { DiscoveryResult, Session, SessionDenied } from './api/client'
 import { sessionDenied } from './api/client'
 import { appointmentLabel, appointmentRequest } from './api/appointments'
 import type { Appointment, AppointmentProposal, AppointmentWorkspace } from './api/appointments'
+import { request } from './api/transport'
+
+type ResumePreview = { profile_id: string; count: number; snapshot_sha256: string; blocked: boolean }
 
 export function slotLabel(slot: string) { return new Date(slot).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST' }
 
@@ -23,6 +26,7 @@ export function AppointmentConfirmation({ proposal, disabled, confirm }: { propo
 export function Appointments({ session, selection, end, disabled }: { session: Session; selection?: DiscoveryResult | null; end: SessionDenied; disabled: boolean }) {
   const [data, setData] = useState<AppointmentWorkspace | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [slot, setSlot] = useState('')
   const [now, setNow] = useState(() => Date.now())
+  const [resume, setResume] = useState<ResumePreview | null>(null), [resumeConfirmed, setResumeConfirmed] = useState(false)
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   const active = useRef<AbortController | null>(null), generation = useRef(0), version = useRef(0)
   useEffect(() => {
@@ -42,11 +46,23 @@ export function Appointments({ session, selection, end, disabled }: { session: S
     if (active.current || disabled) return
     ++version.current
     const c = new AbortController(); active.current = c; setBusy(true); setError('')
-    try { const v = await appointmentRequest(session, c.signal, path, body); if (!c.signal.aborted) setData(v) }
+    try { const v = await appointmentRequest(session, c.signal, path, body); if (!c.signal.aborted) { setData(v); setResume(null); setResumeConfirmed(false) } }
     catch (e) { if (!c.signal.aborted && !sessionDenied(e, end)) { setData(null); setError('Outcome not confirmed. No automatic retry. Refresh appointment status before taking further action; reconcile any unknown proposal.') } }
     finally { if (active.current === c) { active.current = null; setBusy(false) } }
   }
   const locked = disabled || busy || data?.interrupted === true
+  async function previewSaved() {
+    if (active.current || locked) return
+    const c = new AbortController(); active.current = c; setBusy(true); setError('')
+    try {
+      const v = await request<ResumePreview>('/appointments/resume', { session, signal: c.signal })
+      if (!c.signal.aborted) {
+        if (v.profile_id !== data?.profile_id || !Number.isInteger(v.count) || v.count < 0 || v.count > 32 || !/^[a-f0-9]{64}$/.test(v.snapshot_sha256) || typeof v.blocked !== 'boolean') throw new Error('Invalid resumption preview')
+        setResume(v); setResumeConfirmed(false)
+      }
+    } catch (e) { if (!c.signal.aborted && !sessionDenied(e, end)) setError('Saved appointments could not be reauthorized. No records were restored.') }
+    finally { if (active.current === c) { active.current = null; setBusy(false) } }
+  }
   const common = data ? { profile_id: data.profile_id, consent_revision: data.consent_revision } : null
   const chosenSlot = data?.slots.includes(slot) ? slot : data?.slots[0] ?? ''
   function propose(action: 'book' | 'reschedule' | 'cancel', ap?: Appointment) {
@@ -56,6 +72,14 @@ export function Appointments({ session, selection, end, disabled }: { session: S
     <p>Fictional slots and confirmation only. No hospital or doctor is contacted; no payment, real appointment or reminder is created. Records belong to this synthetic patient profile and signed-in session.</p>
     {error && <p role="alert">{error}</p>}
     <button className="button secondary" disabled={disabled || busy} onClick={() => void perform('')}>Check appointment status</button>
+    {session.family_enabled && <button className="button secondary" disabled={locked || !data} onClick={() => void previewSaved()}>Find saved appointments from earlier sessions</button>}
+    {resume && <article aria-label="Restore saved appointments">
+      <h3>Restore saved synthetic appointments</h3><p>{resume.count} retained appointment records belong to this profile from earlier sessions.</p>
+      {resume.blocked ? <p role="alert">An unresolved outcome requires reconciliation. Restoration is blocked; no booking is retried.</p> : resume.count > 0 ? <>
+        <label><input type="checkbox" checked={resumeConfirmed} disabled={locked} onChange={e => setResumeConfirmed(e.target.checked)} />I consent to retrieve these exact saved records in this session. Previous action confirmations and monitoring targets will become stale.</label>
+        <button className="button primary" disabled={locked || !resumeConfirmed} onClick={() => void perform('/resume', { profile_id: resume.profile_id, snapshot_sha256: resume.snapshot_sha256, operation_id: crypto.randomUUID(), confirmed: true })}>Restore these appointments</button>
+      </> : <p>No eligible records to restore. Revoked records are not restored.</p>}
+    </article>}
     {!data ? <p>Loading or rechecking appointment state…</p> : <>
       {data.interrupted && <p role="alert">Emergency interruption: appointment actions are blocked for this session.</p>}
       <p>Active synthetic profile: {data.profile_id} · Appointment consent revision {data.consent_revision}</p>

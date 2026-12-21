@@ -2,6 +2,16 @@
 **Version:** 1.1 draft | **Updated:** 2026-12-07 | **Status:** Approved V0.1 decisions incorporated
 
 ## 1. Architecture
+
+**Phase E integration:** the same monolith composes genuine isolated Supabase
+OTP/TOTP, consented PostgreSQL archives/facts, retained exact-source doctor handoff,
+version-bound review/delivery, appointment reauthorization and monitoring history.
+Fixed-service Docker transport keeps the Auth network internal-only. Bounded
+client scheduling does not cache authorization or responses. Patient collection
+never grants private clinical answering; fresh sessions require exact reassignment
+and review rather than restoring old approval. No new framework/Gateway contract.
+[Persistence, actual demonstrations and limits](PHASE_E.md).
+
 The application is a modular monolith with a reusable gateway package and a separate model lifecycle. V1.0 delivers the full reference workflows with strictly sandbox-only clinical execution. Live hospital and doctor discovery is read-only and isolated from clinical action adapters.
 
 ```mermaid

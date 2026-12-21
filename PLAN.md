@@ -1,5 +1,40 @@
 # Core development plan
 
+## Phase E — implemented for owner review, 2026-12-21
+
+Continue Core `aac1acaa85a7d3ccb47662d5fc2f918cb18e5873` in the original modular
+application. Genuine local OTP/TOTP, responsive unified UI, consented PostgreSQL
+archives/facts and explicit source handoff now work. Retained doctor-only drafts
+use exact source/consent revisions; fresh sessions require patient reassignment
+and fresh review/release. Appointment restoration requires an exact-snapshot
+confirmation; monitoring history persists without restoring expired execution.
+No raw upload persistence, implicit staff access or caregiver impersonation.
+
+Verified: actual patient/doctor browser sharing → draft → exact assignment/review
+→ simulated release → acknowledgement; genuine doctor/admin/caregiver browser
+workspaces; actual new Python process and non-destructive DB/Auth/REST restart;
+worker duplicate prevention, source deletion/revocation and authorization checks.
+94 frontend checks, build/typecheck/lint, nine focused backend checks (four actual
+PostgreSQL checks),
+two privacy/closed-permit checks and earlier source/appointment continuity checks
+passed. The appointment browser journey also passed discovery, booking,
+rescheduling and cancellation.
+
+The newly approved Phase E batch made eight actual Groq 20B calls: 5,092 input /
+547 output tokens, median 2,643.84 ms including pacing. Receipt voluntarily sealed;
+no further calls or renewed old permits. Gateway is clean at
+`2b909dd4770042a90118054a1908a1ede1f1d14b`; contract 0.1 and Model scaffold unchanged.
+Constitution v1.1.0 and historical artifacts preserved. INR 0; offline launch stays
+available. [Setup, exact evidence and limits](docs/PHASE_E.md).
+
+Phase E implementation is complete for owner review. Acceptance stays synthetic
+and private; clinical/patient-answering gates remain
+closed. Preserved release/security/human-review gates, privileged recovery,
+production portability/session continuity, broader device accessibility and the
+complete historical OCR/clinical/model/discovery/knowledge backlog remain open.
+Phase F and training have not started. No commit or push. Earlier entries below
+are historical plans/outcomes and do not renew execution authority.
+
 ## Phase D outcome - functional foundation implemented
 
 Connected the pinned real CC BY pharmacology index through the existing E5 contract/knowledge graph, separate local/provider-sharing gates, bounded lexical/structured hybrid fusion, query correction and source-pointer explanations with conservative support checks. Fixed the OCR readiness-contract/queue bound, reduced preprocessing overhead, added real engine field scores and preserved uncertain-field review. Added actual RxNorm name candidates, literal/contextual intake corrections, real educational draft background and latest-window recovery summaries. Discovery now requests coordinates and retains durable diagnostics. Docker restored non-destructively; three affected real PostgreSQL workflows passed.

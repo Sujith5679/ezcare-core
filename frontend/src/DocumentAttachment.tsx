@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, deleteDocument, getDocument, sessionDenied, uploadDocument } from './api/client'
-import type { DocumentStatus, Session, SessionDenied } from './api/client'
+import type { DocumentStatus, ReportReference, Session, SessionDenied } from './api/client'
+import { TranscriptionView } from './features/documents/Transcription'
 
-export function DocumentAttachment({ session, end, ready, removed, disabled }: { session: Session; end: SessionDenied; ready: (id: string | null) => void; removed: () => void; disabled: boolean }) {
+export function DocumentAttachment({ session, end, ready, removed, disabled, transcriptionOnly = false, onReviewed }: { session: Session; end: SessionDenied; ready: (id: string | null) => void; removed: () => void; disabled: boolean; transcriptionOnly?: boolean; onReviewed?: (ref: ReportReference, confirmed: boolean) => void }) {
   const [file, setFile] = useState<File | null>(null)
   const [status, setStatus] = useState<DocumentStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -11,12 +12,14 @@ export function DocumentAttachment({ session, end, ready, removed, disabled }: {
   const active = useRef<AbortController | null>(null)
   const current = useRef<DocumentStatus | null>(null)
   const uploadId = useRef<string | null>(null)
+  const [preview, setPreview] = useState('')
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
   useEffect(() => () => active.current?.abort(), [])
   useEffect(() => {
     if (!status) return
     const timer = setTimeout(() => {
       active.current?.abort(); active.current = null; current.current = null; uploadId.current = null
-      ready(null); setStatus(null); setBusy(false); removed()
+      ready(null); setStatus(null); setPreview(''); setBusy(false); removed()
     }, Math.max(0, status.expires_at * 1000 - Date.now()))
     return () => clearTimeout(timer)
   }, [status, ready, removed])
@@ -48,7 +51,10 @@ export function DocumentAttachment({ session, end, ready, removed, disabled }: {
         value = await getDocument(session, value.id, controller.signal)
         current.current = value; setStatus(value)
       }
-      if (value.state === 'ready') ready(value.id)
+      if (value.state === 'ready' && !controller.signal.aborted) {
+        ready(value.id)
+        if (transcriptionOnly) setPreview(URL.createObjectURL(file))
+      }
       else setError(value.message)
     } catch (failure) {
       if (!controller.signal.aborted && !sessionDenied(failure, end)) setError(failure instanceof ApiError && failure.status === 422 ? 'Only permitted generated synthetic fixtures are accepted by this demo. Check the file and content type.' : 'Document extraction was not completed. Cancel/delete or retry.')
@@ -62,9 +68,9 @@ export function DocumentAttachment({ session, end, ready, removed, disabled }: {
     try {
       const id = current.current?.id ?? uploadId.current
       if (id) await deleteDocument(session, id)
-      current.current = null; uploadId.current = null; setStatus(null); setFile(null); setError(''); removed()
+      current.current = null; uploadId.current = null; setStatus(null); setPreview(''); setFile(null); setError(''); removed()
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 404) { current.current = null; uploadId.current = null; setStatus(null); removed() }
+      if (failure instanceof ApiError && failure.status === 404) { current.current = null; uploadId.current = null; setStatus(null); setPreview(''); removed() }
       else if (!sessionDenied(failure, end)) setError('Deletion could not be confirmed. Retry delete; temporary expiry still applies.')
     }
   }
@@ -82,6 +88,9 @@ export function DocumentAttachment({ session, end, ready, removed, disabled }: {
       {!busy && status?.state !== 'ready' && <button className="button secondary" disabled={!file || !attested || disabled} onClick={() => void upload()}>{error ? 'Retry extraction' : 'Upload and extract'}</button>}
       {(busy || status) && <button className="button secondary" onClick={() => void remove()}>{busy ? 'Cancel extraction' : 'Delete temporary document'}</button>}
     </div>
-    {status?.state === 'ready' && <p>Attachment ready. Send a message to review the extracted report in this chatbot.</p>}
+    {status?.state === 'ready' && (transcriptionOnly ? <>
+      {preview && <details className="workflow-details"><summary>Preview original document</summary>{file?.type.startsWith('image/') ? <img className="document-preview" src={preview} alt="Your uploaded fictional source document" /> : file?.type === 'application/pdf' ? <iframe className="document-preview" sandbox="" title="Original fictional PDF" src={preview} /> : <p>Original text is shown with the extracted page provenance below.</p>}</details>}
+      <TranscriptionView identity={status.id} session={session} end={end} onReviewed={onReviewed} />
+    </> : <p>Attachment ready. Send a message to review the extracted report in this chatbot.</p>)}
   </section>
 }

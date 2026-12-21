@@ -37,7 +37,9 @@ class Appointments:
         family = getattr(self.service, "family", None)
         if family:
             identity = await family.bind_identity(caller, identity)
-        owned = await self.service.rpc("get_patient_profile", caller, PatientProfile | None)
+            owned = await family.current_owned_profile(caller)
+        else:
+            owned = await self.service.rpc("get_patient_profile", caller, PatientProfile | None)
         if owned is None or (profile is not None and owned.id != profile):
             raise ServiceError(Failure.DENIED)
         return identity, owned.id
@@ -83,6 +85,23 @@ class Appointments:
         identity, profile = await self.identity(caller)
         raw = await self.store.call(identity, profile, "state")
         return await self.project(caller, identity, profile, raw)
+
+    async def resume_preview(self, caller):
+        identity, profile = await self.identity(caller)
+        if not getattr(self.service, "family", None) or self.blocked(caller):
+            raise ServiceError(Failure.DENIED)
+        result = await self.store.resume(identity, profile, "resume_preview")
+        await self.recheck(caller, identity, profile)
+        return result
+
+    async def resume(self, caller, body):
+        async with self.lock:
+            identity, profile = await self.identity(caller, body.profile_id)
+            if not getattr(self.service, "family", None) or self.blocked(caller):
+                raise ServiceError(Failure.DENIED)
+            await self.store.resume(identity, profile, "resume_confirm", body.model_dump(mode="json"))
+            await self.recheck(caller, identity, profile)
+            return await self.state(caller)
 
     async def project(self, caller, identity, profile, raw):
         await self.recheck(caller, identity, profile)

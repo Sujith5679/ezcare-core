@@ -26,6 +26,11 @@ from ezcare_core.api.schemas import Account, Assurance, is_synthetic_email
 
 RpcName = Literal[
     "initialize_patient_account",
+    "initialize_caregiver_account",
+    "list_security_audit",
+    "get_operational_account",
+    "suspend_account",
+    "reinstate_account",
     "get_account",
     "get_patient_profile",
     "save_patient_profile",
@@ -294,7 +299,7 @@ class Supabase:
             str(account.account_id) != claims.sub
             or account.status != "active"
             or account.assurance_level != claims.aal
-            or (account.role != "patient" and claims.aal != "aal2")
+            or (account.role in {"doctor", "admin"} and claims.aal != "aal2")
         ):
             raise ServiceError(Failure.DENIED)
         return account

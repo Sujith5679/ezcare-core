@@ -6,6 +6,9 @@ import { PatientChat } from './PatientChat'
 import { PatientWorkspace, PrivilegedWorkspace } from './Workspace'
 import { Arrow, Icon, Link } from './ui'
 import { Family } from './Family'
+import { LocalAuth } from './features/auth/LocalAuth'
+import { request } from './api/transport'
+import { EmergencyHelp } from './features/safety/EmergencyHelp'
 
 const backendStates = {
   checking: { label: 'Checking connection…', color: 'bg-slate-500' },
@@ -13,7 +16,7 @@ const backendStates = {
   unavailable: { label: 'Backend unavailable', color: 'bg-rose-700' },
 }
 
-function HealthStatus() {
+function HealthStatus({ onMode }: { onMode: (mode: 'local_supabase' | undefined) => void }) {
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<keyof typeof backendStates>('checking')
 
@@ -21,8 +24,8 @@ function HealthStatus() {
     const controller = new AbortController()
 
     void checkBackendHealth(controller.signal).then(
-      () => {
-        if (!controller.signal.aborted) setStatus('connected')
+      (mode) => {
+        if (!controller.signal.aborted) { setStatus('connected'); onMode(mode) }
       },
       () => {
         if (!controller.signal.aborted) setStatus('unavailable')
@@ -30,7 +33,7 @@ function HealthStatus() {
     )
 
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, onMode])
 
   function retry() {
     if (status === 'checking') return
@@ -51,12 +54,26 @@ export function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [challengeEmail, setChallengeEmail] = useState('')
   const [notice, setNotice] = useState('')
+  const [localAuth, setLocalAuth] = useState(false)
+  const restoreAttempted = useRef(false)
+  const authMode = useCallback((mode: 'local_supabase' | undefined) => { if (mode === 'local_supabase') setLocalAuth(true) }, [])
   const generation = useRef(0)
   const main = useRef<HTMLElement>(null)
   const view = session
     ? path === '/chat' || session.account.role === 'patient' && ['/profile', '/consent'].includes(path) ? path : '/workspace'
     : path === '/' || path === '/verify' && challengeEmail ? path : '/sign-in'
   const oldView = useRef(view)
+
+  useEffect(() => {
+    if (!localAuth || restoreAttempted.current) return
+    restoreAttempted.current = true
+    const c = new AbortController()
+    const started = generation.current
+    void request<Session>('/auth/local/session', { signal: c.signal }).then(restored => {
+      if (!c.signal.aborted && started === generation.current) setSession(restored)
+    }).catch(() => { /* A fresh OTP is required after expiry or server restart. */ })
+    return () => c.abort()
+  }, [localAuth])
 
   const navigate = useCallback((target: string, replace = false) => {
     if (window.location.pathname !== target || window.location.hash || window.location.search) {
@@ -125,7 +142,8 @@ export function App() {
     if (!session) return
     const ended = end('Signed out on this page. Confirming with the sandbox…')
     try {
-      await signOut(session)
+      if (localAuth) await request('/auth/local/logout', { method: 'POST', body: {} })
+      else await signOut(session)
       if (generation.current === ended) setNotice('You’re signed out.')
     } catch {
       if (generation.current === ended) setNotice('Signed out on this page. The sandbox could not confirm session removal.')
@@ -137,7 +155,7 @@ export function App() {
     : session.account.role === 'patient'
       ? <PatientWorkspace key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} />
       : session.account.role === 'caregiver'
-        ? <div className="page-width"><h2>Caregiver workspace</h2><p>Only explicitly granted patient-safe information is shown above.</p><Link to="/chat" go={navigate} className="button secondary">Open application chat</Link></div>
+        ? <div className="page-width"><h2>Application tools</h2><p>Only explicitly granted patient-safe information is shown above.</p><Link to="/chat" go={navigate} className="button secondary">Open application chat</Link></div>
         : <PrivilegedWorkspace role={session.account.role} go={navigate} session={session} end={end} />)
 
   return <>
@@ -147,6 +165,7 @@ export function App() {
         <Link to={session ? '/workspace' : '/'} go={navigate} className="brand"><Icon shape="mark" />EzCare<span className="sr-only"> home</span></Link>
         <span className="sandbox"><span aria-hidden="true" />Sandbox mode</span>
         <nav aria-label="Main navigation" className="header-nav">
+          <EmergencyHelp />
           {session ? <button className="button secondary" onClick={() => void logout()}>Sign out</button> : <>
             {view === '/' && <a href="#about" className="about-link">About the sandbox</a>}
             {view !== '/sign-in' && <Link to="/sign-in" go={navigate} className="button secondary">Sign in <Arrow /></Link>}
@@ -158,11 +177,11 @@ export function App() {
       {session ? session.family_enabled ? <Family session={session} changed={setSession}>{workspace}</Family> : workspace
         : view === '/' ? <Landing go={navigate} />
         : view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
-        : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}
+        : localAuth ? <LocalAuth notice={notice} complete={startSession} /> : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}
     </main>
     <footer className="site-footer"><div className="page-width footer-inner">
       <p><strong>EzCare</strong><span> · </span>Healthcare research sandbox</p>
-      <HealthStatus />
+      <HealthStatus onMode={authMode} />
     </div></footer>
   </>
 }

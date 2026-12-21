@@ -167,9 +167,11 @@ export type ReportResult = {
 export type DocumentStatus = { id: string; state: 'processing' | 'ready' | 'failed'; expires_at: number; processing_deadline?: number | null; message: string; screening: 'synthetic_allowlist_only' | 'verified_scanner' }
 
 export async function uploadDocument(session: Session, file: File, signal: AbortSignal, id: string): Promise<DocumentStatus> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${session.access_token}`, 'Content-Type': file.type || 'text/plain', 'X-EzCare-Synthetic': 'true', 'X-Document-ID': id }
+  if (session.family_context) headers['X-EzCare-Profile-Context'] = session.family_context
   const response = await fetch(endpoint('/documents'), {
-    method: 'POST', body: file, headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': file.type || 'text/plain', 'X-EzCare-Synthetic': 'true', 'X-Document-ID': id },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+    method: 'POST', body: file, headers,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(70_000)]), cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
   })
   if (!response.ok) throw new ApiError(response.status)
   return await response.json() as DocumentStatus
@@ -330,7 +332,7 @@ function validReport(r: ReportResult): boolean {
   } catch { return false }
 }
 export type ChatTurn = { turn_id: string; revision: number; message: string; reply: ChatReply }
-export type ChatHistory = { inference_mode?: 'offline' | 'live_groq'; knowledge_origin?: 'synthetic' | 'permitted_sources'; conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean; appointments_enabled?: boolean; monitoring_enabled?: boolean; discovery_enabled?: boolean; discovery?: DiscoveryResult | null }
+export type ChatHistory = { medical_tools_enabled?: boolean; synthetic_intake_enabled?: boolean; synthetic_documents_enabled?: boolean; conversation_archive_enabled?: boolean; inference_mode?: 'offline' | 'live_groq'; knowledge_origin?: 'synthetic' | 'permitted_sources'; conversation_id: string; revision: number; turns: ChatTurn[]; intake?: IntakeState | null; memory_enabled?: boolean; drafts_enabled?: boolean; care_enabled?: boolean; appointments_enabled?: boolean; monitoring_enabled?: boolean; discovery_enabled?: boolean; discovery?: DiscoveryResult | null }
 export type ChatMessage = { conversation_id: string; turn_id: string; revision: number; message: string; document_id?: string; intake_action?: 'start' | 'answer' | 'summary' | 'continue' | 'triage' | 'draft'; synthetic_consent?: boolean; use_memory?: boolean; memory_profile?: string; memory_revision?: number; report_context?: ReportReference[]; discovery_command?: DiscoveryCommand }
 
 export type DiscoveryPreferences = { place?: string | null; latitude?: number | null; longitude?: number | null; radius_km?: number | null; kinds: ('hospital' | 'clinic' | 'doctor')[]; specialty?: string | null; language?: string | null; budget_inr?: number | null; wheelchair?: boolean | null; preferred_id?: string | null; live?: boolean }
@@ -382,7 +384,7 @@ function validRecord(f: ClinicalRecord, profile: MemoryProfile): boolean {
 export async function memoryRequest(session: Session, path = '', body?: object, signal?: AbortSignal): Promise<MemoryView> {
   const value = await request<MemoryView>(`/chat/memory${path}`, { session, signal, ...(body ? { method: 'POST', body } : {}) })
   const profile = value?.active
-  if (!sessionIsStaff(session) || !value || !Array.isArray(value.profiles) || value.profiles.length > 8 ||
+  if (!(sessionIsStaff(session) || sessionOwnsMemory(session)) || !value || !Array.isArray(value.profiles) || value.profiles.length > 8 ||
       !value.profiles.every(p => p.synthetic === true && typeof p.id === 'string' && p.label.startsWith('SYNTHETIC ') && Number.isInteger(p.revision)) ||
       !Array.isArray(value.records) || value.records.length > 512 ||
       (profile ? profile.synthetic !== true || !value.profiles.some(p => p.id === profile.id) || !value.records.every(f => validRecord(f, profile)) || (!profile.consent && (value.records.length > 0 || value.context !== null)) : value.records.length > 0 || value.context !== null) ||
@@ -395,33 +397,36 @@ export const createMemoryProfile = (session: Session, label: string, operation_i
   request<{ profile_id: string }>('/chat/memory/profiles', { session, signal, method: 'POST', body: { label, operation_id, synthetic: true } })
 export async function memoryHistory(session: Session, fact: string, profile: MemoryProfile, signal: AbortSignal) {
   const result = await request<{ facts: ClinicalRecord[] }>('/chat/memory/facts/' + encodeURIComponent(fact) + '/history', { session, signal })
-  if (!sessionIsStaff(session) || !Array.isArray(result.facts) || result.facts.length > 20 || !result.facts.every(f => f.fact_id === fact && validRecord(f, profile))) throw new ApiError(502)
+  if (!(sessionIsStaff(session) || sessionOwnsMemory(session)) || !Array.isArray(result.facts) || result.facts.length > 20 || !result.facts.every(f => f.fact_id === fact && validRecord(f, profile))) throw new ApiError(502)
   return result
 }
 
 async function chatRequest(path: string, options: RequestOptions): Promise<ChatHistory> {
   const history = await request<ChatHistory>(path, { ...options, timeoutMs: 70_000 })
+  const medicalPermitted = sessionIsStaff(options.session) && history?.medical_tools_enabled !== false
+  const intakePermitted = medicalPermitted || options.session?.account.role === 'patient' && history?.synthetic_intake_enabled === true
   if (!history || typeof history.conversation_id !== 'string' || !Number.isSafeInteger(history.revision) ||
       (history.drafts_enabled === true && !sessionIsDoctor(options.session)) ||
       history.revision < 0 || !Array.isArray(history.turns) || history.turns.length > 8 || (history.discovery != null && !validDiscovery(history.discovery)) ||
-      (history.intake != null && !(sessionIsStaff(options.session) && validIntake(history.intake))) ||
+      (history.intake != null && !(intakePermitted && validIntake(history.intake))) ||
       !history.turns.every(turn => turn && typeof turn.turn_id === 'string' &&
         typeof turn.message === 'string' && turn.reply && typeof turn.reply.message === 'string' &&
         ['conversation', 'application_help', 'capability_unavailable', 'unsupported', 'emergency', 'medical_knowledge', 'medication', 'report', 'intake', 'triage', 'clinical_draft', 'discovery', 'appointment', 'monitoring'].includes(turn.reply.kind) &&
-        (turn.reply.kind !== 'conversation' || sessionIsStaff(options.session) && ['live_groq', 'deterministic'].includes(turn.reply.inference_origin ?? '')) &&
+        (turn.reply.kind !== 'conversation' || (sessionIsStaff(options.session) || intakePermitted) && ['live_groq', 'deterministic'].includes(turn.reply.inference_origin ?? '')) &&
         (turn.reply.kind === 'discovery' ? validDiscovery(turn.reply.discovery!) : !turn.reply.discovery) &&
         (turn.reply.kind === 'clinical_draft' ? sessionIsDoctor(options.session) && validDraftOutcome(turn.reply.draft!) : !turn.reply.draft) &&
-        (turn.reply.kind === 'triage' ? sessionIsStaff(options.session) && validTriage(turn.reply.triage!) : !turn.reply.triage) &&
-        (turn.reply.kind === 'intake' ? sessionIsStaff(options.session) && validIntake(turn.reply.intake!) : !turn.reply.intake) &&
-        (turn.reply.kind === 'medical_knowledge' ? sessionIsStaff(options.session) && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge) &&
-        (turn.reply.kind === 'medication' ? sessionIsStaff(options.session) && validMedication(turn.reply.medication!) : !turn.reply.medication) &&
-        (turn.reply.kind === 'report' ? sessionIsStaff(options.session) && validReport(turn.reply.report!) : !turn.reply.report))) {
+        (turn.reply.kind === 'triage' ? medicalPermitted && validTriage(turn.reply.triage!) : !turn.reply.triage) &&
+        (turn.reply.kind === 'intake' ? intakePermitted && validIntake(turn.reply.intake!) : !turn.reply.intake) &&
+        (turn.reply.kind === 'medical_knowledge' ? medicalPermitted && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge) &&
+        (turn.reply.kind === 'medication' ? medicalPermitted && validMedication(turn.reply.medication!) : !turn.reply.medication) &&
+        (turn.reply.kind === 'report' ? medicalPermitted && validReport(turn.reply.report!) : !turn.reply.report))) {
     throw new ApiError(502)
   }
   return history
 }
 
-function sessionIsStaff(session?: Session) { return session?.account.role !== 'patient' && session?.account.assurance_level === 'aal2' }
+function sessionIsStaff(session?: Session) { return !!session && ['doctor', 'admin'].includes(session.account.role) && session.account.assurance_level === 'aal2' }
+function sessionOwnsMemory(session?: Session) { return session?.account.role === 'patient' && session.retained_sources_enabled === true && session.family_enabled === true && !!session.family_context }
 function sessionIsDoctor(session?: Session) { return session?.account.role === 'doctor' && session?.account.assurance_level === 'aal2' }
 
 export const getChat = (session: Session, signal: AbortSignal) =>
@@ -502,7 +507,7 @@ export type CareDoctor = { id: string; revision: number; verification_revision: 
 export type CareCase = { id: string; patient_id: string; patient_profile: string; creator: string; source_profile: string; access_expires: string; target: ClinicalDraft['review_target']; state: 'offered' | 'assigned' | 'withdrawn' | 'cancelled' | 'invalidated'; revision: number; doctor_id: string | null; doctor_revision: number | null; verification_revision: number | null; consent: boolean; consent_revision: number }
 export type CareState = { enabled: true; synthetic_only: true; actor_id: string; profile_id: string | null; doctors: CareDoctor[]; cases: CareCase[]; clinical_execution_enabled: false }
 export type CareMatches = { eligible: (CareDoctor & { preferred: boolean; reasons: string[] })[]; excluded: { doctor_id: string; reasons: string[] }[]; target: ClinicalDraft['review_target']; revision: number; specialty_basis: string; confirmation_required: true }
-export const careRequest = <T,>(session: Session, path: string, signal: AbortSignal, body?: object) => request<T>(`/care${path}`, { session, signal, ...(body ? { method: 'POST', body } : {}) })
+export const careRequest = <T,>(session: Session, path: string, signal: AbortSignal, body?: object) => request<T>(`/care${path}`, { session, signal, timeoutMs: 70_000, ...(body ? { method: 'POST', body } : {}) })
 export async function getCareState(session: Session, signal: AbortSignal) {
   const value = await careRequest<CareState>(session, '/state', signal)
   if (!value || value.enabled !== true || value.synthetic_only !== true || value.clinical_execution_enabled !== false || value.actor_id !== session.account.account_id || !Array.isArray(value.doctors) || !Array.isArray(value.cases) ||

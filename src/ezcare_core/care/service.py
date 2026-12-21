@@ -15,6 +15,7 @@ class Care:
         self.authorization = ApplicationAuthorization(service)
         self.origins = {}  # Ephemeral capabilities: never store bearer tokens in PostgreSQL.
         self.consenters = {}
+        self.retained_sources = None
         self.lock = asyncio.Lock()
         from .review import Review
 
@@ -37,6 +38,9 @@ class Care:
 
     async def profile(self, caller):
         await self.identity(caller, ("patient",))
+        family = getattr(self.service, "family", None)
+        if family:
+            return (await family.current_owned_profile(caller)).id
         profile = await self.service.rpc("get_patient_profile", caller, PatientProfile | None)
         if profile is None:
             raise ServiceError(Failure.DENIED)
@@ -95,6 +99,10 @@ class Care:
         return result
 
     async def source(self, case):
+        if self.retained_sources is not None:
+            retained = await self.retained_sources.source(case)
+            if retained is not None:
+                return retained
         origin = self.origins.get(case["id"])
         if origin is None:
             raise ServiceError(Failure.CONFLICT)
@@ -288,6 +296,10 @@ class Care:
         for case_id, patient in tuple(self.consenters.items()):
             if self.chat._key(patient) == key:
                 self.consenters.pop(case_id, None)
+                if self.retained_sources is not None and case_id in self.retained_sources.cases:
+                    # Ending a live session is not withdrawal of the separately
+                    # retained packet. Actions still require fresh assignment.
+                    continue
                 identity = await self.identity(patient, ("patient",))
                 await self.store.dispatch(identity, "invalidate", {"case_id": case_id})
         for case_id, (caller, _, target) in tuple(self.origins.items()):
@@ -314,3 +326,6 @@ class Care:
                 pass  # Expired or removed sources cannot deliver snapshots after restart.
         self.origins.clear()
         self.consenters.clear()
+        if self.retained_sources is not None:
+            self.retained_sources.doctors.clear()
+            self.retained_sources.cases.clear()

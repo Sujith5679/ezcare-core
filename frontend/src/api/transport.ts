@@ -11,7 +11,7 @@ export function endpoint(path: string) {
   return new URL(`/api/v1${path}`, base.origin)
 }
 
-export async function checkBackendHealth(signal: AbortSignal): Promise<void> {
+export async function checkBackendHealth(signal: AbortSignal): Promise<'local_supabase' | undefined> {
   const response = await fetch(endpoint('/health'), {
     cache: 'no-store',
     credentials: 'omit',
@@ -34,6 +34,7 @@ export async function checkBackendHealth(signal: AbortSignal): Promise<void> {
   ) {
     throw new Error('Unexpected health response.')
   }
+  return 'auth_mode' in health && health.auth_mode === 'local_supabase' ? 'local_supabase' : undefined
 }
 
 export class ApiError extends Error {
@@ -60,29 +61,54 @@ export type RequestOptions = {
   timeoutMs?: number
 }
 
+type WaitingRequest = { start: () => void; cancel: () => void }
+const patientQueues = new Map<string, WaitingRequest[]>()
+
+// The backend serializes each patient's profile-scoped operations. Queue here
+// instead of letting background panels exhaust its short lock-acquisition bound.
+// This is RAM-only scheduling, never an authorization or response cache.
+async function patientSlot(session: Session | undefined, path: string, signal: AbortSignal): Promise<() => void> {
+  if (!session?.retained_sources_enabled || session.account.role !== 'patient' || path.endsWith('/emergency')) return () => {}
+  const key = session.access_token
+  const queue = patientQueues.get(key)
+  if (signal.aborted || queue && queue.length >= 8) throw new ApiError(0)
+  if (!queue) { patientQueues.set(key, []); return () => advance() }
+  function advance() {
+    const waiting = patientQueues.get(key)
+    const next = waiting?.shift()
+    if (next) next.start()
+    else patientQueues.delete(key)
+  }
+  return new Promise((resolve, reject) => {
+    const waiting: WaitingRequest = {
+      start: () => { signal.removeEventListener('abort', waiting.cancel); resolve(advance) },
+      cancel: () => { const index = queue.indexOf(waiting); if (index >= 0) queue.splice(index, 1); reject(new ApiError(0)) },
+    }
+    signal.addEventListener('abort', waiting.cancel, { once: true })
+    queue.push(waiting)
+  })
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', signal, body, session } = options
-  const timeout = AbortSignal.timeout(options.timeoutMs ?? 20_000)
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? (session?.retained_sources_enabled || path.startsWith('/auth/local/') || path.startsWith('/conversations') ? 70_000 : 20_000))
+  const boundedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
   const headers = new Headers({ Accept: 'application/json' })
   if (body) headers.set('Content-Type', 'application/json')
   if (session) headers.set('Authorization', `Bearer ${session.access_token}`)
   if (session?.family_context) headers.set('X-EzCare-Profile-Context', session.family_context)
-  let response: Response
+  const release = session?.retained_sources_enabled && session.account.role === 'patient' && !path.endsWith('/emergency')
+    ? await patientSlot(session, path, boundedSignal) : () => {}
   try {
-    response = await fetch(endpoint(path), {
+    let response: Response
+    try { response = await fetch(endpoint(path), {
       method, headers, body: body ? JSON.stringify(body) : undefined,
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-    })
-  } catch {
-    throw new ApiError(0)
-  }
-  if (!response.ok) throw new ApiError(response.status)
-  if (response.status === 202 || response.status === 204) return undefined as T
-  try {
-    return await response.json() as T
-  } catch {
-    throw new ApiError(502)
-  }
+      signal: boundedSignal,
+      cache: 'no-store', credentials: path.startsWith('/auth/local/') ? 'include' : 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+    }) } catch { throw new ApiError(0) }
+    if (!response.ok) throw new ApiError(response.status)
+    if (response.status === 202 || response.status === 204) return undefined as T
+    try { return await response.json() as T } catch { throw new ApiError(502) }
+  } finally { release() }
 }
 

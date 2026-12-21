@@ -81,10 +81,25 @@ class PostgresMemoryStore:
             "aal": identity.assurance,
             "expires": identity.expires_at,
             "profile": str(profile) if profile else None,
+            "scope_revision": identity.consent_revision,
         }
 
         def encode(value):
             return base64.b64encode(json.dumps(value).encode()).decode()
+
+        family_setup = []
+        family_profile = getattr(identity, "family_profile", None)
+        if family_profile is not None:
+            envelope.update(
+                family_profile=str(family_profile), family_revision=identity.family_revision
+            )
+            family = envelope | {"profile": str(family_profile)}
+            family_setup = [
+                "select set_config('ezcare.family_context',convert_from(decode($1,'base64'),'UTF8'),true) is not null",
+                "\\bind " + encode(family),
+                "\\g",
+                "select family_private.lock_memory_scope();",
+            ]
 
         script = "\n".join(
             (
@@ -97,6 +112,7 @@ class PostgresMemoryStore:
                 f"select set_config('{self.context_setting}',convert_from(decode($1,'base64'),'UTF8'),true) is not null",
                 "\\bind " + encode(envelope),
                 "\\g",
+                *family_setup,
                 f"select {self.dispatcher}(convert_from(decode($1,'base64'),'UTF8')::jsonb)",
                 "\\bind "
                 + encode({"action": action, "profile_id": envelope["profile"], "body": body or {}}),
@@ -128,7 +144,14 @@ class PostgresMemoryStore:
                     if b"23514" in error:
                         raise ServiceError(Failure.INVALID)
                     raise ServiceError(Failure.UNAVAILABLE)
-                return json.loads(output.splitlines()[-1])
+                value = json.loads(output.splitlines()[-1])
+                if self.runtime_role == "ezcare_memory_runtime" and isinstance(value, dict):
+                    # Keep the original profile/source wire shape. The parent
+                    # association is a private authorization constraint.
+                    value.pop("family_profile", None)
+                    for profile in value.get("profiles", []):
+                        profile.pop("family_profile", None)
+                return value
             except asyncio.CancelledError:
                 # Retain the slot until the bounded process finishes on cancellation.
                 with suppress(Exception):

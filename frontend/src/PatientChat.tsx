@@ -8,7 +8,7 @@ import { ApiError, getChat, intakeFields, maxChatMessage, resetChat, screenEmerg
 import type { ChatHistory, ChatMessage, MemoryView, ReportReference, Session, SessionDenied } from './api/client'
 import { ClinicalMemory } from './ClinicalMemory'
 import { DocumentAttachment } from './DocumentAttachment'
-import { Arrow, Icon, Messages } from './ui'
+import { Arrow, Icon, Messages, WorkflowSection } from './ui'
 import type { Navigate } from './ui'
 import { WorkspaceLayout } from './Workspace'
 import { localEmergency } from './safety'
@@ -23,6 +23,8 @@ import { Appointments } from './Appointments'
 import { interruptAppointments } from './api/appointments'
 import { MonitoringPanel } from './Monitoring'
 import { monitoringRequest } from './api/client'
+import { ConversationHistory } from './features/chat/ConversationHistory'
+import { SourcePackets } from './features/care/SourcePackets'
 
 const starters = [
   'How do I update my profile?',
@@ -44,6 +46,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
   const [draftConsent, setDraftConsent] = useState(false)
   const [openDraft, setOpenDraft] = useState<DraftReference | null>(null)
   const [history, setHistory] = useState<ChatHistory | null>(null)
+  const clinicalStaff = staff && history?.medical_tools_enabled !== false
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState<ChatMessage | null>(null)
   const [activity, setActivity] = useState<Activity>('loading')
@@ -231,12 +234,13 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
     }
   }
 
-  return <WorkspaceLayout role={session.account.role} path="/chat" go={go} profileReady={!staff}>
+  return <WorkspaceLayout role={session.account.role} path="/chat" go={go} profileReady={!staff}
+    sidebar={session.account.role === 'patient' && history?.conversation_archive_enabled && <ConversationHistory key={`${session.account.account_id}:${session.family_context}`} session={session} revision={history.revision} end={end} />}>
     <section className="panel chat-panel" aria-labelledby="chat-title">
       {history?.inference_mode === 'live_groq' && <p role="status">Live Groq enabled for this private synthetic session. Individual tasks can abstain or fall back deterministically. {history.knowledge_origin === 'permitted_sources' ? 'Permitted medical education sources; not clinically validated.' : 'Evidence is fictional; no clinical use.'}</p>}
       {history?.knowledge_origin === 'permitted_sources' && <p role="status">Permitted medical references · local retrieval. Source text is shared with a model only under separate authorization. No patient clinical use.</p>}
       <header className="chat-header">
-        <div><h1 id="chat-title">EzCare chat</h1><p>{staff ? 'Private staff sandbox · Experimental medical knowledge' : 'Get help using your demo workspace.'}</p></div>
+        <div><p className="eyebrow">Your healthcare companion</p><h1 id="chat-title">EzCare chat</h1><p>{staff ? 'Private research workspace · Evidence and uncertainty stay visible.' : 'One place for your questions and care journey.'}</p></div>
         <button type="button" className="button secondary" disabled={!history || ['loading', 'resetting'].includes(activity)} onClick={() => void startNew()}>
           {activity === 'resetting' ? 'Starting…' : 'New conversation'}
         </button>
@@ -244,7 +248,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
 
       <div className="chat-safety">
         <strong>Use made-up information only.</strong> This chat cannot rule out an emergency. In an emergency, call 112 in India or your local emergency number.
-        {staff && <p>Research only. Candidate sources are unreviewed. No patient delivery, clinical decisions, personalized treatment or prescription generation. Prescription text is an unverified synthetic extract only. {history?.knowledge_origin === 'permitted_sources' ? 'Versioned licensed educational sources; local source selection and separately authorized AI explanations are labelled individually. Clinical journeys and staff MFA remain simulated.' : history?.inference_mode === 'live_groq' ? 'This session uses actual Groq inference under a bounded permit, fictional evidence and simulated staff MFA; individual tasks may abstain or fall back deterministically.' : 'Offline demo sessions simulate staff MFA and use fictional evidence and a mocked model.'}</p>}
+        {staff && <p>Research only. Candidate sources are unreviewed. No real clinical decisions, personalized treatment or prescription issuance. Prescription text is an unverified synthetic extract only. {session.retained_sources_enabled ? 'Staff OTP and MFA are verified by local Auth. Clinical cases and approvals remain fictional.' : 'This private demo uses simulated staff MFA.'} {history?.knowledge_origin === 'permitted_sources' ? 'Versioned licensed educational sources; local retrieval and separately authorized AI explanations are labelled individually.' : history?.inference_mode === 'live_groq' ? 'Actual Groq inference uses a bounded permit and fictional evidence; tasks can abstain or fall back.' : 'Offline providers and fictional evidence are labelled; no live inference.'}</p>}
       </div>
       <Messages error={error} notice={notice} />
       {urgent && <section className="chat-urgent" role="alert" aria-label="Emergency interruption"><h2>Urgent help</h2><p>{urgent.message}</p>
@@ -256,10 +260,20 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
       </div> : <>
         {!history.turns.length && !pending && <div className="chat-empty">
           <span className="icon-tile"><Icon shape="chat" /></span>
-          <h2>How can I help?</h2>
+          <h2>A little clarity, one question at a time.</h2>
           <div className="chat-starters" aria-label="Suggested messages">
             {(staff ? ['What is asthma?', 'Explain DEMO-Luma', 'SYNTHETIC RX:\nTab DEMO-Luma 10 mg 1 tablet BD for 3 days Qty: 6 tablets'] : starters).map(starter => <button key={starter} type="button" className="button secondary"
               disabled={activity !== 'idle'} onClick={() => { setDraft(starter); textbox.current?.focus() }}>{starter}</button>)}
+          </div>
+          <div className="quick-action-grid" aria-label="Healthcare workflows">
+            {[
+              ['Medical question', 'Explore evidence and references', 'What can you do?'],
+              ['Discuss symptoms', 'Start an adaptive synthetic assessment', 'Discuss synthetic symptoms'],
+              ['Understand a medication', 'Clarify names and terminology', 'Understand a medication'],
+              ['Find care', 'Hospitals, doctors and preferences', 'Find a hospital'],
+              ['Appointments', 'Review your sandbox bookings', 'Manage my appointment'],
+              ['Recovery progress', 'Check-ins and follow-up plans', 'View recovery progress'],
+            ].map(([label, text, prompt]) => <button key={label} type="button" disabled={activity !== 'idle'} onClick={() => { setDraft(prompt ?? ''); textbox.current?.focus() }}><span className="quick-action-mark" aria-hidden="true">↗</span><strong>{label}</strong><span>{text}</span></button>)}
           </div>
         </div>}
 
@@ -269,17 +283,17 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             <div className={turn.reply.kind === 'emergency' ? 'chat-assistant chat-urgent' : 'chat-assistant'}>
               <strong>{turn.reply.kind === 'emergency' ? 'Urgent help' : 'EzCare assistant'}</strong><p>{turn.reply.message}</p>
               {turn.reply.kind === 'conversation' && <small>{turn.reply.inference_origin === 'live_groq' ? 'Live Groq inference' : 'Deterministic fallback; no live answer'}</small>}
-              {staff && turn.reply.kind === 'medical_knowledge' && turn.reply.knowledge && <MedicalAnswer value={turn.reply.knowledge} turnId={turn.turn_id} />}
+              {clinicalStaff && turn.reply.kind === 'medical_knowledge' && turn.reply.knowledge && <MedicalAnswer value={turn.reply.knowledge} turnId={turn.turn_id} />}
               {!urgent && turn.reply.kind === 'discovery' && turn.reply.discovery && history.discovery && turn.turn_id === history.turns.filter(t => t.reply.kind === 'discovery').at(-1)?.turn_id && <DiscoveryAnswer value={turn.reply.discovery} disabled={activity !== 'idle' || pending !== null} select={discoveryAction} />}
-              {staff && turn.reply.kind === 'report' && turn.reply.report && <ReportAnswer value={turn.reply.report} turnId={turn.turn_id} session={session} end={end} onReviewed={reportReviewed} />}
-              {staff && turn.reply.kind === 'triage' && turn.reply.triage && <TriageAnswer value={turn.reply.triage} />}
+              {clinicalStaff && turn.reply.kind === 'report' && turn.reply.report && <ReportAnswer value={turn.reply.report} turnId={turn.turn_id} session={session} end={end} onReviewed={reportReviewed} />}
+              {clinicalStaff && turn.reply.kind === 'triage' && turn.reply.triage && <TriageAnswer value={turn.reply.triage} />}
               {session.account.role === 'doctor' && turn.reply.kind === 'clinical_draft' && turn.reply.draft && <>
                 {turn.reply.draft.reference ? <button type="button" className="button secondary" disabled={activity !== 'idle' || !!urgent} onClick={() => setOpenDraft(turn.reply.draft!.reference)}>Open clinician-only draft version {turn.reply.draft.reference.version}</button> : <p>Missing: {turn.reply.draft.missing_information.join(', ')}. {turn.reply.draft.uncertainty.join(' ')}</p>}
               </>}
-              {staff && turn.reply.kind === 'medication' && turn.reply.medication && <MedicationAnswer value={turn.reply.medication} turnId={turn.turn_id} choose={medicine => {
+              {clinicalStaff && turn.reply.kind === 'medication' && turn.reply.medication && <MedicationAnswer value={turn.reply.medication} turnId={turn.turn_id} choose={medicine => {
                 setDraft(`${medicine.brand} ${medicine.strength} ${medicine.form}`); textbox.current?.focus()
               }} disabled={activity !== 'idle' || pending !== null} />}
-              {staff && turn.reply.knowledge && ['unavailable', 'timeout', 'cancelled'].includes(turn.reply.knowledge.status) &&
+              {clinicalStaff && turn.reply.knowledge && ['unavailable', 'timeout', 'cancelled'].includes(turn.reply.knowledge.status) &&
                 <button className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => { setDraft(turn.message); textbox.current?.focus() }}>Retry question</button>}
             </div>
           </li>)}
@@ -292,8 +306,8 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           <button className="button secondary" onClick={() => void send(pending)}>Retry message</button>
         </div>}
 
-        {history.discovery_enabled && !urgent && <DiscoveryControls key={history.discovery?.search_id ?? 'initial'} previous={history.discovery} disabled={activity !== 'idle' || pending !== null} send={discoveryAction} />}
-        {staff && !urgent && <section className="intake-panel" aria-label="Synthetic symptom intake">
+        {history.discovery_enabled && !urgent && <details className="workflow-details"><summary>Find a doctor or hospital</summary><DiscoveryControls key={history.discovery?.search_id ?? 'initial'} previous={history.discovery} disabled={activity !== 'idle' || pending !== null} send={discoveryAction} /></details>}
+        {(clinicalStaff || history.synthetic_intake_enabled && session.account.role === 'patient') && !urgent && <section className="intake-panel" aria-label="Synthetic symptom intake">
           <h2>Adaptive symptom intake · Private sandbox</h2>
           {!history.intake ? <>
             <label><input type="checkbox" checked={intakeConsent} onChange={event => setIntakeConsent(event.target.checked)} /> I confirm this is a synthetic case and agree to temporary session-only intake processing.</label>
@@ -306,11 +320,11 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             {history.intake.status === 'collecting' && <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => intakeAction('summary')}>Show intake summary</button>}
             {history.intake.status === 'summary' && intakeFields.some(key => !history.intake!.facts[key].addressed) && <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null} onClick={() => intakeAction('continue')}>Continue intake</button>}
             <p>Choose New conversation to clear this intake and withdraw temporary processing consent. Urgency context requires the explicit selections below; no records are persisted automatically.</p>
-            <div aria-label="Synthetic urgency controls">
+            {clinicalStaff && <div aria-label="Synthetic urgency controls">
               {memoryView?.active?.consent && <label><input type="checkbox" checked={includeMemory} onChange={e => setIncludeMemory(e.target.checked)} /> Use this authorized profile’s memory for urgency context</label>}
               {!!reportRefs.length && <label><input type="checkbox" checked={includeReports} onChange={e => setIncludeReports(e.target.checked)} /> Use explicitly confirmed report transcriptions</label>}
               <button type="button" className="button secondary" disabled={activity !== 'idle' || pending !== null || history.intake.status === 'interrupted'} onClick={assessUrgency}>Assess synthetic urgency</button>
-            </div>
+            </div>}
             {session.account.role === 'doctor' && history.drafts_enabled && <section aria-label="Synthetic clinical draft controls">
               <label><input type="checkbox" checked={draftConsent} onChange={e => setDraftConsent(e.target.checked)} /> I confirm the fictional-marker-v1 case and consent to a temporary clinician-only synthetic draft using the selected profile and report sources. No diagnosis, prescription or release.</label>
               <button type="button" className="button secondary" disabled={!draftConsent || !includeMemory || !memoryView?.active?.consent || activity !== 'idle' || pending !== null || history.intake.status === 'interrupted'} onClick={generateDraft}>Generate synthetic clinical draft</button>
@@ -319,16 +333,17 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           </>}
         </section>}
 
-        {staff && !urgent && history.memory_enabled && history.turns.at(-1)?.reply.kind !== 'emergency' && <ClinicalMemory session={session} end={end} disabled={activity !== 'idle' || pending !== null} changed={memoryChanged} onView={setMemoryView} history={history} />}
+        {(clinicalStaff || session.account.role === 'patient' && history.synthetic_intake_enabled) && !urgent && history.memory_enabled && history.turns.at(-1)?.reply.kind !== 'emergency' && <ClinicalMemory session={session} end={end} disabled={activity !== 'idle' || pending !== null} changed={memoryChanged} onView={setMemoryView} history={history} />}
 
-        {staff && <DocumentAttachment key={history.conversation_id} session={session} end={end} ready={setDocumentId} removed={() => {
+        {(clinicalStaff || history.synthetic_documents_enabled && session.account.role === 'patient') && <DocumentAttachment key={history.conversation_id} session={session} end={end} ready={clinicalStaff ? setDocumentId : () => {}} transcriptionOnly={!clinicalStaff} onReviewed={reportReviewed} removed={() => {
           active.current?.abort(); active.current = null
           setDocumentId(null); setPending(null); setReportRefs([]); reload()
         }} disabled={activity !== 'idle' || pending !== null} />}
         {session.account.role === 'doctor' && !urgent && openDraft && <ClinicalDraftView reference={openDraft} session={session} end={end} close={() => setOpenDraft(null)} careEnabled={history.care_enabled} />}
-        {session.account.role === 'patient' && history.care_enabled && !urgent && <CarePanel session={session} end={end} />}
-        {session.account.role === 'patient' && history.appointments_enabled && !urgent && <Appointments session={session} selection={history.discovery} end={end} disabled={activity !== 'idle' || pending !== null} />}
-        {session.account.role !== 'admin' && history.monitoring_enabled && !urgent && <MonitoringPanel session={session} end={end} />}
+        {session.retained_sources_enabled && session.account.role === 'patient' && !urgent && <WorkflowSection title="Share intake with a doctor" description="Explicitly retain a source-bound synthetic case packet"><SourcePackets session={session} end={end} history={history} memory={memoryView} reports={reportRefs} disabled={activity !== 'idle' || pending !== null} /></WorkflowSection>}
+        {session.account.role === 'patient' && history.care_enabled && !urgent && <WorkflowSection title="My care team" description="Select a fictional doctor or open your case workspace"><CarePanel session={session} end={end} /></WorkflowSection>}
+        {session.account.role === 'patient' && history.appointments_enabled && !urgent && <WorkflowSection title="My appointments" description="Confirm, reschedule or cancel a sandbox booking"><Appointments session={session} selection={history.discovery} end={end} disabled={activity !== 'idle' || pending !== null} /></WorkflowSection>}
+        {session.account.role !== 'admin' && history.monitoring_enabled && !urgent && <WorkflowSection title="Recovery & follow-ups" description="Reminders and authorized progress check-ins"><MonitoringPanel session={session} end={end} /></WorkflowSection>}
         <form className="chat-form" onSubmit={submit}>
           <label htmlFor="chat-message">Your message</label>
           <textarea id="chat-message" ref={textbox} maxLength={maxChatMessage} rows={2} value={draft}

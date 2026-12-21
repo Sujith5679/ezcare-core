@@ -1,5 +1,29 @@
 # EzCare Core V0.1 database design
 
+## Phase E additive local integration
+
+The dedicated isolated Auth stack reuses original migrations/RPCs and cached image
+pins; `accounts_e.sql` adds fixed-role caregiver initialization. The original
+socket-only clinical DB gains receipt-pinned additive development SQL for opt-in
+archives/window merging, owned family-bound medical facts, exact appointment
+resumption, retained case sources/drafts/expiry and patient-safe check-in history.
+[Schema table and setup](PHASE_E.md#architecture-privacy-and-persistence).
+
+All clinical retrieval stays forced-RLS and exact-profile/consent/source scoped.
+Family withdrawal advances medical consent epochs; regrant never revives old
+facts. Fresh login requires explicit selection and source reauthorization.
+Retained draft availability does not restore approval or delivery: patient
+reassignment and fresh doctor MFA/review are required. Unknown appointment outcomes
+block restoration; old proposals/targets become stale. Historical monitoring
+observations grant no scheduler capability. Caregivers retain only exact live grants.
+
+Actual new-process and database restart persistence passed; old release was denied,
+fresh assignment/review/release passed, and packet deletion blocked later access.
+24-hour packets retain confirmed-but-unverified transcription, never raw uploads;
+expired bodies are cleared on next available bounded maintenance/start/access.
+30-day archives exclude private clinical bodies and require separate explicit
+consent. No promise of WAL/backup erasure. Original historical designs follow.
+
 ## V0.3.2 isolated synthetic clinical memory
 
 Implemented 2026-12-16 for the owner-accepted private synthetic PoC. Existing application/Auth/pilot schemas retain their boundaries. `clinical_memory_v032.sql` and its additive lifecycle migration under `supabase/development/` apply only to database `ezcare_clinical_synthetic` in the separately labelled `ezcare-clinical-memory-v032` container/volume. These are development migrations, not application migration/release authorization. The cached Supabase PostgreSQL pin is reused with peer-authenticated Unix sockets, TCP/network disabled, no published ports/bind mounts, SQL parameter/content telemetry disabled and no password/environment credential. [Setup and demonstration](../README.md#private-synthetic-clinical-memory--v032).

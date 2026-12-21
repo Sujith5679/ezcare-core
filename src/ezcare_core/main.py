@@ -11,10 +11,13 @@ from httpx2 import AsyncBaseTransport
 from starlette.exceptions import HTTPException
 
 from ezcare_core.ai import AIService
+from ezcare_core.api.admin import router as admin_router
 from ezcare_core.api.appointments import router as appointments_router
 from ezcare_core.api.care import router as care_router
+from ezcare_core.api.care_sources import router as care_sources_router
 from ezcare_core.api.chat import router as chat_router
 from ezcare_core.api.clinical_memory import router as memory_router
+from ezcare_core.api.conversations import router as conversations_router
 from ezcare_core.api.documents import router as documents_router
 from ezcare_core.api.drafts import router as drafts_router
 from ezcare_core.api.errors import (
@@ -31,6 +34,7 @@ from ezcare_core.api.v1 import router
 from ezcare_core.chat import ChatService, Supervisor
 from ezcare_core.config import Settings
 from ezcare_core.knowledge.answers import MedicalKnowledgeAgent
+from ezcare_core.local_auth import router as local_auth_router
 from ezcare_core.medications import MedicationAgent
 from ezcare_core.supabase import Supabase, client_for_supabase
 
@@ -53,6 +57,8 @@ def create_app(
     appointment_factory: Callable | None = None,
     monitoring_factory: Callable | None = None,
     family_factory: Callable | None = None,
+    conversation_store=None,
+    browser_auth: bool = False,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -109,6 +115,13 @@ def create_app(
             )
             if app.state.family:
                 service.family = app.state.family
+            if conversation_store:
+                from .conversations import Conversations
+
+                app.state.conversations = Conversations(
+                    service, app.state.chat, conversation_store, app.state.family
+                )
+                app.state.chat.conversation_archive_enabled = True
             if app.state.monitoring:
                 app.state.monitoring.worker.start()
             if app.state.care and documents:
@@ -161,8 +174,12 @@ def create_app(
         title="EzCare Core", version="0.1.0", debug=False, redirect_slashes=False, lifespan=lifespan
     )
     app.include_router(router)
+    app.include_router(admin_router)
     app.include_router(chat_router)
+    app.include_router(conversations_router)
+    app.include_router(local_auth_router)
     app.include_router(care_router)
+    app.include_router(care_sources_router)
     app.include_router(appointments_router)
     app.include_router(monitoring_router)
     app.include_router(family_router)
@@ -176,6 +193,7 @@ def create_app(
     app.middleware("http")(log_request)
     app.add_middleware(
         CORSMiddleware,
+        allow_credentials=browser_auth,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PUT", "DELETE"]
         if settings.supabase_url or supabase_service

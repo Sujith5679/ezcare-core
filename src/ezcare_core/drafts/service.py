@@ -50,6 +50,7 @@ class ClinicalDrafts:
         self.chat = chat
         self.authorization = ApplicationAuthorization(service)
         self.entries = {}
+        self.retained_sources = None
 
     async def doctor(self, caller):
         try:
@@ -239,6 +240,8 @@ class ClinicalDrafts:
 
     async def read(self, caller, identity):
         entry = self.entries.get(identity)
+        if entry is None and self.retained_sources is not None:
+            return await self.retained_sources.draft(caller, identity)
         if entry is None or entry.key != self.chat._key(caller):
             raise ServiceError(Failure.DENIED)
         await self.doctor(caller)

@@ -1,5 +1,29 @@
 # Core status
 
+## Phase E implemented — ready for owner review, 2026-12-21
+
+Core HEAD remains `aac1acaa85a7d3ccb47662d5fc2f918cb18e5873`; changes are uncommitted.
+Gateway is clean `2b909dd4770042a90118054a1908a1ede1f1d14b`; Model's untracked scaffold
+is untouched. Constitution hash and historical corpus/index/vector artifacts are
+unchanged. Real local Auth, responsive role UI, consented PostgreSQL history and
+facts, patient-to-doctor retained source/draft handoff, exact approval/delivery,
+explicit appointment restoration and patient-safe monitoring history are connected.
+Fresh-session reauthorization never revives an old approval or delegated capability.
+
+Actual care and role browser journeys, backend/database/worker restart continuity,
+94 frontend checks/build/typecheck/lint, nine focused backend checks (four actual
+PostgreSQL checks) and two privacy/permit checks passed. Appointment browser
+discovery, booking, rescheduling and cancellation passed. Eight genuine 20B
+responses used 5,092 input / 547 output tokens, median
+2.644 s including pacing; the Phase E receipt is sealed. Failed initial UI/polling
+attempts were retained and corrected. [Launch, receipts and limits](docs/PHASE_E.md).
+
+Phase E implementation is complete for owner review. INR 0; no downloads, actual
+clinical execution, real patient use, new corpus
+activation/embeddings, notifications/bookings, Phase F, training, commit or push.
+Privileged recovery, production hardening/portability, clinical validation and all
+historical improvement backlogs remain open. Earlier entries are historical.
+
 ## Phase D implemented; bounded real-reference demonstrations completed - 2026-12-18
 
 Continued clean Core `1e8b3196b79f4ce2b94a033e11b7ecc3208febd4`; preserved Gateway Phase B/C work and Model scaffold. Real CC BY textbook retrieval now runs in the existing chatbot/E5 evidence graph, independently from Groq sharing. Added lexical/structured fusion, corrective queries, exact source-pointer explanations, safer adaptive intake, real RxNorm name candidates, OCR deadline/performance/field-confidence improvements, clinician-only educational background and latest-window progress handling. No new framework, embeddings or training.

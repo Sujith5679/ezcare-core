@@ -3,12 +3,12 @@
 import asyncio
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from uuid import UUID, uuid4
 
 from ..api.errors import Failure, ServiceError
 from ..intake import Fact, IntakeAgent, IntakeField, IntakeState
-from ..knowledge.answers.authorization import ApplicationAuthorization, Denied
+from ..knowledge.answers.authorization import ApplicationAuthorization, Denied, Snapshot
 from .context import build_context
 from .contracts import FactWrite, MemoryFact
 
@@ -28,6 +28,12 @@ class Binding:
     timer: object
 
 
+@dataclass(frozen=True)
+class PatientMemoryIdentity(Snapshot):
+    family_profile: UUID | None = None
+    family_revision: int = 0
+
+
 class ClinicalMemory:
     enabled = True
 
@@ -37,6 +43,7 @@ class ClinicalMemory:
         self.bindings = {}
         self.on_invalidate = lambda key: None
         self._mutation_lock = asyncio.Lock()
+        self.patient_family = None
 
     @staticmethod
     def key(caller):
@@ -44,7 +51,15 @@ class ClinicalMemory:
 
     async def identity(self, caller):
         try:
-            return await self.authorization.snapshot(caller, None)
+            identity = await self.authorization.snapshot(caller, None, staff_only=self.patient_family is None)
+            if identity.role in {'doctor','admin'}:
+                return identity
+            if identity.role!='patient' or self.patient_family is None:
+                raise Denied
+            selected, profile = await self.patient_family.selection(caller, consent=True)
+            if not profile['owned']:
+                raise Denied
+            return PatientMemoryIdentity(**asdict(identity),family_profile=UUID(selected['profile_id']),family_revision=profile['revision'])
         except Denied:
             self.forget(self.key(caller))
             raise ServiceError(Failure.DENIED) from None

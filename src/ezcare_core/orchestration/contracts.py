@@ -158,6 +158,10 @@ class ChatTurn(BaseModel):
 
 
 class ChatHistory(BaseModel):
+    conversation_archive_enabled: bool = False
+    synthetic_intake_enabled: bool = False
+    synthetic_documents_enabled: bool = False
+    medical_tools_enabled: bool = False
     inference_mode: Literal["offline", "live_groq"] = "offline"
     knowledge_origin: Literal["synthetic", "permitted_sources"] = "synthetic"
     conversation_id: UUID

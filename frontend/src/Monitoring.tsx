@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SavedCheckins } from './features/care/SavedCheckins'
 import { careRequest, monitoringRequest, sessionDenied } from './api/client'
 import type { CareCase, Session, SessionDenied } from './api/client'
 import { monitoringLabel, monitoringList, monitoringQuestions, validMonitoring } from './api/monitoring'
@@ -74,6 +75,7 @@ export function MonitoringPanel({ session, end }: { session: Session; end: Sessi
   }
   if (urgent) return <section className="chat-urgent"><h2>Urgent help</h2><p>{emergencyGuidance}</p></section>
   return <section className="monitoring" aria-label="Synthetic follow-ups"><h2>Synthetic follow-ups and reminders</h2><strong>{monitoringLabel}</strong><p>In-app simulations only; no SMS, email or push. Missed check-ins never imply recovery. No automatic treatment changes or validated clinical assessment.</p>
+    {session.retained_sources_enabled && session.account.role === 'patient' && <SavedCheckins session={session} end={end} />}
     {error && <p role="alert">{error}</p>}{!data ? <p>Checking monitoring authorization…</p> : <>{data.authorization_unavailable && <p>Some plans are paused or unavailable because current authorization could not be established.</p>}{!data.plans.length && <p>No authorized follow-up plans. The assigned doctor must define a plan for an exact released fictional case.</p>}{data.plans.map(v => <FollowupPlan key={v.plan.id} session={session} end={end} value={v} busy={busy} perform={perform} emergency={text => { setUrgent(true); setData(null); void monitoringRequest(session, '/emergency', AbortSignal.timeout(2000), { message: text }).catch(() => {}); window.dispatchEvent(new CustomEvent('ezcare:case-emergency', { detail: text })) }} />)}</>}
   </section>
 }

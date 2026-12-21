@@ -1,5 +1,17 @@
 # EzCare — Development Roadmap
-**Version:** 1.1 draft | **Updated:** 2026-12-18
+**Version:** 1.1 draft | **Updated:** 2026-12-21
+
+## Phase E update — 2026-12-21
+
+Integrated the existing responsive UI, genuine local Auth/MFA, consented SQL
+history/facts, retained exact patient-to-doctor source handoff, review/delivery,
+appointment reauthorization and monitoring continuity. Actual care/role/restart
+journeys and newly approved live 20B execution passed; appointment discovery,
+booking, rescheduling and cancellation
+also passed through the browser. [Evidence, setup and limits](PHASE_E.md).
+The live receipt is sealed. Clinical/security release gates and complete deferred
+backlogs remain. Phase F and model training have not begun; no commit or push.
+Earlier entries below are historical; original version numbering is unchanged.
 
 ## Phase D update - 2026-12-18
 
@@ -20,7 +32,7 @@ The owner authorizes Phase A2 and Phase B from Core `9b5714bf175b2e0edf295bd2d77
 | **Phase B** | Incremental architecture/codebase cleanup across the independent Core, Gateway and Model repositories; implementation and focused checks complete. [Folder structure and verification](PHASE_B.md). |
 | Phase C | Complete: actual bounded Groq integration and private synthetic demonstration. |
 | Phase D | Implemented: permission-scoped real references, OCR/workflow/discovery/reliability improvements; explicit remaining limits. |
-| Phase E | Complete UI/UX polish; component boundaries prepared, redesign not started. |
+| Phase E | Implemented for owner review: genuine Auth, persistent records, responsive UI and care/role/appointment/restart/live demonstrations. [Setup/results](PHASE_E.md). |
 | Phase F | Comprehensive testing, evaluation and optimization; not started. |
 | V0.7 | Medical model training and integration; no training authorized by A2/B. |
 | V1.0 | Open-source reference release, preserving the original release gates. |

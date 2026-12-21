@@ -30,6 +30,13 @@ async def create(request: Request, caller: Verified):
     return await service(request).create(caller, await _read(request, CreatePlan))
 
 
+@router.get("/history")
+async def history(request: Request, caller: Verified):
+    from ..monitoring.history import patient_history
+
+    return await patient_history(service(request), caller)
+
+
 @router.get("/appointment-targets")
 async def targets(request: Request, caller: Verified):
     return await service(request).appointment_targets(caller)

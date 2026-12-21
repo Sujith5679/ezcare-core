@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #15382e;
-  --color-muted: #42574e;
-  --color-paper: #f9f8f3;
-  --color-line: #d6ddd0;
-  --color-green: #164d3e;
-  --color-mint: #e7f0e4;
+  --color-ink: #193e3d;
+  --color-muted: #556b6b;
+  --color-paper: #fafaf7;
+  --color-line: #dce5e2;
+  --color-green: #10665f;
+  --color-mint: #e8f3ef;
 }
 
 :root { color-scheme: light; }

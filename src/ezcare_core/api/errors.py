@@ -1,6 +1,7 @@
 """Public API errors and request logging without request content."""
 
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from enum import Enum
 from uuid import uuid4
@@ -33,6 +34,7 @@ class ServiceError(Exception):
 
 
 async def service_error(_request: Request, exception: ServiceError) -> JSONResponse:
+    _request.state.failure_code = exception.failure.name
     status, detail = exception.failure.value
     return JSONResponse(
         {"code": exception.failure.name.lower(), "detail": detail}, status_code=status
@@ -43,6 +45,7 @@ async def log_request(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     request_id = str(uuid4())
+    started = time.monotonic()
     try:
         response = await call_next(request)
     except Exception:
@@ -52,7 +55,19 @@ async def log_request(
     response.headers["Cache-Control"] = "no-store"
     status_code = response.status_code
     level = logging.ERROR if status_code >= 500 else logging.INFO
-    logger.log(level, "request_completed request_id=%s status=%d", request_id, status_code)
+    # Only the registered route template is logged, never the raw URL, query,
+    # identifiers, request content or credentials.
+    route = getattr(request.scope.get("route"), "path", "")
+    route = route if route.startswith("/api/v1/") else "unmatched"
+    logger.log(
+        level,
+        "request_completed request_id=%s status=%d route=%s elapsed_ms=%d failure=%s",
+        request_id,
+        status_code,
+        route,
+        round((time.monotonic() - started) * 1000),
+        getattr(request.state, "failure_code", "none"),
+    )
     return response
 
 

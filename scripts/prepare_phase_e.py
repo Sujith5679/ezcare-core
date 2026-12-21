@@ -1,0 +1,331 @@
+"""Additive local Auth stack, cached pinned images only; never reset existing storage.
+
+Dedicated development volumes. SQL/Auth/container logs are disabled before first boot.
+Credentials stay in ignored local-data; API and inbox bind IPv4 loopback only.
+"""
+
+import hashlib
+import ipaddress
+import json
+import secrets
+import subprocess
+import time
+from pathlib import Path
+
+from cryptography.hazmat.primitives.asymmetric import ec
+from jwt.algorithms import ECAlgorithm
+
+ROOT = Path(__file__).resolve().parents[1]
+HOME = ROOT / "local-data/phase-e"
+DOCKER = ("docker", "--context", "desktop-linux")
+NETWORK = "ezcare-e-local"
+DB = "ezcare-e-db"
+LABEL = "org.ezcare.phase=e"
+
+
+def run(*args, data=None):
+    r = subprocess.run((*DOCKER, *args), input=data, capture_output=True, timeout=60)
+    if r.returncode:
+        raise RuntimeError(
+            "Local Phase E operation failed; credential-bearing diagnostics suppressed."
+        )
+    return r.stdout
+
+
+def sql(text):
+    return run(
+        "exec",
+        "-i",
+        "--user",
+        "postgres",
+        DB,
+        "psql",
+        "-XqwAt",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "supabase_admin",
+        "-d",
+        "postgres",
+        "-f",
+        "-",
+        data=text.encode(),
+    )
+
+
+def inspect(name):
+    r = subprocess.run((*DOCKER, "container", "inspect", name), capture_output=True, timeout=10)
+    return json.loads(r.stdout)[0] if not r.returncode else None
+
+
+def address(name):
+    value = inspect(name)
+    if not value or value["Config"]["Labels"].get("org.ezcare.phase") != "e":
+        raise RuntimeError("Untrusted local service")
+    ip = value["NetworkSettings"]["Networks"][NETWORK]["IPAddress"]
+    if not ipaddress.ip_address(ip).is_private:
+        raise RuntimeError("Private service required")
+    return ip
+
+
+def container(name, image, *, env=None, ports=(), volumes=(), command=(), entrypoint=None):
+    old = inspect(name)
+    if old:
+        if (
+            old["Config"]["Labels"].get("org.ezcare.phase") != "e"
+            or old["Config"]["Image"] != image
+            or old["HostConfig"]["LogConfig"]["Type"] != "none"
+        ):
+            raise RuntimeError("Unexpected existing container; retained without mutation.")
+        for binding in (old["HostConfig"].get("PortBindings") or {}).values():
+            if any(p["HostIp"] != "127.0.0.1" for p in binding):
+                raise RuntimeError("Non-loopback binding rejected.")
+        actual_env = dict(v.split("=", 1) for v in old["Config"]["Env"])
+        if (
+            old["HostConfig"]["NetworkMode"] != NETWORK
+            or env
+            and any(actual_env.get(k) != str(v) for k, v in env.items())
+            or name == "ezcare-e-templates"
+            and old["Config"]["Cmd"] != list(command)
+        ):
+            # Only this labelled container is replaced. Named volumes and every
+            # database record remain; no -v, reset, prune or image download.
+            run("stop", name)
+            run("rm", name)
+        else:
+            if not old["State"]["Running"]:
+                run("start", name)
+            return
+    args = [
+        "run",
+        "-d",
+        "--pull=never",
+        "--name",
+        name,
+        "--label",
+        LABEL,
+        "--network",
+        NETWORK,
+        "--log-driver",
+        "none",
+        "--restart",
+        "unless-stopped",
+    ]
+    if env:
+        path = HOME / f"{name}.env"
+        path.write_text("".join(f"{k}={v}\n" for k, v in env.items()), encoding="utf-8")
+        args += ["--env-file", str(path)]
+    for port in ports:
+        args += ["-p", port]
+    for volume in volumes:
+        args += ["-v", volume]
+    if entrypoint:
+        args += ["--entrypoint", entrypoint]
+    run(*args, image, *command)
+
+
+def main():
+    HOME.mkdir(parents=True, exist_ok=True)
+    pins = json.loads((ROOT / "supabase/images.lock.json").read_text())
+    # Inspect every required image first: no automatic pull or package download.
+    for key in ("db", "auth", "rest", "inbucket", "kong"):
+        run("image", "inspect", pins[key])
+    path = HOME / "credentials.json"
+    if not path.exists():
+        jwk = json.loads(ECAlgorithm.to_jwk(ec.generate_private_key(ec.SECP256R1())))
+        jwk.update(kid=secrets.token_hex(16), alg="ES256", use="sig", key_ops=["sign", "verify"])
+        path.write_text(
+            json.dumps(
+                {
+                    "db": secrets.token_hex(32),
+                    "auth": secrets.token_hex(32),
+                    "rest": secrets.token_hex(32),
+                    "legacy": secrets.token_hex(32),
+                    "publishable": "sb_publishable_" + secrets.token_urlsafe(24),
+                    "jwk": jwk,
+                }
+            ),
+            encoding="utf-8",
+        )
+    cfg = json.loads(path.read_text())
+    exists = subprocess.run(
+        (*DOCKER, "network", "inspect", NETWORK), capture_output=True, timeout=10
+    )
+    if exists.returncode:
+        run("network", "create", "--internal", "--label", LABEL, NETWORK)
+    elif json.loads(exists.stdout)[0].get("Labels", {}).get(
+        "org.ezcare.phase"
+    ) != "e" or not json.loads(exists.stdout)[0].get("Internal"):
+        raise RuntimeError("Unexpected network retained.")
+    container(
+        DB,
+        pins["db"],
+        env={"POSTGRES_PASSWORD": cfg["db"], "POSTGRES_DB": "postgres"},
+        volumes=[f"{DB}:/var/lib/postgresql/data"],
+        command=[
+            "postgres",
+            "-c",
+            "listen_addresses=*",
+            "-c",
+            "log_statement=none",
+            "-c",
+            "log_min_error_statement=panic",
+            "-c",
+            "log_parameter_max_length=0",
+            "-c",
+            "log_parameter_max_length_on_error=0",
+            "-c",
+            "log_min_duration_statement=-1",
+            "-c",
+            "pg_stat_statements.track=none",
+        ],
+    )
+    deadline = time.monotonic() + 45
+    while True:
+        try:
+            sql("select 1;")
+            break
+        except RuntimeError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(1)
+    sql(
+        f"alter role supabase_auth_admin password '{cfg['auth']}'; alter role authenticator password '{cfg['rest']}'; alter database postgres set ezcare.auth_issuer = 'http://127.0.0.1:55325/auth/v1'; alter database postgres set pg_stat_statements.track = 'none';"
+    )
+    # Restrict the private bridge to SCRAM; local Docker administration is trusted.
+    run(
+        "exec",
+        "--user",
+        "postgres",
+        DB,
+        "sh",
+        "-ec",
+        "printf '%s\\n' 'local all /^ezcare_(operator|verifier)_ reject' 'local all all trust' 'host all all 0.0.0.0/0 scram-sha-256' 'host all all ::/0 scram-sha-256' > /var/lib/postgresql/data/pg_hba.conf",
+    )
+    sql("select pg_reload_conf();")
+    container(
+        "ezcare-e-mail",
+        pins["inbucket"],
+        env={
+            "MP_SMTP_BIND_ADDR": "0.0.0.0:1025",
+            "MP_UI_BIND_ADDR": "0.0.0.0:8025",
+            "MP_DATABASE": "/data/mail.db",
+            "MP_MAX_MESSAGES": "100",
+        },
+        ports=["127.0.0.1:55324:8025"],
+        volumes=["ezcare-e-mail:/data"],
+    )
+    templates = HOME / "templates"
+    templates.mkdir(exist_ok=True)
+    (templates / "otp.html").write_text(
+        "<h1>EzCare local sandbox</h1><p>Your verification code: <strong>{{ .Token }}</strong></p><p>Fictional identities only. This email is retained only in the local development inbox.</p>",
+        encoding="utf-8",
+    )
+    (templates / "nginx.conf").write_text(
+        "pid /tmp/nginx.pid; error_log /dev/null; events {} http { access_log off; server { listen 8080; location / { root /templates; } } }",
+        encoding="utf-8",
+    )
+    container(
+        "ezcare-e-templates",
+        pins["kong"],
+        volumes=[f"{templates}:/templates:ro"],
+        entrypoint="/usr/local/openresty/nginx/sbin/nginx",
+        command=["-p", "/tmp/", "-c", "/templates/nginx.conf", "-g", "daemon off;"],
+    )
+    db_ip, mail_ip, template_ip = (
+        address(DB),
+        address("ezcare-e-mail"),
+        address("ezcare-e-templates"),
+    )
+    env = {
+        "GOTRUE_API_HOST": "0.0.0.0",
+        "GOTRUE_API_PORT": "9999",
+        "API_EXTERNAL_URL": "http://127.0.0.1:55325",
+        "GOTRUE_DB_DRIVER": "postgres",
+        "GOTRUE_DB_DATABASE_URL": f"postgres://supabase_auth_admin:{cfg['auth']}@{db_ip}:5432/postgres?sslmode=disable",
+        "GOTRUE_SITE_URL": "http://127.0.0.1:5173",
+        "GOTRUE_JWT_ISSUER": "http://127.0.0.1:55325/auth/v1",
+        "GOTRUE_JWT_AUD": "authenticated",
+        "GOTRUE_JWT_EXP": "600",
+        "GOTRUE_JWT_SECRET": cfg["legacy"],
+        "GOTRUE_JWT_KEYS": json.dumps([cfg["jwk"]], separators=(",", ":")),
+        "GOTRUE_JWT_DEFAULT_GROUP_NAME": "authenticated",
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED": "true",
+        "GOTRUE_MAILER_AUTOCONFIRM": "false",
+        "GOTRUE_MAILER_OTP_LENGTH": "6",
+        "GOTRUE_MAILER_OTP_EXP": "600",
+        "GOTRUE_SMTP_HOST": mail_ip,
+        "GOTRUE_SMTP_PORT": "1025",
+        "GOTRUE_SMTP_ADMIN_EMAIL": "noreply@example.test",
+        "GOTRUE_SMTP_SENDER_NAME": "EzCare local sandbox",
+        "GOTRUE_SMTP_MAX_FREQUENCY": "1s",
+        "GOTRUE_LOG_LEVEL": "error",
+        "GOTRUE_MFA_TOTP_ENROLL_ENABLED": "true",
+        "GOTRUE_MFA_TOTP_VERIFY_ENABLED": "true",
+        "GOTRUE_RATE_LIMIT_EMAIL_SENT": "100",
+        "GOTRUE_MAILER_TEMPLATES_CONFIRMATION": f"http://{template_ip}:8080/otp.html",
+        "GOTRUE_MAILER_TEMPLATES_MAGIC_LINK": f"http://{template_ip}:8080/otp.html",
+    }
+    container("ezcare-e-auth", pins["auth"], env=env, ports=["127.0.0.1:55325:9999"])
+    # Auth owns its migrations. Wait for actual schema readiness before Core's
+    # original additive migrations; no direct Auth user/factor/session insertion.
+    deadline = time.monotonic() + 45
+    while sql("select to_regclass('auth.mfa_factors') is not null;").strip() != b"t":
+        if time.monotonic() > deadline:
+            raise RuntimeError("Auth schema unavailable; no synthetic success.")
+        time.sleep(1)
+    sql(
+        "create schema if not exists ezcare_e_setup; create table if not exists ezcare_e_setup.migrations(name text primary key,sha text not null);"
+    )
+    for file in [
+        *sorted((ROOT / "supabase/migrations").glob("20261207*.sql")),
+        ROOT / "supabase/development/accounts_e.sql",
+    ]:
+        source = file.read_text(encoding="utf-8")
+        sha = hashlib.sha256(source.encode()).hexdigest()
+        old = (
+            sql(f"select sha from ezcare_e_setup.migrations where name='{file.name}';")
+            .strip()
+            .decode()
+        )
+        if old and old != sha:
+            raise RuntimeError("Historical migration changed; no reset.")
+        if not old:
+            sql(
+                "begin;\n"
+                + source
+                + f"\ninsert into ezcare_e_setup.migrations values('{file.name}','{sha}'); commit;"
+            )
+    operators = HOME / "operators.json"
+    if not operators.exists():
+        operators.write_text(
+            json.dumps({"operator": secrets.token_hex(32), "verifier": secrets.token_hex(32)}),
+            encoding="utf-8",
+        )
+    ops = json.loads(operators.read_text(encoding="utf-8"))
+    sql(
+        "do $$ begin if not exists(select 1 from pg_roles where rolname='ezcare_operator_phase_e') then create role ezcare_operator_phase_e login inherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls; end if; if not exists(select 1 from pg_roles where rolname='ezcare_verifier_phase_e') then create role ezcare_verifier_phase_e login inherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls; end if; end $$;"
+        + f"alter role ezcare_operator_phase_e password '{ops['operator']}'; alter role ezcare_verifier_phase_e password '{ops['verifier']}'; grant ezcare_operator to ezcare_operator_phase_e; grant ezcare_proof_executor to ezcare_verifier_phase_e;"
+    )
+    public = {k: v for k, v in cfg["jwk"].items() if k != "d"}
+    public["key_ops"] = ["verify"]
+    container(
+        "ezcare-e-rest",
+        pins["rest"],
+        env={
+            "PGRST_DB_URI": f"postgres://authenticator:{cfg['rest']}@{db_ip}:5432/postgres?sslmode=disable",
+            "PGRST_DB_SCHEMAS": "app_api",
+            "PGRST_DB_ANON_ROLE": "anon",
+            "PGRST_JWT_SECRET": json.dumps({"keys": [public]}, separators=(",", ":")),
+            "PGRST_DB_MAX_ROWS": "100",
+            "PGRST_LOG_LEVEL": "crit",
+        },
+        ports=["127.0.0.1:55326:3000"],
+    )
+    print(
+        "Local Supabase Auth/PostgreSQL ready. Mail inbox http://127.0.0.1:55324. Existing volumes retained; no downloads."
+    )
+
+
+if __name__ == "__main__":
+    main()

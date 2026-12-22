@@ -1,5 +1,17 @@
 # EzCare Core V0.1 database design
 
+## Phase F additive archive consent lifecycle
+
+Receipt-pinned `conversations_f.sql` adds explicit optional automatic saving,
+separate consent revisions and bounded deletion tombstones. Defaults remain off;
+server-owned exact conversation/revision and consent epoch are required. No raw
+client transcript ingestion or restoration of clinical action capabilities.
+`conversations_f_family.sql` adds restrictive forced-RLS parent-consent checks and
+an atomic family-withdrawal trigger: disable archive/autosave, advance epoch and
+erase saved conversations. Regrant never revives history. API authorization checks
+the same current parent profile consent before and after reads. No broad staff
+or caregiver archive grants. [Actual reproduction and verification](PHASE_F.md).
+
 ## Phase E additive local integration
 
 The dedicated isolated Auth stack reuses original migrations/RPCs and cached image

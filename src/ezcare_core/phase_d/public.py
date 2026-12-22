@@ -3,6 +3,7 @@
 import asyncio
 import json
 import time
+from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx2 as httpx
@@ -42,7 +43,7 @@ class PublicSources:
             if "rxnav" not in r["url"]
         )
 
-    async def fetch(self, url, query=None, *, form=None, limit=1024**2):
+    async def fetch(self, url, query=None, *, form=None, limit=1024**2, accept=None):
         async with self.lock:
             policy = self.authorization.policy["public_network"]
             row = next((r for r in policy["requests"] if r["url"] == url), None)
@@ -54,6 +55,7 @@ class PublicSources:
                         r
                         for r in self.authorization.read()["public_requests"]
                         if r["url"].endswith("/robots.txt")
+                        and urlsplit(r["url"]).hostname == urlsplit(url).hostname
                     ),
                     {},
                 )
@@ -72,17 +74,20 @@ class PublicSources:
             status = "unknown"
             http_status = None
             try:
-                async with httpx.AsyncClient(
-                    transport=self.transport,
-                    follow_redirects=False,
-                    trust_env=False,
-                    timeout=httpx.Timeout(15, connect=5),
-                    headers={
-                        "User-Agent": UA,
-                        "Accept": "application/json,application/pdf,text/plain",
-                        "Accept-Encoding": "identity",
-                    },
-                ) as client:
+                async with (
+                    asyncio.timeout(policy.get("timeout_seconds", 15)),
+                    httpx.AsyncClient(
+                        transport=self.transport,
+                        follow_redirects=False,
+                        trust_env=False,
+                        timeout=httpx.Timeout(15, connect=5),
+                        headers={
+                            "User-Agent": UA,
+                            "Accept": accept or "application/json,application/pdf,text/plain",
+                            "Accept-Encoding": "identity",
+                        },
+                    ) as client,
+                ):
                     async with client.stream(row["method"], url, data=form) as response:
                         http_status = response.status_code
                         if response.status_code == 404 and url.endswith("robots.txt"):
@@ -97,6 +102,12 @@ class PublicSources:
                                 else "http_error"
                             )
                             raise ValueError("Public provider returned " + status)
+                        if response.headers.get("content-encoding", "identity").lower() not in {
+                            "identity",
+                            "",
+                        }:
+                            status = "encoded_response_held"
+                            raise ValueError("Unexpected encoded public response")
                         body = bytearray()
                         async for chunk in response.aiter_bytes():
                             size += len(chunk)
@@ -115,17 +126,22 @@ class PublicSources:
                                 raise ValueError("Unrecognized robots content")
                             robots = RobotFileParser(url)
                             robots.parse(bytes(body).decode("utf-8").splitlines())
-                            target = next(
+                            targets = [
                                 r["url"]
                                 for r in policy["requests"]
-                                if r.get("only_if_robots_permits")
-                            )
-                            if body and not robots.can_fetch(UA, target):
+                                if urlsplit(r["url"]).hostname == urlsplit(url).hostname
+                                and (
+                                    r.get("only_if_robots_permits")
+                                    or r.get("require_current_robots")
+                                    or r.get("require_current_robots_and_rights")
+                                )
+                            ]
+                            if body and any(not robots.can_fetch(UA, target) for target in targets):
                                 status = "robots_denied"
                                 raise ValueError("Robots disallows official document")
                             status = "robots_allowed"
                         return bytes(body)
-            except httpx.TimeoutException:
+            except (httpx.TimeoutException, TimeoutError):
                 status = "timeout"
                 raise ValueError("Public provider timeout") from None
             except httpx.HTTPError as error:

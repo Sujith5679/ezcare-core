@@ -235,7 +235,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
   }
 
   return <WorkspaceLayout role={session.account.role} path="/chat" go={go} profileReady={!staff}
-    sidebar={session.account.role === 'patient' && history?.conversation_archive_enabled && <ConversationHistory key={`${session.account.account_id}:${session.family_context}`} session={session} revision={history.revision} end={end} />}>
+    sidebar={session.account.role === 'patient' && history?.conversation_archive_enabled && <ConversationHistory key={`${session.account.account_id}:${session.family_context}`} session={session} revision={history.revision} conversationId={history.conversation_id} end={end} />}>
     <section className="panel chat-panel" aria-labelledby="chat-title">
       {history?.inference_mode === 'live_groq' && <p role="status">Live Groq enabled for this private synthetic session. Individual tasks can abstain or fall back deterministically. {history.knowledge_origin === 'permitted_sources' ? 'Permitted medical education sources; not clinically validated.' : 'Evidence is fictional; no clinical use.'}</p>}
       {history?.knowledge_origin === 'permitted_sources' && <p role="status">Permitted medical references · local retrieval. Source text is shared with a model only under separate authorization. No patient clinical use.</p>}

@@ -28,14 +28,24 @@ HOME = ROOT / "local-data/phase-e"
 
 
 def main(
-    public_only=False, runtime=None, roles_only=False, care_only=False, appointments_only=False
+    public_only=False,
+    runtime=None,
+    roles_only=False,
+    care_only=False,
+    appointments_only=False,
+    app_factory=None,
+    phase_f_checks=False,
 ):
     for port in (8000, 5173, 9236):
         with socket.socket() as s:
             s.bind(("127.0.0.1", port))
     server = uvicorn.Server(
         uvicorn.Config(
-            application(runtime), host="127.0.0.1", port=8000, access_log=False, log_level="error"
+            app_factory(runtime) if app_factory else application(runtime),
+            host="127.0.0.1",
+            port=8000,
+            access_log=False,
+            log_level="error",
         )
     )
     thread = threading.Thread(target=lambda: asyncio.run(server.serve()), daemon=True)
@@ -157,6 +167,9 @@ def main(
                 )
 
             wait("document.body?.innerText.includes('Healthcare feels better')")
+            results["public_navigation_timing"] = evaluate(
+                "(()=>{const n=performance.getEntriesByType('navigation')[0];return n?{n:1,dom_content_loaded_ms:Math.round(n.domContentLoadedEventEnd),load_event_ms:Math.round(n.loadEventEnd),transfer_bytes:n.transferSize,conditions:'Loopback production preview, headless Edge; one descriptive navigation, not a load benchmark'}:null})()"
+            )
 
             def public_offline():
                 wait("!!navigator.serviceWorker.controller")
@@ -234,8 +247,8 @@ def main(
                 print(json.dumps(results), flush=True)
                 command("Browser.close")
                 return
-            screenshot(ROOT / "docs/images/phase-e-landing-desktop.png", 1440, 1000)
-            screenshot(ROOT / "docs/images/phase-e-landing-mobile.png", 390, 844, True)
+            screenshot(HOME / "landing-desktop.png", 1440, 1000)
+            screenshot(HOME / "landing-mobile.png", 390, 844, True)
             command(
                 "Emulation.setDeviceMetricsOverride",
                 {"width": 1440, "height": 1000, "deviceScaleFactor": 1, "mobile": False},
@@ -244,7 +257,7 @@ def main(
             wait("document.body.innerText.includes('Welcome to EzCare.')")
             email = (
                 f"phasee.browser.{uuid4().hex[:8]}@example.test"
-                if care_only
+                if care_only or phase_f_checks
                 else "phasee.browser@example.test"
             )
             fill("#email", email)
@@ -353,6 +366,54 @@ def main(
             click("Save conversation")
             wait("document.body.innerText.includes('Conversation saved to PostgreSQL.')")
             results["genuine_browser_auth_history"] = True
+            if phase_f_checks:
+                # Native keyboard activation of explicit optional persistence.
+                evaluate(
+                    "document.querySelectorAll('.conversation-library input[type=checkbox]')[1].focus()"
+                )
+                command(
+                    "Input.dispatchKeyEvent",
+                    {"type": "keyDown", "key": " ", "code": "Space", "windowsVirtualKeyCode": 32},
+                )
+                command(
+                    "Input.dispatchKeyEvent",
+                    {"type": "keyUp", "key": " ", "code": "Space", "windowsVirtualKeyCode": 32},
+                )
+                wait(
+                    "document.body.innerText.includes('Conversation automatically saved to PostgreSQL.')"
+                )
+                assert evaluate(
+                    "document.querySelectorAll('.conversation-library input[type=checkbox]')[1].checked"
+                )
+                results["keyboard_explicit_autosave"] = True
+                wait(
+                    "!!document.querySelector('.conversation-items button') && !document.querySelector('.conversation-items button').disabled"
+                )
+                evaluate("document.querySelector('.conversation-items button').click()")
+                wait("document.querySelector('.conversation-library .archive-dialog')?.open")
+                assert evaluate(
+                    "document.querySelector('.conversation-library .archive-dialog').contains(document.activeElement)"
+                )
+                command(
+                    "Input.dispatchKeyEvent",
+                    {
+                        "type": "keyDown",
+                        "key": "Escape",
+                        "code": "Escape",
+                        "windowsVirtualKeyCode": 27,
+                    },
+                )
+                command(
+                    "Input.dispatchKeyEvent",
+                    {
+                        "type": "keyUp",
+                        "key": "Escape",
+                        "code": "Escape",
+                        "windowsVirtualKeyCode": 27,
+                    },
+                )
+                wait("!document.querySelector('.conversation-library .archive-dialog')?.open")
+                results["archive_modal_keyboard_focus_and_escape"] = True
             if care_only:
                 wait("!!document.querySelector('[aria-label=\"Medical record set\"]')")
                 existing = evaluate(
@@ -638,6 +699,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--public-only", action="store_true")
     parser.add_argument("--live-authorization")
+    parser.add_argument("--phase-f-checks", action="store_true")
     parser.add_argument("--free-tier-confirmed", action="store_true")
     parser.add_argument("--roles-only", action="store_true")
     parser.add_argument("--care-only", action="store_true")
@@ -656,4 +718,5 @@ if __name__ == "__main__":
         roles_only=args.roles_only,
         care_only=args.care_only,
         appointments_only=args.appointments_only,
+        phase_f_checks=args.phase_f_checks,
     )

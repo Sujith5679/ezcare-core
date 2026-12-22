@@ -27,6 +27,13 @@ class Consent(Input):
 
 class Save(Input):
     epoch: int = Field(ge=0, strict=True)
+    conversation_id: UUID | None = None
+    revision: int | None = Field(default=None, ge=0, strict=True)
+    automatic: bool = Field(default=False, strict=True)
+
+
+class Automatic(Consent):
+    confirmed: bool = Field(strict=True)
 
 
 class Rename(Input):
@@ -49,7 +56,27 @@ async def consent(request: Request, caller: Verified):
 
 @router.post("/save")
 async def save(request: Request, caller: Verified):
-    return await service(request).save(caller, (await _read(request, Save)).epoch)
+    body = await _read(request, Save)
+    if (
+        (body.conversation_id is None) != (body.revision is None)
+        or body.automatic
+        and body.conversation_id is None
+    ):
+        raise ServiceError(Failure.INVALID)
+    return await service(request).save(
+        caller,
+        body.epoch,
+        conversation_id=body.conversation_id,
+        revision=body.revision,
+        automatic=body.automatic,
+    )
+
+
+@router.post("/automatic")
+async def automatic(request: Request, caller: Verified):
+    return await service(request).call(
+        caller, "automatic", (await _read(request, Automatic)).model_dump()
+    )
 
 
 @router.get("/{identity}")

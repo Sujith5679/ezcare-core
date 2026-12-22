@@ -44,6 +44,10 @@ class _Reader:
     def close(self):
         pass
 
+    def flush(self):
+        # HTTPResponse owns this read-only facade, not the persistent pipe.
+        pass
+
 
 class DockerLocalTransport(httpx2.AsyncBaseTransport):
     def __init__(self):
@@ -99,7 +103,7 @@ class DockerLocalTransport(httpx2.AsyncBaseTransport):
             + "\r\n"
         ).encode() + data
 
-        def exchange():
+        def exchange(deadline):
             # Same trusted-host boundary as the existing socket-only stores.
             # Verify the pinned container and internal network for this client.
             with self.verify_lock:
@@ -137,7 +141,7 @@ class DockerLocalTransport(httpx2.AsyncBaseTransport):
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                 )
-            timer = threading.Timer(12, process.kill)
+            timer = threading.Timer(max(0.01, deadline - time.monotonic()), process.kill)
             timer.daemon = True
             timer.start()
             try:
@@ -183,7 +187,16 @@ class DockerLocalTransport(httpx2.AsyncBaseTransport):
 
             def serial_exchange():
                 with self.connection_locks[request.url.port]:
-                    return exchange()
+                    deadline = time.monotonic() + 12
+                    try:
+                        return exchange(deadline)
+                    except (BrokenPipeError, ConnectionResetError, http.client.RemoteDisconnected):
+                        # A local read can safely reconnect once after an empty
+                        # connection failure. Never replay POST/PUT/DELETE or a
+                        # malformed response; retain one shared wire deadline.
+                        if request.method != "GET" or time.monotonic() >= deadline:
+                            raise
+                        return exchange(deadline)
 
             task = asyncio.create_task(asyncio.to_thread(serial_exchange))
             try:

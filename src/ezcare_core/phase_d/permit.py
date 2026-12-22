@@ -25,11 +25,15 @@ def manifest():
 
 
 class Permit:
-    def __init__(self, authorization, *, home=HOME, root=None):
-        if authorization != PIN:
+    pin = PIN
+    load_policy = staticmethod(manifest)
+    default_home = HOME
+
+    def __init__(self, authorization, *, home=None, root=None):
+        if authorization != self.pin:
             raise PermissionError("Exact bounded Phase D authorization required.")
-        self.policy = manifest()
-        self.home = Path(home)
+        self.policy = self.load_policy()
+        self.home = Path(home or self.default_home)
         self.root = Path(root or PROJECT_ROOT / "data").resolve()
         self.home.mkdir(parents=True, exist_ok=True)
         self.path = self.home / "operations.json"
@@ -37,7 +41,13 @@ class Permit:
         with self.lock:
             if not self.path.exists():
                 self.save(
-                    dict(pin=PIN, expires=None, local_queries=0, public_requests=[], public_bytes=0)
+                    dict(
+                        pin=self.pin,
+                        expires=None,
+                        local_queries=0,
+                        public_requests=[],
+                        public_bytes=0,
+                    )
                 )
 
     def read(self):
@@ -49,9 +59,13 @@ class Permit:
         temp.replace(self.path)
 
     def check(self):
-        manifest()
+        self.load_policy()
         data = self.read()
-        if data["pin"] != PIN or (data["expires"] is not None and time.time() >= data["expires"]):
+        if (
+            data["pin"] != self.pin
+            or data.get("closed")
+            or (data["expires"] is not None and time.time() >= data["expires"])
+        ):
             raise PermissionError("Phase D execution permit expired.")
         return data
 

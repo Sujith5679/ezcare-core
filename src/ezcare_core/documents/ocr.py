@@ -19,6 +19,46 @@ from pathlib import Path
 from typing import Protocol
 
 
+def table_groups(groups):
+    """Split repeated complete headers only across an empty geometric gutter."""
+    cuts = []
+    for words in groups.values():
+        ordered = sorted(words, key=lambda w: int(w["left"]))
+        heads = [
+            i
+            for i, w in enumerate(ordered)
+            if w["text"].casefold() in {"test", "analyte", "जांच", "परीक्षण"}
+        ]
+        for a, b in zip(heads, heads[1:], strict=False):
+            labels = {w["text"].casefold() for w in ordered[a:b]}
+            if not labels.intersection({"result", "value", "परिणाम"}) or not labels.intersection(
+                {"unit", "units", "इकाई"}
+            ):
+                continue
+            left = int(ordered[b - 1]["left"]) + int(ordered[b - 1]["width"])
+            right = int(ordered[b]["left"])
+            if right - left >= 40:
+                cuts.append((left + right) / 2)
+    cuts = sorted(set(cuts))[:2]
+    cuts = [
+        cut
+        for cut in cuts
+        if not any(
+            int(w["left"]) < cut < int(w["left"]) + int(w["width"])
+            for words in groups.values()
+            for w in words
+        )
+    ]
+    if not cuts:
+        return groups, False
+    split = defaultdict(list)
+    for key, words in groups.items():
+        for word in words:
+            column = sum(int(word["left"]) >= cut for cut in cuts)
+            split[(column, *key)].append(word)
+    return dict(sorted(split.items())), True
+
+
 class OCRAdapter(Protocol):
     def image(self, image, number: int) -> dict: ...
 
@@ -48,12 +88,12 @@ class TesseractOCR:
             raise ValueError("OCR language not allowlisted")
         self.environment = {**os.environ, "OMP_THREAD_LIMIT": "1", "OMP_NUM_THREADS": "1"}
 
-    def run(self, image, *options):
+    def run(self, image, *options, timeout=8):
         result = subprocess.run(
             [str(self.binary), str(image), "stdout", *options],
             env=self.environment,
             capture_output=True,
-            timeout=8,
+            timeout=timeout,
             check=False,
         )
         if result.returncode or len(result.stdout) > 1_200_000:
@@ -72,6 +112,7 @@ class TesseractOCR:
             raise ValueError("Image dimension limit")
         original = (width, height)
         rotation = 0
+        orientation_probe = False
         skew = 0.0
         with tempfile.TemporaryDirectory(prefix="ocr-", dir=temp_parent) as home:
             home = Path(home)
@@ -91,6 +132,42 @@ class TesseractOCR:
                     rotation = int(angle[1])
             except (ValueError, subprocess.TimeoutExpired):
                 pass
+            # Short portrait pages can have insufficient OSD text. Compare only
+            # genuine engine word scores across bounded quarter-turn probes;
+            # ambiguous/low-score results leave orientation unchanged.
+            if rotation == 0 and height > width * 1.2:
+                scores = []
+                for candidate in (0, 90, 270):
+                    probe = home / ("probe-" + str(candidate) + ".png")
+                    image.rotate(-candidate, expand=True).save(probe)
+                    try:
+                        data = csv.DictReader(
+                            io.StringIO(
+                                self.run(
+                                    probe, "-l", self.language, "--psm", "11", "tsv", timeout=2
+                                )
+                            ),
+                            delimiter="\t",
+                        )
+                        words = [
+                            r
+                            for r in data
+                            if r.get("level") == "5"
+                            and sum(c.isalpha() for c in r.get("text", "")) >= 2
+                            and 0 <= float(r["conf"]) <= 100
+                        ]
+                        score = (
+                            sum(float(w["conf"]) for w in words) / len(words)
+                            if len(words) >= 4
+                            else 0
+                        )
+                        scores.append((score, candidate))
+                    except (ValueError, subprocess.TimeoutExpired):
+                        scores.append((0, candidate))
+                best = sorted(scores, reverse=True)
+                if best[0][1] and best[0][0] >= 70 and best[0][0] - best[1][0] >= 10:
+                    rotation = best[0][1]
+                    orientation_probe = True
             timings["orientation"] = round((time.monotonic() - started) * 1000, 2)
             before_preprocess = time.monotonic()
             oriented = image.rotate(-rotation, expand=True)
@@ -142,6 +219,7 @@ class TesseractOCR:
                     row
                 )
             timings["recognition"] = round((time.monotonic() - before_recognition) * 1000, 2)
+            groups, split_tables = table_groups(groups)
             lines = []
 
             def back(x, y):
@@ -162,7 +240,8 @@ class TesseractOCR:
                     x, y = original[0] - y, x
                 return max(0, min(original[0], x)), max(0, min(original[1], y))
 
-            for (block, _, _), words in groups.items():
+            for key, words in groups.items():
+                block = key[-3]
                 words.sort(key=lambda w: int(w["left"]))
                 text = ""
                 output = []
@@ -227,6 +306,8 @@ class TesseractOCR:
                     "median_filter",
                     "bounded_deskew",
                     "bounded_small_text_upscale",
+                    *(["bounded_orientation_word_score_probe"] if orientation_probe else []),
+                    *(["repeated_header_gutter_split"] if split_tables else []),
                 ],
                 "timings_ms": timings,
                 "lines": lines,

@@ -20,6 +20,7 @@ def main():
     p.add_argument("--llm-mode", choices=("offline", "live"), default="offline")
     p.add_argument("--live-authorization")
     p.add_argument("--free-tier-confirmed", action="store_true")
+    p.add_argument("--phase-f-authorization")
     args = p.parse_args()
     if args.check:
         from ezcare_core.local_auth import LocalSupabase
@@ -30,12 +31,28 @@ def main():
         )
         return
     environment = dict(os.environ)
+    environment.pop("EZCARE_PHASE_F_AUTHORIZATION", None)
     environment["EZCARE_PHASE_E_MODE"] = args.llm_mode
-    if args.llm_mode == "live":
+    if args.phase_f_authorization:
+        from ezcare_core.phase_f.permit import PIN as PHASE_F_PIN
+
+        if (
+            args.phase_f_authorization != PHASE_F_PIN
+            or args.llm_mode == "live"
+            and not args.free_tier_confirmed
+        ):
+            p.error(
+                "The current exact Phase F permit and free-only confirmation are required for its live mode."
+            )
+        environment["EZCARE_PHASE_F_AUTHORIZATION"] = PHASE_F_PIN
+        environment["EZCARE_PHASE_E_FREE_ONLY"] = "1" if args.free_tier_confirmed else "0"
+    elif args.llm_mode == "live":
         from ezcare_core.phase_e_live import PIN
 
         if args.live_authorization != PIN or not args.free_tier_confirmed:
-            p.error("Live inference requires the new exact Phase E permit and free-only confirmation.")
+            p.error(
+                "Live inference requires the new exact Phase E permit and free-only confirmation."
+            )
         environment["EZCARE_PHASE_E_AUTHORIZATION"] = PIN
         environment["EZCARE_PHASE_E_FREE_ONLY"] = "1"
     frontend = None

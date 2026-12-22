@@ -13,7 +13,7 @@ def deny_network(event, _args):
         raise PermissionError("E5 retrieval is offline.")
 
 
-def main():
+def main(backend_factory=None):
     sys.addaudithook(deny_network)
     root = Path(__file__).resolve().parents[1]
     sys.path.extend((str(root / "src"), str(root / ".venv/Lib/site-packages")))
@@ -47,7 +47,7 @@ def main():
                     raise ValueError("Worker scope changed.")
                 if backend is None:
                     data_root = selected_root
-                    backend = Backend(data_root)
+                    backend = (backend_factory or Backend)(data_root)
                 response = backend.retrieve(request, deadline)
             except TimeoutError:
                 response = Response(outcome="timeout")

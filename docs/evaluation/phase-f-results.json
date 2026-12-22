@@ -1,0 +1,234 @@
+{
+  "acquisition": {
+    "new_books": 0,
+    "new_chapters": 0,
+    "new_chunks": 0,
+    "new_usable_discovery_listings": 0,
+    "paddle": "Metadata only; no runtime/model download or engine comparison",
+    "qualified_new_publications": 0,
+    "source_failures": [
+      "Publisher robots 403, books held",
+      "Overpass status 500; approved query 200 non-JSON",
+      "Delhi robots 403, directory held"
+    ]
+  },
+  "browser_offline": {
+    "actual_patient_ocr": true,
+    "archive_modal_keyboard_focus_and_escape": true,
+    "desktop_mobile_no_overflow": true,
+    "emergency_with_api_stopped": true,
+    "genuine_browser_auth_history": true,
+    "keyboard_explicit_autosave": true,
+    "no_browser_record_or_token_storage": true,
+    "page_refresh_authorized": true,
+    "patient_collection_only_intake": true,
+    "public_only_pwa_cache": true,
+    "pwa_offline_emergency_without_private_records": true
+  },
+  "clinical_fixture_handoff": "running; Auth restored with retained volumes and no downloads",
+  "consolidated_disposition": "1357 passed, one due-time fixture failure; strictly-past timestamp correction, later complete isolated recovery lifecycle passed (196.80 s). Intermediate 409/503 and unavailable-Docker attempts retained.",
+  "core_consolidated": {
+    "errors": "0",
+    "failures": "1",
+    "skipped": "0",
+    "tests": "1358",
+    "time": "2767.894"
+  },
+  "core_revision": "42f12a76799815af11b533d60fbb1b2f38bc14c6",
+  "cost_inr": 0,
+  "default_model": "openai/gpt-oss-20b",
+  "engineering_status": "complete_for_owner_review_with_explicit_limitations",
+  "focused_phase_f_checks": 14,
+  "free_only_basis": "Explicit owner confirmation; no billing-status API proof; no external retries or paid fallback",
+  "frontend_checks": 98,
+  "gateway_checks": 91,
+  "gateway_revision": "2b909dd4770042a90118054a1908a1ede1f1d14b",
+  "genuine_fullstack": {
+    "conditions": "Loopback TestClient -> genuine local Supabase Docker transport and isolated PostgreSQL; serial, n=5 per route; no OTP or model latency is implied.",
+    "external_provider_calls": 0,
+    "genuine_auth_exact_autosave": true,
+    "parent_withdrawal_api_denial_and_no_archive_revival": true,
+    "request_latency": {
+      "/account": {
+        "failures": 0,
+        "n": 5,
+        "p50_ms": 10.73,
+        "p95_method": "nearest_rank; small samples are descriptive only",
+        "p95_ms": 11.76
+      },
+      "/chat": {
+        "failures": 0,
+        "n": 5,
+        "p50_ms": 276.17,
+        "p95_method": "nearest_rank; small samples are descriptive only",
+        "p95_ms": 278.56
+      },
+      "/conversations": {
+        "failures": 0,
+        "n": 5,
+        "p50_ms": 629.4,
+        "p95_method": "nearest_rank; small samples are descriptive only",
+        "p95_ms": 651.4
+      },
+      "/family/state": {
+        "failures": 0,
+        "n": 5,
+        "p50_ms": 134.88,
+        "p95_method": "nearest_rank; small samples are descriptive only",
+        "p95_ms": 146.43
+      }
+    },
+    "synthetic_only": true
+  },
+  "historical_pilot_handoff": "restored_to_initial_stopped_state",
+  "independent_clinical_validation": false,
+  "limitations": [
+    "Independent clinical judgments and calibrated OCR confidence missing",
+    "Historical genuine-Auth RAG deadline unresolved",
+    "Public discovery and book acquisition unavailable",
+    "Paddle/handwriting/additional-language comparison not run",
+    "Single Core worker per fixture; concurrent processes lack shared session capabilities",
+    "Intermittent local Docker/stdio availability errors; fail-closed behavior retained"
+  ],
+  "model_checks": 7,
+  "model_preparation": {
+    "families": 6,
+    "records": 221,
+    "split": {
+      "evaluation": 0,
+      "training": 220,
+      "validation": 1
+    },
+    "training_cleared": 0
+  },
+  "ocr": {
+    "baseline": {
+      "failures": 0,
+      "latency": {
+        "n": 12,
+        "p50_ms": 732.48,
+        "p95_method": "nearest_rank; small samples are descriptive only",
+        "p95_ms": 1032.47
+      },
+      "n_attempts": 12
+    },
+    "clinical_confidence_calibrated": false,
+    "improved": {
+      "failures": 0,
+      "latency": {
+        "n": 12,
+        "p50_ms": 860.335,
+        "p95_method": "nearest_rank; small samples are descriptive only",
+        "p95_ms": 1550.69
+      },
+      "n_attempts": 12
+    }
+  },
+  "permit": {
+    "closed": true,
+    "elapsed_seconds": 852.36,
+    "local_attempt_reservations": 50,
+    "manifest_sha256": "21298c0948973aec939ae90de5f318d8abade7c84cd086f76b5c41df86d99736",
+    "public_bytes": 112235,
+    "public_requests": 8,
+    "query_embedding_reservations": 11,
+    "reranker_pair_reservations": 80
+  },
+  "provider_latency_conditions": "Gateway invocation, excludes outer pacing/Auth/UI; serial calls, no external retries",
+  "providers": {
+    "gpt-oss-120b": {
+      "calls": 8,
+      "input_tokens": 2492,
+      "latency": {
+        "n": 8,
+        "p50_ms": 501.61,
+        "p95_method": "nearest_rank; descriptive small sample",
+        "p95_ms": 584.11
+      },
+      "output_tokens": 409,
+      "statuses": {
+        "provider_response": 8
+      }
+    },
+    "gpt-oss-20b": {
+      "calls": 12,
+      "input_tokens": 4948,
+      "latency": {
+        "n": 12,
+        "p50_ms": 558.16,
+        "p95_method": "nearest_rank; descriptive small sample",
+        "p95_ms": 3500.73
+      },
+      "output_tokens": 567,
+      "statuses": {
+        "provider_response": 12
+      }
+    }
+  },
+  "restart_journey": {
+    "actual_database_restart": true,
+    "actual_new_process": true,
+    "archive_and_medical_persistence": true,
+    "consented_checkin_history": true,
+    "distinct_genuine_otp_mfa": true,
+    "fresh_assignment_approval_release": true,
+    "genuine_reminder_checkin": true,
+    "old_release_not_restored": true,
+    "packet_deletion_blocks_draft": true,
+    "patient_source_doctor_review_delivery": true,
+    "private_draft_reauthorized": true,
+    "retained_source_hash_unchanged": true
+  },
+  "restart_journey_status": "passed",
+  "retrieval": {
+    "genuine_auth_historical_chat": "failed_closed_timeout; extra probe rejected by automatic review, not executed",
+    "historical_corrected_evidence": 10,
+    "historical_corrected_probes": 10,
+    "historical_initial_failures": 10,
+    "historical_mixed_latency": {
+      "n": 10,
+      "p50_ms": 9454.59,
+      "p95_method": "nearest_rank; descriptive small sample",
+      "p95_ms": 30225.16
+    },
+    "medical_citation_correctness": null,
+    "mrr": null,
+    "ndcg": null,
+    "pharmacology_evidence": 10,
+    "pharmacology_latency": {
+      "n": 12,
+      "p50_ms": 222.315,
+      "p95_method": "nearest_rank; small samples are descriptive only",
+      "p95_ms": 960.58
+    },
+    "pharmacology_probes": 12,
+    "recall_at_k": null
+  },
+  "review_date": "2026-12-22",
+  "role_browser": {
+    "admin_genuine_browser_workspace": true,
+    "caregiver_genuine_browser_workspace": true,
+    "doctor_genuine_browser_workspace": true,
+    "public_navigation_timing": {
+      "conditions": "Loopback production preview, headless Edge; one descriptive navigation, not a load benchmark",
+      "dom_content_loaded_ms": 272,
+      "load_event_ms": 272,
+      "n": 1,
+      "transfer_bytes": 0
+    }
+  },
+  "routing_labels": {
+    "120b": {
+      "cases": 8,
+      "matched": 8
+    },
+    "20b": {
+      "cases": 8,
+      "matched": 7
+    },
+    "basis": "Original engineering prompts, not independent clinical labels"
+  },
+  "schema_version": 1,
+  "synthetic_only": true,
+  "training_started": false
+}

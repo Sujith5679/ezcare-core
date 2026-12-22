@@ -271,7 +271,7 @@ async def mfa(request: Request, response: Response):
         }
 
 
-def application(runtime=None):
+def application(runtime=None, *, intelligence=None):
     """Same application, genuine local Auth; live inference requires its new permit."""
     from .appointments.store import PostgresAppointmentStore
     from .care.store import PostgresCareStore
@@ -310,14 +310,19 @@ def application(runtime=None):
         conversation_store=PostgresConversations(),
         browser_auth=True,
     )
-    overrides = {"document_factory": documents, "intake_factory": lambda service: HybridIntakeAgent(None)}
+    overrides = {
+        "document_factory": documents,
+        "intake_factory": lambda service: HybridIntakeAgent(None),
+    }
+    overrides.update(intelligence or {})
     if runtime is None:
         app = demo_app(service, intelligence=overrides, **options)
     else:
         from .phase_c.application import application as with_live
         from .phase_e_live import PhaseERuntime
+        from .phase_f.permit import IntelligenceRuntime as PhaseFRuntime
 
-        if not isinstance(runtime, PhaseERuntime):
+        if not isinstance(runtime, (PhaseERuntime, PhaseFRuntime)):
             raise ValueError("A separately authorized Phase E runtime is required.")
         app = with_live(runtime, service, overrides=overrides, **options)
     previous = app.router.lifespan_context
@@ -351,11 +356,34 @@ def application_from_environment():
     import os
 
     mode = os.getenv("EZCARE_PHASE_E_MODE", "offline")
+    phase_f_authorization = os.getenv("EZCARE_PHASE_F_AUTHORIZATION")
+    if phase_f_authorization:
+        from .phase_f.application import application as phase_f_application
+        from .phase_f.permit import IntelligenceRuntime, Permit
+
+        if mode not in {"offline", "live"}:
+            raise ValueError("Unknown Phase F inference mode")
+        permit = Permit(phase_f_authorization)
+        runtime = (
+            IntelligenceRuntime(
+                permit=permit,
+                authorization=phase_f_authorization,
+                free_tier_confirmed=os.getenv("EZCARE_PHASE_E_FREE_ONLY") == "1",
+                share_sources=True,
+            )
+            if mode == "live"
+            else None
+        )
+        return phase_f_application(permit, runtime)
     if mode == "offline":
         return application()
     if mode != "live":
         raise ValueError("Unknown Phase E inference mode")
     from .phase_e_live import PhaseERuntime
 
-    return application(PhaseERuntime(authorization=os.getenv("EZCARE_PHASE_E_AUTHORIZATION"),
-        free_tier_confirmed=os.getenv("EZCARE_PHASE_E_FREE_ONLY") == "1"))
+    return application(
+        PhaseERuntime(
+            authorization=os.getenv("EZCARE_PHASE_E_AUTHORIZATION"),
+            free_tier_confirmed=os.getenv("EZCARE_PHASE_E_FREE_ONLY") == "1",
+        )
+    )

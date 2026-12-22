@@ -20,6 +20,7 @@ from ..knowledge.selection.execution_resources import MemoryJob, worker_environm
 from .contracts import Listing, Source, public_url
 
 OVERPASS = "https://overpass-api.de/api/interpreter"
+OVERPASS_ENDPOINTS = (OVERPASS, "https://overpass.private.coffee/api/interpreter")
 OFFICIAL = "https://dgehs.delhi.gov.in/sites/default/files/DGHS/universal/ome_1.pdf"
 ROBOTS = "https://dgehs.delhi.gov.in/robots.txt"
 OFFICIAL_POLICY = "https://dgehs.delhi.gov.in/dghs/copyright-policy"
@@ -234,8 +235,11 @@ def osm_records(raw, retrieved_at):
 
 
 class OverpassAdapter:
-    def __init__(self, transport):
+    def __init__(self, transport, *, endpoint=OVERPASS):
+        if endpoint not in OVERPASS_ENDPOINTS:
+            raise ValueError("Overpass endpoint is not an approved public instance")
         self.transport = transport
+        self.endpoint = endpoint
 
     async def search(self, query):
         tags = {"hospital": "hospital", "clinic": "clinic", "doctor": "doctors"}
@@ -245,7 +249,7 @@ class OverpassAdapter:
         # body includes node coordinates; tags verbosity omits them even with
         # center (which supplies centres for ways/relations, not node positions).
         q = f'[out:json][timeout:8][maxsize:16777216];(nwr{area}["amenity"~"^({kinds})$"];nwr{area}["healthcare"~"^({healthcare})$"];);out body center 64;'
-        raw = await self.transport.fetch(OVERPASS, query, form={"data": q})
+        raw = await self.transport.fetch(self.endpoint, query, form={"data": q})
         return osm_records(raw, int(time.time()))
 
 

@@ -125,7 +125,9 @@ def test_complete_escalation_lifecycle_scope_source_and_missed_reports(monitored
         assert request(value, who, f"/{pid}/review").status_code == 403
     second = view["jobs"][1]["id"]
     sql(
-        f"update monitoring_private.jobs set due_at=extract(epoch from clock_timestamp())::bigint+300+occurrence where plan_id='{pid}'::uuid and occurrence>=2; update monitoring_private.jobs set due_at=extract(epoch from clock_timestamp())::bigint where id='{second}'::uuid;"
+        # PostgreSQL bigint casts round fractional epochs; set a strictly past
+        # timestamp so this fixture cannot accidentally schedule one second ahead.
+        f"update monitoring_private.jobs set due_at=extract(epoch from clock_timestamp())::bigint+300+occurrence where plan_id='{pid}'::uuid and occurrence>=2; update monitoring_private.jobs set due_at=floor(extract(epoch from clock_timestamp()))::bigint-1 where id='{second}'::uuid;"
     )
     value.client.portal.call(m.worker.tick)
     view = request(value, "patient", f"/{pid}").json()
@@ -158,7 +160,7 @@ def test_complete_escalation_lifecycle_scope_source_and_missed_reports(monitored
             confirmed=True,
         )
         r = request(value, "doctor", f"/{pid}/alerts", command)
-        assert r.status_code == 200, r.text
+        assert r.status_code == 200, (next_state, r.text)
         if ack is None:
             ack = command
         review = r.json()
@@ -177,7 +179,9 @@ def test_complete_escalation_lifecycle_scope_source_and_missed_reports(monitored
             f"update monitoring_private.jobs set state='missed',due_at=extract(epoch from clock_timestamp())::bigint-{4 - index},missed_at=clock_timestamp(),responded_at=null where id='{jid}'::uuid;"
         )
     value.client.portal.call(m.recovery.tick)
-    review = request(value, "doctor", f"/{pid}/review").json()
+    review_response = request(value, "doctor", f"/{pid}/review")
+    assert review_response.status_code == 200, review_response.text
+    review = review_response.json()
     assert any(a["kind"] == "repeated_missed" for a in review["alerts"])
     assert next(a for a in review["alerts"] if a["kind"] == "worsening")["state"] == "resolved"
     assert request(value, "doctor", f"/{pid}/alerts", ack).status_code == 409

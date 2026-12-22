@@ -1,5 +1,33 @@
 # Core status
 
+## Phase F — engineering evaluation complete for owner review, 2026-12-22
+
+Core HEAD is `42f12a76799815af11b533d60fbb1b2f38bc14c6`; changes are uncommitted.
+Gateway remains `2b909dd4770042a90118054a1908a1ede1f1d14b`, contract 0.1 unchanged;
+Model's original scaffold now adds metadata-only family-separated preparation.
+Fixed reproduced family-withdrawal archive leakage, added explicit optional
+autosave and request reductions, improved OCR short rotation/adjacent tables,
+whole-call public timeouts and isolated E5 dependency loading. Historical artifacts
+and Constitution unchanged. [Actual findings and limits](docs/PHASE_F.md).
+
+Approved bounded execution is sealed. Direct corrected historical retrieval
+10/10 and pharmacology 10/12 evidence probes; 20B/120B routing labels 7/8 and 8/8,
+default unchanged. Genuine MFA pharmacology explanation passed. Historical Auth
+chat timed out; an additional probe was rejected by automatic approval review
+under the no-retry rule and not executed. Public acquisition/discovery failed;
+zero new publications/listings. Paddle metadata only, no runtime comparison.
+Consolidated Core: 1357 passed, one due-time fixture failure; the corrected complete
+isolated escalation lifecycle passed. Intermediate 409/503/Docker-unavailable runs
+are retained. Fourteen focused checks, 98 frontend checks/build/lint, 91 unchanged
+Gateway checks and seven Model checks pass. Genuine OTP/MFA role/caregiver/
+appointment APIs, corrected offline browser and actual new-process/database
+restart journey pass: persistence/source hashes retained, old release denied,
+fresh review/release succeeds and deletion blocks draft access. Bounded local GET
+reconnection never replays mutations. Detailed limits/results are in the report.
+Phase F is engineering evidence; independent clinical validation and balanced
+held-out data remain missing. V0.7 is not training-ready. No training, commit or push.
+Earlier entries are historical.
+
 ## Phase E implemented — ready for owner review, 2026-12-21
 
 Core HEAD remains `aac1acaa85a7d3ccb47662d5fc2f918cb18e5873`; changes are uncommitted.

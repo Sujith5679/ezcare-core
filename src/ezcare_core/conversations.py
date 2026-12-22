@@ -27,7 +27,7 @@ class Conversations:
         if identity.role != "patient":
             raise ServiceError(Failure.DENIED)
         if self.family:
-            selected, profile = await self.family.selection(caller)
+            selected, profile = await self.family.selection(caller, consent=True)
             if not profile["owned"]:
                 raise ServiceError(Failure.DENIED)
             return replace(identity, profile=UUID(selected["profile_id"])), selected["context"]
@@ -55,12 +55,16 @@ class Conversations:
             raise ServiceError(Failure.CONFLICT)
         return fresh
 
-    async def save(self, caller, epoch):
+    async def save(self, caller, epoch, *, conversation_id=None, revision=None, automatic=False):
         # Only server-owned, committed turns can enter storage. Never accept a
         # client-supplied transcript, model reasoning, draft or approval proof.
         current = self.chat._find(caller)
         if current is None:
             raise ServiceError(Failure.CONFLICT)
+        if conversation_id is not None and (
+            current.conversation_id != conversation_id or current.revision != revision
+        ):
+            raise ServiceError(Failure.CHAT_CHANGED)
         turns = []
         for turn in current.turns[-32:]:
             safe = turn.reply.kind in {
@@ -91,5 +95,6 @@ class Conversations:
                 "title": (current.turns[0].message[:80] if current.turns else "New conversation"),
                 "turns": turns,
                 "epoch": epoch,
+                "automatic": automatic,
             },
         )

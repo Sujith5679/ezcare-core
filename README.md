@@ -1,5 +1,20 @@
 # EzCare Core
 
+## Phase F — evaluation and remediation
+
+Phase F adds explicit optional autosave, fixes family-consent withdrawal of saved
+chat, improves short-page OCR orientation and adjacent-table extraction, and
+connects source-scoped historical E5 retrieval alongside permitted pharmacology.
+Actual bounded local retrieval and 20B/120B routing measurements are recorded;
+20B remains the default. The live permit is sealed. Historical genuine-Auth RAG
+timed out and public discovery/acquisition remained blocked; no clinical accuracy
+or training-readiness claim. Engineering evaluation and focused remediation are
+complete for owner review, including genuine Auth/SQL and restart continuity.
+[Setup, results and remaining limits](docs/PHASE_F.md).
+
+The existing setup/launch commands below remain valid and default to offline mode.
+No V0.7, real clinical execution, commit or push. Earlier phase entries are history.
+
 ## Phase E — integrated local synthetic application
 
 The existing app now connects genuine local OTP/TOTP, responsive patient/doctor/

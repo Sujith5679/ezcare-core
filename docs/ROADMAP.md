@@ -1,5 +1,18 @@
 # EzCare — Development Roadmap
-**Version:** 1.1 draft | **Updated:** 2026-12-21
+**Version:** 1.1 draft | **Updated:** 2026-12-22
+
+## Phase F update — 2026-12-22
+
+Engineering evaluation/remediation is complete for owner review: actual baseline,
+family-consent archive privacy fix, explicit autosave, OCR rotation/table comparison,
+bounded existing-index retrieval, 20B/120B routing comparison and metadata-only
+source-family splits. Consolidated SQL, focused correction, genuine-role APIs,
+offline desktop/mobile browser and actual restart continuity results are recorded.
+[Actual results, failures and limits](PHASE_F.md). Public source access and genuine
+Auth historical retrieval remain limited. Independent clinical judgments, balanced
+held-out data, source/model rights, compute and explicit execution approval remain
+V0.7 prerequisites. Default 20B, Constitution and original milestone numbering
+unchanged. No training, commit or push. Earlier updates below are historical.
 
 ## Phase E update — 2026-12-21
 
@@ -33,7 +46,7 @@ The owner authorizes Phase A2 and Phase B from Core `9b5714bf175b2e0edf295bd2d77
 | Phase C | Complete: actual bounded Groq integration and private synthetic demonstration. |
 | Phase D | Implemented: permission-scoped real references, OCR/workflow/discovery/reliability improvements; explicit remaining limits. |
 | Phase E | Implemented for owner review: genuine Auth, persistent records, responsive UI and care/role/appointment/restart/live demonstrations. [Setup/results](PHASE_E.md). |
-| Phase F | Comprehensive testing, evaluation and optimization; not started. |
+| Phase F | Engineering evaluation/remediation complete for owner review, with failed/unavailable evaluations documented; clinical judgments and training readiness remain gated. [Findings](PHASE_F.md). |
 | V0.7 | Medical model training and integration; no training authorized by A2/B. |
 | V1.0 | Open-source reference release, preserving the original release gates. |
 

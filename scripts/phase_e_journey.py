@@ -333,8 +333,19 @@ def stage_one():
             },
         )
         client.portal.call(client.app.state.monitoring.worker.tick)
-        plan = j.call("patient", "GET", "/monitoring/" + p["id"])
-        assert plan["jobs"][0]["state"] == "delivered"
+        # The background worker can already own its bounded tick. A direct tick
+        # then correctly skips overlap; observe completion rather than assuming
+        # the skipped call delivered synchronously. Never resume a paused plan.
+        deadline = time.monotonic() + 90
+        while True:
+            plan = j.call("patient", "GET", "/monitoring/" + p["id"])
+            if plan["jobs"][0]["state"] == "delivered":
+                break
+            if plan["plan"]["state"] not in {"scheduled", "active"} or time.monotonic() >= deadline:
+                raise RuntimeError(
+                    "Synthetic reminder did not complete within the current authorized worker window"
+                )
+            time.sleep(2)
         j.call(
             "patient",
             "POST",

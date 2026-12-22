@@ -11,14 +11,18 @@ from ..realtime import RetrievalService
 class E5Adapter:
     synthetic = False
 
-    def __init__(self, root):
+    def __init__(self, root, *, worker_factory=None):
         self._permission = contextvars.ContextVar("f_e5_permission", default=None)
 
         def authorize(request):
             permission = self._permission.get()
             return permission is not None and permission(request)
 
-        self.service = RetrievalService(root, authorize=authorize)
+        self.service = RetrievalService(
+            root,
+            authorize=authorize,
+            **({"worker_factory": worker_factory} if worker_factory else {}),
+        )
 
     async def retrieve(self, request, check, deadline, stop: threading.Event):
         loop = asyncio.get_running_loop()

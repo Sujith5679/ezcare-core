@@ -1,5 +1,35 @@
 # Core development plan
 
+## Phase F — authorized evaluation and remediation
+
+Implemented remediation and actual bounded execution are recorded in
+[Phase F](docs/PHASE_F.md). The permit is sealed, no old scope reopened. Consolidated
+SQL, corrected browser, genuine-role APIs and restart continuity are recorded with
+failed/unavailable attempts retained; clinical/training prerequisites stay gated.
+Family-withdrawal archive leak is
+fixed; optional autosave, OCR rotation/tables, bounded transport, E5 dependency
+loading and metadata family splits are implemented. Historical Auth-RAG timeout,
+blocked public acquisition/discovery and absent Paddle/independent clinical
+comparison remain explicit limitations, not passed evaluations. Stop after Phase F
+for owner review; no V0.7 training, commit or push. Preserve the full backlog below.
+
+Continue clean Core `42f12a76799815af11b533d60fbb1b2f38bc14c6` and Gateway
+`2b909dd4770042a90118054a1908a1ede1f1d14b`. Preserve Model's existing untracked
+scaffold, Constitution, public contracts and all historical artifacts/receipts.
+Collect a complete offline/local SQL baseline, prioritize reproduced defects,
+implement fixes and optional explicitly consented autosave, and measure workflow,
+OCR, retrieval, security, performance and accessibility behavior. Reuse existing
+E4/E5/acquisition/provenance tools. New corpus/provider/download/embedding execution
+requires fresh grouped bounded authorization; independent local work continues.
+
+Acceptance: affected checks during fixes, one consolidated regression after them,
+actual local Auth/PostgreSQL/RLS/browser/restart evidence, truthful metric samples
+and failure rates, source-family-separated preparation manifests, rights-separated
+counts and clear V0.7 prerequisites. No independent clinical review is available
+yet; do not label engineering scenarios clinically validated. INR 0; no training,
+real patient use, actual clinical actions, commit or push. Stop after Phase F.
+[Issue register and execution evidence](docs/PHASE_F.md). Earlier entries follow.
+
 ## Phase E — implemented for owner review, 2026-12-21
 
 Continue Core `aac1acaa85a7d3ccb47662d5fc2f918cb18e5873` in the original modular

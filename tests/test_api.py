@@ -18,7 +18,7 @@ def test_versioned_health(client: TestClient) -> None:
     response = client.get("/api/v1/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "mode": "sandbox"}
+    assert response.json() == {"status": "ok", "mode": "sandbox", "auth_mode": "unconfigured"}
     assert response.headers["cache-control"] == "no-store"
     assert UUID(response.headers["x-request-id"]).version == 4
 
@@ -32,7 +32,7 @@ def test_allows_development_origins(client: TestClient, origin: str) -> None:
     response = client.get("/api/v1/health", headers=headers)
 
     assert preflight.status_code == 200
-    assert preflight.headers["access-control-allow-methods"] == "GET"
+    assert preflight.headers["access-control-allow-methods"] == "GET, POST"
     assert preflight.headers["access-control-allow-origin"] == origin
     assert response.headers["access-control-allow-origin"] == origin
     assert "access-control-allow-credentials" not in response.headers
@@ -55,7 +55,7 @@ def test_denies_unlisted_method_in_preflight(client: TestClient) -> None:
         "/api/v1/health",
         headers={
             "Origin": "http://localhost:5173",
-            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Method": "PUT",
         },
     )
 

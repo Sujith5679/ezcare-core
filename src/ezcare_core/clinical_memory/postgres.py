@@ -12,11 +12,12 @@ from contextlib import suppress
 from pathlib import Path
 
 from ..api.errors import Failure, ServiceError
+from ..local_environment import environment
 
 ROOT = Path(__file__).resolve().parents[3]
-CONTAINER = "ezcare-clinical-memory-v032"
+CONTAINER = environment().clinical
 DATABASE = "ezcare_clinical_synthetic"
-LABEL = "clinical-memory-v032"
+LABEL = "clinical-memory-v032" if environment().name == "development" else CONTAINER
 DOCKER = ("docker", "--context", "desktop-linux")
 PSQL = (
     *DOCKER,

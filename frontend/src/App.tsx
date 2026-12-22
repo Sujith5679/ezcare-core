@@ -49,7 +49,7 @@ function HealthStatus({ onMode }: { onMode: (mode: 'local_supabase' | undefined)
   </div>
 }
 
-export function App() {
+export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === '1' }: { development?: boolean } = {}) {
   const [path, setPath] = useState(() => window.location.pathname)
   const [session, setSession] = useState<Session | null>(null)
   const [challengeEmail, setChallengeEmail] = useState('')
@@ -61,7 +61,7 @@ export function App() {
   const main = useRef<HTMLElement>(null)
   const view = session
     ? path === '/chat' || session.account.role === 'patient' && ['/profile', '/consent'].includes(path) ? path : '/workspace'
-    : path === '/' || path === '/verify' && challengeEmail ? path : '/sign-in'
+    : path === '/' || ['/register', '/register/doctor'].includes(path) || path === '/verify' && challengeEmail ? path : '/sign-in'
   const oldView = useRef(view)
 
   useEffect(() => {
@@ -140,13 +140,13 @@ export function App() {
 
   async function logout() {
     if (!session) return
-    const ended = end('Signed out on this page. Confirming with the sandbox…')
+    const ended = end('Signed out on this page. Confirming session removal…')
     try {
       if (localAuth) await request('/auth/local/logout', { method: 'POST', body: {} })
       else await signOut(session)
       if (generation.current === ended) setNotice('You’re signed out.')
     } catch {
-      if (generation.current === ended) setNotice('Signed out on this page. The sandbox could not confirm session removal.')
+      if (generation.current === ended) setNotice('Signed out on this page. The server could not confirm session removal.')
     }
   }
 
@@ -163,11 +163,11 @@ export function App() {
     <header className="site-header">
       <div className="page-width header-inner">
         <Link to={session ? '/workspace' : '/'} go={navigate} className="brand"><Icon shape="mark" />EzCare<span className="sr-only"> home</span></Link>
-        <span className="sandbox"><span aria-hidden="true" />Sandbox mode</span>
+        {development && <span className="sandbox"><span aria-hidden="true" />Sandbox mode</span>}
         <nav aria-label="Main navigation" className="header-nav">
           <EmergencyHelp />
           {session ? <button className="button secondary" onClick={() => void logout()}>Sign out</button> : <>
-            {view === '/' && <a href="#about" className="about-link">About the sandbox</a>}
+            {view === '/' && <a href="#about" className="about-link">About EzCare</a>}
             {view !== '/sign-in' && <Link to="/sign-in" go={navigate} className="button secondary">Sign in <Arrow /></Link>}
           </>}
         </nav>
@@ -175,12 +175,12 @@ export function App() {
     </header>
     <main id="main" tabIndex={-1} ref={main} className="main-content">
       {session ? session.family_enabled ? <Family session={session} changed={setSession}>{workspace}</Family> : workspace
-        : view === '/' ? <Landing go={navigate} />
-        : view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
-        : localAuth ? <LocalAuth notice={notice} complete={startSession} /> : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}
+        : view === '/' ? <Landing go={navigate} development={development} />
+        : development && view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
+        : localAuth || !development ? <LocalAuth key={view} notice={notice} complete={startSession} doctorRegistration={view === '/register/doctor'} register={view === '/register'} development={development} /> : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}
     </main>
     <footer className="site-footer"><div className="page-width footer-inner">
-      <p><strong>EzCare</strong><span> · </span>Healthcare research sandbox</p>
+      <p><strong>EzCare</strong><span> · </span>{development ? 'Healthcare research sandbox' : 'Healthcare research preview'}</p>
       <HealthStatus onMode={authMode} />
     </div></footer>
   </>

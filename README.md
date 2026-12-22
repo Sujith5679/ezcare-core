@@ -1,5 +1,22 @@
 # EzCare Core
 
+## Clean local application
+
+The default launcher uses a fresh local Auth and clinical database. The test
+profile supports separate fictional registrations and verification. Start Docker
+Desktop in Linux mode and use the existing Python/Node environments and cached
+images.
+
+```powershell
+.venv\Scripts\python.exe scripts/prepare_application.py --environment clean
+.venv\Scripts\python.exe scripts/run_application.py --frontend
+```
+
+Open `http://127.0.0.1:5173`. Email verification uses the local inbox at
+`http://127.0.0.1:55424`. The research preview uses fictional information only.
+The existing synthetic workflow launch uses `--environment development`.
+[Setup and current capabilities](docs/CLEAN_APPLICATION_SETUP.md).
+
 ## Phase F — evaluation and remediation
 
 Phase F adds explicit optional autosave, fixes family-consent withdrawal of saved
@@ -28,7 +45,7 @@ From Core, with existing packages, Docker Desktop and cached images ready:
 ```powershell
 .venv\Scripts\python.exe scripts/prepare_phase_e.py
 .venv\Scripts\python.exe scripts/prepare_conversations.py
-.venv\Scripts\python.exe scripts/run_application.py --frontend
+.venv\Scripts\python.exe scripts/run_application.py --environment development --frontend
 ```
 
 Open **http://127.0.0.1:5173**; fictional `.test` OTP mail is at

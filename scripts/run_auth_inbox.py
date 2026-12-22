@@ -6,6 +6,7 @@ import httpx2
 import uvicorn
 from fastapi import FastAPI, Request, Response
 
+from ezcare_core.local_environment import environment
 from ezcare_core.local_transport import DockerLocalTransport
 
 
@@ -41,4 +42,6 @@ async def inbox(path: str, request: Request):
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=55324, access_log=False, log_level="warning")
+    uvicorn.run(
+        app, host="127.0.0.1", port=environment().inbox_port, access_log=False, log_level="warning"
+    )

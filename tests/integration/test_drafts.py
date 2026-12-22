@@ -16,7 +16,7 @@ from ezcare_core.intake import IntakeAgent
 from ezcare_core.triage import TriageAgent
 
 TEXT = "symptoms: SYNTHETIC blue marker pain; onset: yesterday; duration: 2 days; severity: mild; location: left knee; progression: unchanged; associated_symptoms: none reported; medical_history: no reported conditions; allergies: SYNTHETIC allergy fixture; medications: SYNTHETIC medication fixture; risk_factors: no reported exposures"
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture

@@ -89,7 +89,7 @@ def plan(question, topics, settings, seconds):
         topic=topic.id,
         allowed_sources=topic.sources,
         aspects=aspects,
-        method="corrective",
+        method=settings.retrieval_method,
         rerank=settings.rerank,
         limit=settings.max_sources,
         context_characters=settings.context_characters,

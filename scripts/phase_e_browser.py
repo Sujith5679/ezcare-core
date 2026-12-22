@@ -35,7 +35,12 @@ def main(
     appointments_only=False,
     app_factory=None,
     phase_f_checks=False,
+    reference_only=False,
+    product_landing=False,
+    result_home=None,
 ):
+    output = result_home or HOME
+    output.mkdir(parents=True, exist_ok=True)
     for port in (8000, 5173, 9236):
         with socket.socket() as s:
             s.bind(("127.0.0.1", port))
@@ -84,7 +89,7 @@ def main(
                 "--disk-cache-size=0",
                 "--remote-debugging-port=9236",
                 "--remote-debugging-address=127.0.0.1",
-                f"--user-data-dir={HOME / 'browser-profile'}",
+                f"--user-data-dir={output / 'browser-profile'}",
                 "http://127.0.0.1:5173",
             ],
             stdout=subprocess.DEVNULL,
@@ -171,6 +176,24 @@ def main(
                 "(()=>{const n=performance.getEntriesByType('navigation')[0];return n?{n:1,dom_content_loaded_ms:Math.round(n.domContentLoadedEventEnd),load_event_ms:Math.round(n.loadEventEnd),transfer_bytes:n.transferSize,conditions:'Loopback production preview, headless Edge; one descriptive navigation, not a load benchmark'}:null})()"
             )
 
+            if product_landing:
+                assert not evaluate("document.body.innerText.includes('Sandbox mode')")
+                screenshot(output / "clean-landing-desktop.png", 1440, 1000)
+                screenshot(output / "clean-landing-mobile.png", 390, 844, True)
+                click("Register as a doctor")
+                wait("document.querySelector('h1')?.innerText==='Register as a doctor'")
+                assert evaluate("document.querySelector('#account-purpose')?.value==='doctor'")
+                assert not evaluate(
+                    "document.body.innerText.includes('Sandbox staff access token')"
+                )
+                results["clean_landing_and_doctor_registration"] = True
+                (output / "clean-browser-results.json").write_text(
+                    json.dumps(results, indent=2), encoding="utf-8"
+                )
+                print(json.dumps(results), flush=True)
+                command("Browser.close")
+                return
+
             def public_offline():
                 wait("!!navigator.serviceWorker.controller")
                 cached = evaluate(
@@ -198,13 +221,13 @@ def main(
                 print(json.dumps(results), flush=True)
                 command("Browser.close")
                 return
-            if roles_only:
+            if roles_only or reference_only:
                 from phase_e_staff_smoke import totp
 
                 fixtures = json.loads(
                     (HOME / "fictional-staff-auth.json").read_text(encoding="utf-8")
                 )
-                for role in ("doctor", "admin", "caregiver"):
+                for role in ("doctor",) if reference_only else ("doctor", "admin", "caregiver"):
                     if not evaluate("!!document.querySelector('#email')"):
                         click("Get started")
                     wait("!!document.querySelector('#account-purpose')")
@@ -234,6 +257,33 @@ def main(
                     assert not evaluate(
                         "!!document.querySelector('.clinical-draft-view,.transcription-view')"
                     )
+                    if reference_only:
+                        evaluate(
+                            "[...document.querySelectorAll('nav a')].find(link=>link.textContent.trim()==='Chat').click()"
+                        )
+                        wait(
+                            "!!document.querySelector('#chat-message') && !document.querySelector('#chat-message').readOnly"
+                        )
+                        started = time.perf_counter()
+                        fill("#chat-message", "asthma symptoms evidence", "HTMLTextAreaElement")
+                        click("Send message")
+                        wait("!!document.querySelector('.medical-answer .evidence-status')")
+                        results["reference_status"] = evaluate(
+                            "document.querySelector('.medical-answer .evidence-status').textContent"
+                        )
+                        results["reference_citations"] = evaluate(
+                            "document.querySelectorAll('.medical-sources li').length"
+                        )
+                        results["reference_browser_ms"] = round(
+                            (time.perf_counter() - started) * 1000, 2
+                        )
+                        results["genuine_doctor_mfa"] = True
+                        (output / "reference-browser-results.json").write_text(
+                            json.dumps(results, indent=2), encoding="utf-8"
+                        )
+                        print(json.dumps(results), flush=True)
+                        command("Browser.close")
+                        return
                     screenshot(HOME / f"{role}-desktop.png", 1440, 1000)
                     screenshot(HOME / f"{role}-mobile.png", 390, 844, True)
                     results[role + "_genuine_browser_workspace"] = True

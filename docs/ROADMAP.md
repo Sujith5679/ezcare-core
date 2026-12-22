@@ -1,6 +1,13 @@
 # EzCare — Development Roadmap
 **Version:** 1.1 draft | **Updated:** 2026-12-22
 
+## Pre-V0.7 data completion and product cleanup
+
+This work follows Phase F. The clean and separate test installations, genuine
+account verification and empty-storage checks are implemented. Dataset completion,
+independent held-out review, full Auth-to-RAG browser evidence and OCR comparison
+remain open. See [current status](../STATUS.md) and [setup](CLEAN_APPLICATION_SETUP.md).
+
 ## Phase F update — 2026-12-22
 
 Engineering evaluation/remediation is complete for owner review: actual baseline,

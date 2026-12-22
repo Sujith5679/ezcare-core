@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HOME = ROOT / "local-data/phase-e"
 # Reuse the existing development journey helpers and exact contracts, not a new
 # evaluator or application. These modules perform no provider calls on import.
-sys.path.insert(0, str(ROOT / "tests"))
+sys.path[0:0] = [str(ROOT / "tests" / group) for group in ("unit", "integration", "security", "e2e")]
 from test_delivery import release  # noqa: E402
 from test_drafts import TEXT  # noqa: E402
 from test_review import decide, state  # noqa: E402

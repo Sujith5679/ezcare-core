@@ -40,6 +40,7 @@ ezcare-gateway = { path = "../ezcare gateway", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests/unit", "tests/integration", "tests/security", "tests/e2e"]
 addopts = "--strict-config --strict-markers"
 
 [tool.ruff]

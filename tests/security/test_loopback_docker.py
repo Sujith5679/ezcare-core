@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-CORE = Path(__file__).resolve().parents[1]
+CORE = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture(scope="module")

@@ -37,6 +37,22 @@ test-results/
 # Local runtime data
 *.log
 *.sqlite*
+*.dump
+*.sql.gz
+*.safetensors
+*.gguf
+*.onnx
+*.pdiparams
+*.pt
+*.pth
+*.dump
+*.sql.gz
+*.safetensors
+*.gguf
+*.onnx
+*.pdiparams
+*.pt
+*.pth
 /local-data/
 /uploads/
 /backups/

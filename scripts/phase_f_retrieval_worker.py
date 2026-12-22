@@ -10,14 +10,18 @@ from run_retrieval_service import main  # noqa: E402
 
 
 def factory(root):
+    from ezcare_core.phase_f.permit import PIN, Permit
+
+    return scoped_backend(root, Permit(PIN))
+
+
+def scoped_backend(root, permit):
     from ezcare_core.knowledge.documents import canonical, digest
     from ezcare_core.knowledge.realtime.backend import Backend, Models, load_reference
-    from ezcare_core.phase_f.permit import HOME, PIN, Permit
 
-    permit = Permit(PIN)
     permit.check()
-    bound = json.loads((HOME / "execution-reference.json").read_text(encoding="utf-8"))
-    if bound["permit_sha256"] != PIN:
+    bound = json.loads((permit.home / "execution-reference.json").read_text(encoding="utf-8"))
+    if bound["permit_sha256"] != permit.pin:
         raise PermissionError("Execution reference scope changed")
     historical = load_reference(root)
     if digest(canonical(historical)) != bound["historical_reference_sha256"]:

@@ -7,8 +7,9 @@ import { Arrow, Messages } from '../../ui'
 
 type Verified = { session?: Session; mfa_required?: boolean; mfa_verified?: boolean; provisioning_required?: boolean; operator_proof?: string; subject?: string; factors?: { id: string; status: string }[] }
 
-export function LocalAuth({ complete, notice }: { complete: (s: Session) => void; notice: string }) {
-  const [purpose, setPurpose] = useState('patient')
+export function LocalAuth({ complete, notice, doctorRegistration = false, register = false, development = false }: { complete: (s: Session) => void; notice: string; doctorRegistration?: boolean; register?: boolean; development?: boolean }) {
+  const [purpose, setPurpose] = useState(doctorRegistration ? 'doctor' : 'patient')
+  const [inbox, setInbox] = useState<string | null>(null)
   const [email, setEmail] = useState(''), [code, setCode] = useState('')
   const [stage, setStage] = useState<'email' | 'code' | 'mfa' | 'provision'>('email')
   const [factor, setFactor] = useState(''), [secret, setSecret] = useState('')
@@ -16,6 +17,13 @@ export function LocalAuth({ complete, notice }: { complete: (s: Session) => void
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const active = useRef<AbortController | null>(null)
   useEffect(() => () => active.current?.abort(), [])
+  useEffect(() => {
+    const pending = new AbortController()
+    void request<{ inbox: string }>('/auth/local/options', { signal: pending.signal }).then(({ inbox }) => {
+      if (!pending.signal.aborted && /^http:\/\/127\.0\.0\.1:55[345]24$/.test(inbox)) setInbox(inbox)
+    }).catch(() => {})
+    return () => pending.abort()
+  }, [])
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy) return
@@ -48,11 +56,10 @@ export function LocalAuth({ complete, notice }: { complete: (s: Session) => void
   }
   return <div className="entry-layout page-width">
     <section className="panel entry-panel">
-      <p className="eyebrow">Local accounts · Fictional identities only</p>
-      <h1>{stage === 'email' ? 'Welcome to EzCare.' : stage === 'code' ? 'Check your inbox.' : stage === 'mfa' ? 'One more security step.' : 'Registration received.'}</h1>
+      <h1>{stage === 'email' ? doctorRegistration ? 'Register as a doctor' : register ? 'Create your account' : 'Welcome to EzCare.' : stage === 'code' ? 'Check your inbox.' : stage === 'mfa' ? 'One more security step.' : 'Registration received.'}</h1>
       <p className="intro">{stage === 'email' ? 'Sign in or create an account with a one-time email code.' : stage === 'code' ? `Enter the six-digit code sent to ${email}.` : stage === 'mfa' ? 'Doctor and administrator access requires a verified authenticator code.' : 'Your real local Auth identity is verified. Staff role provisioning requires the owner-operated verification path. No doctor privileges have been granted.'}</p>
       <Messages error={error} notice={notice} />
-      {stage === 'provision' && <div className="message"><p>Fictional account reference: <code>{subject}</code>.</p><p>The local owner can use <code>scripts/operate_phase_e.py {purpose}</code> with your current signed MFA proof. The proof expires with this short session; never save it in files or chat.</p><button className="button secondary" disabled={!proof} onClick={() => void navigator.clipboard.writeText(proof).catch(() => setError('Clipboard unavailable. Use the local owner-operated verification instructions.'))}>Copy short-lived owner verification proof</button></div>}
+      {stage === 'provision' && <div className="message"><p>Account reference <code>{subject}</code></p><p>Give the local account owner your current verification proof in person. This proof expires with your session.</p>{development && <p>Owner command <code>scripts/operate_phase_e.py {purpose}</code></p>}<button className="button secondary" disabled={!proof} onClick={() => void navigator.clipboard.writeText(proof).catch(() => setError('Clipboard unavailable. Contact the local account owner.'))}>Copy short-lived owner verification proof</button></div>}
       <form className="form-stack" onSubmit={event => void submit(event)}>
         {stage === 'email' && <>
           <label htmlFor="account-purpose">Continue as</label>
@@ -67,6 +74,6 @@ export function LocalAuth({ complete, notice }: { complete: (s: Session) => void
       {secret && <div className="message"><p>Add this secret to your local authenticator, then enter its current six-digit code. It is shown only in this step; do not share or screenshot it.</p><code className="break-all">{secret}</code></div>}
       {stage !== 'email' && <button className="text-button" disabled={busy} onClick={() => { setStage('email'); setCode(''); setSecret(''); setProof(''); setSubject(''); setError('') }}>Use another account</button>}
     </section>
-    <aside className="entry-aside"><span className="eyebrow">Your privacy, your choice</span><h2>A real account.<br />A protected sandbox.</h2><p>Email is delivered only to the <a href="http://127.0.0.1:55324" target="_blank" rel="noreferrer">local development inbox ↗</a>. No external email is sent.</p><p>Use the same email-code flow to regain patient account access. Privileged factor replacement remains operator-controlled.</p><p>Records stay in local PostgreSQL. Medical uploads are temporary by default and conversation storage is opt-in.</p></aside>
+    <aside className="entry-aside"><h2>Your account and privacy</h2><p>Use fictional information in this research preview. Verification codes arrive in the {inbox ? <a href={inbox} target="_blank" rel="noreferrer">local inbox ↗</a> : 'local inbox'}.</p><p>Use an email code to regain patient account access. Contact the account owner for staff authenticator recovery.</p></aside>
   </div>
 }

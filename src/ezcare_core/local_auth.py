@@ -9,7 +9,6 @@ import json
 import secrets
 import time
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import APIRouter, Request, Response
 from pydantic import Field
@@ -117,13 +116,17 @@ class BrowserAuth:
         return await self.service.verify_token(stored.bearer)
 
     async def view(self, caller):
+        from .local_environment import environment
+
         account = await self.service.account(caller, initialize=True)
         result = {
             "access_token": caller.bearer,
             "expires_at": caller.claims.exp,
             "account": account,
+            "product_preview": environment().name != "development",
             "operational_admin_enabled": account.role == "admin",
-            "retained_sources_enabled": account.role in {"patient", "doctor"},
+            "retained_sources_enabled": environment().name == "development"
+            and account.role in {"patient", "doctor"},
         }
         family = getattr(self.app.state, "family", None)
         if family:
@@ -140,10 +143,12 @@ class BrowserAuth:
 
 @router.get("/options")
 async def options(request: Request):
+    from .local_environment import environment
+
     state(request)
     return {
         "mode": "local_supabase",
-        "inbox": "http://127.0.0.1:55324",
+        "inbox": f"http://127.0.0.1:{environment().inbox_port}",
         "recovery": "email_otp",
         "privileged_recovery": "operator_only",
         "live_inference": bool(state(request).app.state.chat._supervisor.live),
@@ -280,12 +285,12 @@ def application(runtime=None, *, intelligence=None):
     from .documents.fixtures import demo_documents
     from .family.store import PostgresFamilyStore
     from .hybrid_intake import HybridIntakeAgent
+    from .local_environment import environment
     from .monitoring.store import PostgresMonitoringStore
     from .private_chat_demo import MockGroq, demo_app
 
-    cfg = json.loads(
-        (Path(__file__).resolve().parents[2] / "local-data/phase-e/credentials.json").read_text()
-    )
+    profile = environment()
+    cfg = json.loads((profile.home / "credentials.json").read_text(encoding="utf-8"))
     from .local_transport import DockerLocalTransport
 
     client = client_for_supabase(DockerLocalTransport())
@@ -315,7 +320,33 @@ def application(runtime=None, *, intelligence=None):
         "intake_factory": lambda service: HybridIntakeAgent(None),
     }
     overrides.update(intelligence or {})
-    if runtime is None:
+    if profile.name != "development":
+        if runtime is not None or intelligence:
+            raise ValueError("The clean application requires its default offline workflow")
+        from .appointments.service import Appointments
+        from .care.service import Care
+        from .clinical_memory.service import ClinicalMemory
+        from .family.service import Family
+        from .main import create_app
+        from .monitoring.service import Monitoring
+
+        app = create_app(
+            supabase_service=service,
+            browser_auth=True,
+            conversation_store=options["conversation_store"],
+            memory_factory=lambda service: ClinicalMemory(service, options["memory_store"]),
+            care_factory=lambda service, chat: Care(service, chat, options["care_store"]),
+            appointment_factory=lambda service, chat: Appointments(
+                service, chat, options["appointment_store"]
+            ),
+            monitoring_factory=lambda care, appointments: Monitoring(
+                care, appointments, options["monitoring_store"]
+            ),
+            family_factory=lambda service, chat, monitoring: Family(
+                service, chat, monitoring, options["family_store"]
+            ),
+        )
+    elif runtime is None:
         app = demo_app(service, intelligence=overrides, **options)
     else:
         from .phase_c.application import application as with_live
@@ -332,15 +363,19 @@ def application(runtime=None, *, intelligence=None):
         async with client:
             async with previous(app):
                 app.state.local_auth = BrowserAuth(service, app)
-                app.state.chat.synthetic_patient_intake = True
-                app.state.chat.synthetic_patient_documents = True
+                app.state.chat.synthetic_patient_intake = profile.name == "development"
+                app.state.chat.synthetic_patient_documents = profile.name == "development"
                 app.state.chat.restrict_admin_clinical = True
                 app.state.clinical_memory.patient_family = app.state.family
+                if profile.name != "development":
+                    yield
+                    return
                 from .care.sources import RetainedSources
 
                 retained = RetainedSources(app.state.care)
                 app.state.care.retained_sources = retained
-                app.state.chat.drafts.retained_sources = retained
+                if app.state.chat.drafts is not None:
+                    app.state.chat.drafts.retained_sources = retained
                 app.state.chat.on_retained_intake_change = retained.intake_changed
                 retained.start()
                 try:

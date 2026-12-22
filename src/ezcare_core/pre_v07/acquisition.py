@@ -1,0 +1,247 @@
+"""Incremental official bulk harvest using the existing journal and JATS gates."""
+
+import asyncio
+import json
+import re
+import sqlite3
+import time
+from collections import Counter
+from datetime import UTC, datetime, timedelta, timezone
+from urllib.parse import urlencode
+from urllib.robotparser import RobotFileParser
+
+import httpx2
+
+from ..discovery.adapters import UA
+from ..knowledge.corpus import BudgetError, Candidate, Corpus, _aliases
+from ..knowledge.diversification.parsers import privacy_hold
+from ..knowledge.documents import canonical, digest, safe_xml
+from ..knowledge.registry import PROJECT_ROOT
+from ..knowledge.research import Ineligible, identifiers, jats_document
+
+BASE = "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/"
+
+
+def off_peak(now=None):
+    # Windows need not ship IANA tzdata. Requiring BOTH US Eastern offsets to
+    # be off-peak is conservative across DST; it never expands permitted hours.
+    now = now or datetime.now(UTC)
+    return all(
+        local.weekday() >= 5 or not 5 <= local.hour < 21
+        for local in (now.astimezone(timezone(timedelta(hours=offset))) for offset in (-4, -5))
+    )
+
+
+def known_identities(root=None):
+    path = (root or PROJECT_ROOT / "data") / "registry/corpus.sqlite3"
+    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+        identities = {row[0] for row in db.execute("select alias from aliases")}
+        counts = dict(db.execute("select status,count(*) from items group by status"))
+        versions = db.execute("select count(*) from versions").fetchone()[0]
+    return identities, {"queue_states": counts, "version_rows": versions}
+
+
+def candidate(article):
+    meta = article.find("front/article-meta")
+    if meta is None:
+        raise Ineligible("missing_front_metadata")
+    ids = {}
+    for node in meta.findall("article-id"):
+        kind, value = node.get("pub-id-type"), "".join(node.itertext()).strip()
+        if kind in {"pmc", "pmcid"}:
+            ids["pmcid"] = "PMC" + value if value.isdecimal() else value
+        elif kind in {"pmid", "doi"}:
+            ids[kind] = value.casefold()
+    ids = identifiers(ids)
+    if "pmcid" not in ids:
+        raise Ineligible("missing_pmcid")
+    kind = article.get("article-type", "")
+    category = (
+        "review_articles"
+        if kind == "review-article"
+        else "guidelines"
+        if "guideline" in kind
+        else "research_articles"
+    )
+    return Candidate(
+        source="pubmed_central",
+        directory="pre-v07-pmc",
+        category=category,
+        key=ids["pmcid"],
+        identifiers=ids,
+        url="https://pmc.ncbi.nlm.nih.gov/articles/" + ids["pmcid"] + "/",
+    )
+
+
+async def fetch(permit, url, *, limit=32 * 1024**2):
+    if not (url == "https://pmc.ncbi.nlm.nih.gov/robots.txt" or url.startswith(BASE + "?")):
+        raise PermissionError("Endpoint outside approved bulk route")
+    permit.request("datasets", url)
+    size, status, code = 0, "unavailable", None
+    try:
+        async with (
+            asyncio.timeout(30),
+            httpx2.AsyncClient(
+                trust_env=False,
+                follow_redirects=False,
+                timeout=20,
+                headers={
+                    "User-Agent": UA,
+                    "Accept": "application/xml,text/xml,text/plain",
+                    "Accept-Encoding": "identity",
+                },
+            ) as client,
+        ):
+            async with client.stream("GET", url) as response:
+                code = response.status_code
+                if code == 404 and url.endswith("robots.txt"):
+                    status = "robots_not_found"
+                    return b""
+                if code != 200:
+                    status = "source_held"
+                    raise PermissionError("Source access/rate/server failure; no retry")
+                if response.headers.get("content-encoding", "identity").lower() not in {
+                    "identity",
+                    "",
+                }:
+                    raise PermissionError("Unexpected compressed response held")
+                output = bytearray()
+                async for block in response.aiter_bytes():
+                    size += len(block)
+                    permit.charge("datasets", len(block))
+                    if size > limit:
+                        raise PermissionError("Bulk page bound exceeded")
+                    output.extend(block)
+                status = "received"
+                return bytes(output)
+    finally:
+        permit.outcome(url, status, bytes=size, http_status=code)
+
+
+async def harvest(permit):
+    import xml.etree.ElementTree as ET
+
+    permit.start("datasets")
+    states, accepted, pages, seen = Counter(), 0, 0, set()
+    known, baseline = known_identities()
+    output = permit.home / "data"
+    (permit.home / "corpus-before.json").write_bytes(canonical(baseline))
+    parameters = permit.policy["components"]["datasets"]["initial_parameters"]
+    url = BASE + "?" + urlencode(parameters)
+    try:
+        robots = await fetch(permit, "https://pmc.ncbi.nlm.nih.gov/robots.txt", limit=1024**2)
+        rule = RobotFileParser()
+        rule.parse(robots.decode("utf-8-sig").splitlines())
+        if robots and (
+            "user-agent:" not in robots.decode("utf-8-sig").lower() or not rule.can_fetch(UA, BASE)
+        ):
+            raise PermissionError("Robots held; no alternate route")
+        with Corpus(output, 8 * 1024**3) as corpus:
+            for page in range(permit.policy["components"]["datasets"]["pmc_max_pages"]):
+                permit.check("datasets")
+                if page >= 98 and not off_peak():
+                    states["peak_hours_stop"] += 1
+                    break
+                raw = await fetch(permit, url)
+                tree = safe_xml(raw)
+                payload = tree.find("{*}ListRecords")
+                if payload is None:
+                    error = tree.find("{*}error")
+                    if error is not None and error.get("code") == "noRecordsMatch":
+                        states["no_records"] += 1
+                        break
+                    raise ValueError("Missing OAI ListRecords payload")
+                records = payload.findall("{*}record")
+                if len(records) > 10:
+                    raise ValueError("Unexpected protocol page size")
+                pages += 1
+                with corpus.write_batch():
+                    for row in records:
+                        article = row.find("{*}metadata/{*}article")
+                        if article is None:
+                            states["deleted_or_unavailable"] += 1
+                            continue
+                        try:
+                            # OAI may wrap JATS in a default namespace. Normalize
+                            # element names while retaining scoped attributes.
+                            for element in article.iter():
+                                element.tag = element.tag.split("}", 1)[-1]
+                            item = candidate(article)
+                            aliases = set(_aliases(item.identifiers, item.url, None))
+                            if aliases & known or aliases & seen:
+                                states["existing_publication"] += 1
+                                continue
+                            article_bytes = ET.tostring(article, encoding="utf-8")
+                            doc = jats_document(
+                                item,
+                                article_bytes,
+                                {"bulk_url": url, "source_record_sha256": digest(article_bytes)},
+                            )
+                            if any(privacy_hold(section.text) for section in doc.sections):
+                                raise Ineligible("patient_narrative_or_untrusted_content")
+                            if (
+                                doc.published_on is None
+                                or doc.published_on.year < 2021
+                                or doc.published_on.year > 2026
+                            ):
+                                raise Ineligible("date_outside_current_window")
+                            if not re.search(
+                                r"clinical|disease|health|pediatric|paediatric|children|pharmacol|diagnos|India|treatment|patient|symptom|medicine",
+                                doc.title,
+                                re.I,
+                            ):
+                                raise Ineligible("clinical_relevance_not_established")
+                            aliases = set(
+                                _aliases(doc.identifiers, doc.source_url, doc.content_sha256)
+                            )
+                            if aliases & known or aliases & seen:
+                                states["existing_publication"] += 1
+                                continue
+                            corpus.discover([item], downloaded=True)
+                            entry = corpus.item(item)
+                            source = corpus.artifact(item.directory, "raw", "xml", article_bytes)
+                            corpus.accept(entry, doc, source, item.directory)
+                            seen.update(aliases)
+                            accepted += 1
+                            states["admitted_publication"] += 1
+                        except BudgetError:
+                            raise
+                        except Ineligible as error:
+                            states[str(error)] += 1
+                        except Exception as error:
+                            states["record_held_" + type(error).__name__] += 1
+                token = tree.findtext("{*}ListRecords/{*}resumptionToken")
+                if not token:
+                    states["protocol_complete"] += 1
+                    break
+                if len(token) > 2048:
+                    raise ValueError("Invalid continuation token")
+                url = BASE + "?" + urlencode({"verb": "ListRecords", "resumptionToken": token})
+                print(
+                    json.dumps(
+                        {
+                            "pages": pages,
+                            "admitted": accepted,
+                            "held_or_duplicate": sum(states.values()) - accepted,
+                        }
+                    ),
+                    flush=True,
+                )
+                await asyncio.sleep(1)
+    except Exception as error:
+        states["stopped_" + type(error).__name__] += 1
+    finally:
+        result = {
+            "pages": pages,
+            "new_unique_publications": accepted,
+            "states": dict(states),
+            "baseline": baseline,
+            "historical_corpus_modified": False,
+            "training_executed": False,
+            "clinical_review": "pending",
+            "timestamp": time.time(),
+        }
+        (permit.home / "dataset-results.json").write_bytes(canonical(result))
+        permit.close("datasets")
+        print(json.dumps(result), flush=True)
+    return result

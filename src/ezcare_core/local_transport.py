@@ -15,6 +15,8 @@ from pathlib import Path
 
 import httpx2
 
+from .local_environment import environment
+
 HOSTS = {
     55325: ("ezcare-e-auth", 9999),
     55326: ("ezcare-e-rest", 3000),
@@ -51,6 +53,11 @@ class _Reader:
 
 class DockerLocalTransport(httpx2.AsyncBaseTransport):
     def __init__(self):
+        self.environment = environment()
+        self.hosts = {
+            port: (self.environment.service(host.removeprefix("ezcare-e-")), target)
+            for port, (host, target) in HOSTS.items()
+        }
         self.slots = asyncio.Semaphore(4)
         self.verified = False
         self.verify_lock = threading.Lock()
@@ -71,7 +78,9 @@ class DockerLocalTransport(httpx2.AsyncBaseTransport):
         data = await request.aread()
         if len(data) > 65536:
             raise httpx2.RequestError("Local request too large", request=request)
-        host, port = HOSTS[request.url.port]
+        host, port = self.hosts[request.url.port]
+        auth = self.environment.service("auth")
+        network_name = self.environment.service("local")
         path = request.url.raw_path.decode("ascii")
         headers = {
             k: v
@@ -109,22 +118,23 @@ class DockerLocalTransport(httpx2.AsyncBaseTransport):
             with self.verify_lock:
                 if not self.verified:
                     check = subprocess.run(
-                        (*DOCKER, "inspect", "--type", "container", "ezcare-e-auth"),
+                        (*DOCKER, "inspect", "--type", "container", auth),
                         capture_output=True,
                         timeout=8,
                         check=True,
                     )
                     item = json.loads(check.stdout)[0]
                     network = subprocess.run(
-                        (*DOCKER, "network", "inspect", "ezcare-e-local"),
+                        (*DOCKER, "network", "inspect", network_name),
                         capture_output=True,
                         timeout=8,
                         check=True,
                     )
                     if (
-                        item["Config"]["Labels"].get("org.ezcare.phase") != "e"
+                        item["Config"]["Labels"].get("org.ezcare.phase")
+                        != self.environment.prefix.removeprefix("ezcare-")
                         or item["Config"]["Image"] != self.image
-                        or item["HostConfig"]["NetworkMode"] != "ezcare-e-local"
+                        or item["HostConfig"]["NetworkMode"] != network_name
                         or not json.loads(network.stdout)[0]["Internal"]
                     ):
                         raise ValueError()
@@ -136,7 +146,7 @@ class DockerLocalTransport(httpx2.AsyncBaseTransport):
                 process = None
             if process is None:
                 process = subprocess.Popen(
-                    (*DOCKER, "exec", "-i", "ezcare-e-auth", "nc", "-w", "60", host, str(port)),
+                    (*DOCKER, "exec", "-i", auth, "nc", "-w", "60", host, str(port)),
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,

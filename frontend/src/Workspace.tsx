@@ -44,7 +44,7 @@ export function PrivilegedWorkspace({ role, go, session, end }: { role: 'doctor'
       <span className="icon-tile"><Icon shape="lock" /></span>
       <h2>{doctor ? 'Clinical review' : 'Account operations'}</h2>
       <p>{session.care_enabled ? doctor ? 'Review exact versions, request clarification and confirm explicitly simulated releases. All clinical outputs are invalid for medical use.' : 'Review simulated doctor credentials. Patient records, conversations and private clinical drafts remain restricted.' : doctor ? 'Patient records and review actions are unavailable in this launch mode.' : 'Verification and account operations require a database-backed launch.'}</p>
-      <Link to="/chat" go={go} className="button secondary">Open private sandbox chat <Arrow /></Link>
+      <Link to="/chat" go={go} className="button secondary">Open chat <Arrow /></Link>
     </section>
     {session.retained_sources_enabled && doctor && <SourcePackets session={session} end={end} />}
     {session.care_enabled && <CarePanel session={session} end={end} />}
@@ -109,6 +109,7 @@ export function PatientWorkspace({ session, path, go, end }: {
       {session.care_enabled && <WorkflowSection title="My care team" description="Doctor selection, case status and consultation"><CarePanel session={session} end={end} /></WorkflowSection>}
       {session.appointments_enabled && <WorkflowSection title="My appointments" description="Upcoming and past sandbox bookings"><Appointments session={session} end={end} disabled={false} /></WorkflowSection>}
       {session.monitoring_enabled && <WorkflowSection title="Recovery & follow-ups" description="Your plans, reminders and reported progress"><MonitoringPanel session={session} end={end} /></WorkflowSection>}
+      {session.product_preview && <WorkflowSection title="Medical reports and records" description="No reports or records yet"><p>Report uploads and clinical record entry are currently unavailable in this preview.</p></WorkflowSection>}
     </>
   }
   return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)}>{view}</WorkspaceLayout>

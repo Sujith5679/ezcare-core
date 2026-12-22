@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--frontend", action="store_true")
+    p.add_argument("--environment", choices=("clean", "test", "development"), default="clean")
     p.add_argument("--check", action="store_true")
     p.add_argument("--llm-mode", choices=("offline", "live"), default="offline")
     p.add_argument("--live-authorization")
@@ -26,12 +27,15 @@ def main():
         from ezcare_core.local_auth import LocalSupabase
 
         assert LocalSupabase
-        print(
-            "Application imports. Use prepare_phase_e.py and prepare_conversations.py before launch."
-        )
+        print("Application imports. Use prepare_application.py for clean and test setup.")
         return
     environment = dict(os.environ)
     environment.pop("EZCARE_PHASE_F_AUTHORIZATION", None)
+    environment["EZCARE_LOCAL_ENVIRONMENT"] = args.environment
+    if args.environment != "development" and (
+        args.llm_mode != "offline" or args.phase_f_authorization or args.live_authorization
+    ):
+        p.error("Existing research permits are scoped to the development profile.")
     environment["EZCARE_PHASE_E_MODE"] = args.llm_mode
     if args.phase_f_authorization:
         from ezcare_core.phase_f.permit import PIN as PHASE_F_PIN
@@ -70,7 +74,11 @@ def main():
             frontend = subprocess.Popen(
                 [node, str(ROOT / "frontend/node_modules/vite/bin/vite.js"), "--host", "127.0.0.1"],
                 cwd=ROOT / "frontend",
-                env={**os.environ, "VITE_API_BASE_URL": "http://127.0.0.1:8000"},
+                env={
+                    **environment,
+                    "VITE_API_BASE_URL": "http://127.0.0.1:8000",
+                    "VITE_EZCARE_DEVELOPMENT": "1" if args.environment == "development" else "0",
+                },
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
         subprocess.run(

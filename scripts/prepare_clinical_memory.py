@@ -65,7 +65,7 @@ exec su postgres -s /bin/sh -c "/nix/var/nix/profiles/default/bin/postgres -D /v
                 "--label",
                 "org.ezcare.scope=" + LABEL,
                 "--mount",
-                "type=volume,source=ezcare-clinical-memory-v032,target=/var/lib/postgresql/data",
+                f"type=volume,source={CONTAINER},target=/var/lib/postgresql/data",
                 "--tmpfs",
                 "/var/run/postgresql",
                 "--entrypoint",

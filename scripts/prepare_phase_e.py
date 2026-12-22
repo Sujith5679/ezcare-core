@@ -15,12 +15,20 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
 
+from ezcare_core.local_environment import environment
+
 ROOT = Path(__file__).resolve().parents[1]
-HOME = ROOT / "local-data/phase-e"
+PROFILE = environment()
+HOME = PROFILE.home
 DOCKER = ("docker", "--context", "desktop-linux")
-NETWORK = "ezcare-e-local"
-DB = "ezcare-e-db"
-LABEL = "org.ezcare.phase=e"
+NETWORK = PROFILE.service("local")
+DB = PROFILE.service("db")
+PHASE_LABEL = PROFILE.prefix.removeprefix("ezcare-")
+LABEL = f"org.ezcare.phase={PHASE_LABEL}"
+
+
+def local_ports(binding):
+    return [binding] if PROFILE.name == "development" else []
 
 
 def run(*args, data=None):
@@ -60,7 +68,7 @@ def inspect(name):
 
 def address(name):
     value = inspect(name)
-    if not value or value["Config"]["Labels"].get("org.ezcare.phase") != "e":
+    if not value or value["Config"]["Labels"].get("org.ezcare.phase") != PHASE_LABEL:
         raise RuntimeError("Untrusted local service")
     ip = value["NetworkSettings"]["Networks"][NETWORK]["IPAddress"]
     if not ipaddress.ip_address(ip).is_private:
@@ -72,20 +80,20 @@ def container(name, image, *, env=None, ports=(), volumes=(), command=(), entryp
     old = inspect(name)
     if old:
         if (
-            old["Config"]["Labels"].get("org.ezcare.phase") != "e"
+            old["Config"]["Labels"].get("org.ezcare.phase") != PHASE_LABEL
             or old["Config"]["Image"] != image
             or old["HostConfig"]["LogConfig"]["Type"] != "none"
         ):
             raise RuntimeError("Unexpected existing container; retained without mutation.")
         for binding in (old["HostConfig"].get("PortBindings") or {}).values():
-            if any(p["HostIp"] != "127.0.0.1" for p in binding):
+            if PROFILE.name != "development" or any(p["HostIp"] != "127.0.0.1" for p in binding):
                 raise RuntimeError("Non-loopback binding rejected.")
         actual_env = dict(v.split("=", 1) for v in old["Config"]["Env"])
         if (
             old["HostConfig"]["NetworkMode"] != NETWORK
             or env
             and any(actual_env.get(k) != str(v) for k, v in env.items())
-            or name == "ezcare-e-templates"
+            or name == PROFILE.service("templates")
             and old["Config"]["Cmd"] != list(command)
         ):
             # Only this labelled container is replaced. Named volumes and every
@@ -155,7 +163,7 @@ def main():
         run("network", "create", "--internal", "--label", LABEL, NETWORK)
     elif json.loads(exists.stdout)[0].get("Labels", {}).get(
         "org.ezcare.phase"
-    ) != "e" or not json.loads(exists.stdout)[0].get("Internal"):
+    ) != PHASE_LABEL or not json.loads(exists.stdout)[0].get("Internal"):
         raise RuntimeError("Unexpected network retained.")
     container(
         DB,
@@ -204,7 +212,7 @@ def main():
     )
     sql("select pg_reload_conf();")
     container(
-        "ezcare-e-mail",
+        PROFILE.service("mail"),
         pins["inbucket"],
         env={
             "MP_SMTP_BIND_ADDR": "0.0.0.0:1025",
@@ -212,8 +220,8 @@ def main():
             "MP_DATABASE": "/data/mail.db",
             "MP_MAX_MESSAGES": "100",
         },
-        ports=["127.0.0.1:55324:8025"],
-        volumes=["ezcare-e-mail:/data"],
+        ports=local_ports("127.0.0.1:55324:8025"),
+        volumes=[f"{PROFILE.service('mail')}:/data"],
     )
     templates = HOME / "templates"
     templates.mkdir(exist_ok=True)
@@ -226,7 +234,7 @@ def main():
         encoding="utf-8",
     )
     container(
-        "ezcare-e-templates",
+        PROFILE.service("templates"),
         pins["kong"],
         volumes=[f"{templates}:/templates:ro"],
         entrypoint="/usr/local/openresty/nginx/sbin/nginx",
@@ -234,8 +242,8 @@ def main():
     )
     db_ip, mail_ip, template_ip = (
         address(DB),
-        address("ezcare-e-mail"),
-        address("ezcare-e-templates"),
+        address(PROFILE.service("mail")),
+        address(PROFILE.service("templates")),
     )
     env = {
         "GOTRUE_API_HOST": "0.0.0.0",
@@ -266,7 +274,9 @@ def main():
         "GOTRUE_MAILER_TEMPLATES_CONFIRMATION": f"http://{template_ip}:8080/otp.html",
         "GOTRUE_MAILER_TEMPLATES_MAGIC_LINK": f"http://{template_ip}:8080/otp.html",
     }
-    container("ezcare-e-auth", pins["auth"], env=env, ports=["127.0.0.1:55325:9999"])
+    container(
+        PROFILE.service("auth"), pins["auth"], env=env, ports=local_ports("127.0.0.1:55325:9999")
+    )
     # Auth owns its migrations. Wait for actual schema readiness before Core's
     # original additive migrations; no direct Auth user/factor/session insertion.
     deadline = time.monotonic() + 45
@@ -310,7 +320,7 @@ def main():
     public = {k: v for k, v in cfg["jwk"].items() if k != "d"}
     public["key_ops"] = ["verify"]
     container(
-        "ezcare-e-rest",
+        PROFILE.service("rest"),
         pins["rest"],
         env={
             "PGRST_DB_URI": f"postgres://authenticator:{cfg['rest']}@{db_ip}:5432/postgres?sslmode=disable",
@@ -320,10 +330,10 @@ def main():
             "PGRST_DB_MAX_ROWS": "100",
             "PGRST_LOG_LEVEL": "crit",
         },
-        ports=["127.0.0.1:55326:3000"],
+        ports=local_ports("127.0.0.1:55326:3000"),
     )
     print(
-        "Local Supabase Auth/PostgreSQL ready. Mail inbox http://127.0.0.1:55324. Existing volumes retained; no downloads."
+        f"Local Supabase Auth/PostgreSQL ready for {PROFILE.name}. Inbox port {PROFILE.inbox_port}. Existing volumes retained."
     )
 
 

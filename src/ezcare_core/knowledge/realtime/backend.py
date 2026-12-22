@@ -251,7 +251,9 @@ class Backend:
         reason = scope(query.normalized)
         if reason:
             return Response(outcome="unsupported_scope", warnings=(reason,))
+        proof_started = time.perf_counter()
         verify_database(self.root, self.reference)
+        initial_proof_ms = (time.perf_counter() - proof_started) * 1000
         method = {"hybrid": "rrf", "dense": "dense_exact"}.get(request.method, request.method)
         access = Access(self.root, self.reference, request, deadline)
         access.wordings = planned_queries(query.normalized, method)
@@ -395,7 +397,9 @@ class Backend:
                             )
                         )
                 access.generation()
+                proof_started = time.perf_counter()
                 verify_database(self.root, self.reference)
+                final_proof_ms = (time.perf_counter() - proof_started) * 1000
                 access.permission()
                 return Response(
                     outcome=result["outcome"],
@@ -408,6 +412,8 @@ class Backend:
                     source_reference=REFERENCE,
                     timings_ms={
                         "retrieval_total": (time.perf_counter() - tick) * 1000,
+                        "database_initial_proof": initial_proof_ms,
+                        "database_final_proof": final_proof_ms,
                         **{k: v["inclusive_ms"] for k, v in access.profile.report().items()},
                     },
                 )

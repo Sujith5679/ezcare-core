@@ -19,7 +19,7 @@ from ezcare_core.care.sources import RetainedSources
 from ezcare_core.local_auth import SourceOwnerAuthorization
 from ezcare_core.monitoring.worker import LocalWorker
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_retained_patient_handoff_generation_release_and_correction(family_lab):  # noqa: F811

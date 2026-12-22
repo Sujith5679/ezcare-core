@@ -46,6 +46,7 @@ class Settings(Contract):
     context_characters: Annotated[int, Field(strict=True, ge=1, le=32000)] = 12000
     max_sources: Annotated[int, Field(strict=True, ge=1, le=5)] = 3
     rerank: bool = False
+    retrieval_method: Literal["corrective", "lexical"] = "corrective"
 
 
 class Reference(Contract):

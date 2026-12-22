@@ -21,8 +21,8 @@ def worker(root):
     return Worker(root, command=[str(python()), "-u", "-I", "-B", str(Path(__file__).resolve())])
 
 
-def main():
-    reference = json.loads(REFERENCE.read_text(encoding="utf-8"))
+def load_gateway(path):
+    reference = json.loads(path.read_text(encoding="utf-8"))
     gateway = ROOT.parent / "ezcare gateway"
     files = {
         p.relative_to(gateway).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -31,6 +31,10 @@ def main():
     if files != reference["gateway_files"]:
         raise PermissionError("Gateway dependency changed")
     sys.path.extend((str(gateway / "src"), str(ROOT / "scripts")))
+
+
+def main():
+    load_gateway(REFERENCE)
     from phase_f_retrieval_worker import factory
     from run_retrieval_service import main as existing_main
 

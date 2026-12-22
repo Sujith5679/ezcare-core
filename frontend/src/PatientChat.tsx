@@ -248,7 +248,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
 
       <div className="chat-safety">
         <strong>Use made-up information only.</strong> This chat cannot rule out an emergency. In an emergency, call 112 in India or your local emergency number.
-        {staff && <p>Research only. Candidate sources are unreviewed. No real clinical decisions, personalized treatment or prescription issuance. Prescription text is an unverified synthetic extract only. {session.retained_sources_enabled ? 'Staff OTP and MFA are verified by local Auth. Clinical cases and approvals remain fictional.' : 'This private demo uses simulated staff MFA.'} {history?.knowledge_origin === 'permitted_sources' ? 'Versioned licensed educational sources; local retrieval and separately authorized AI explanations are labelled individually.' : history?.inference_mode === 'live_groq' ? 'Actual Groq inference uses a bounded permit and fictional evidence; tasks can abstain or fall back.' : 'Offline providers and fictional evidence are labelled; no live inference.'}</p>}
+        {session.product_preview ? <p>Chat provides account and privacy help in this preview. AI medical answers and report uploads are currently unavailable.</p> : staff && <p>Research only. Candidate sources are unreviewed. No real clinical decisions, personalized treatment or prescription issuance. Prescription text is an unverified synthetic extract only. {session.retained_sources_enabled ? 'Staff OTP and MFA are verified by local Auth. Clinical cases and approvals remain fictional.' : 'This private demo uses simulated staff MFA.'} {history?.knowledge_origin === 'permitted_sources' ? 'Versioned licensed educational sources; local retrieval and separately authorized AI explanations are labelled individually.' : history?.inference_mode === 'live_groq' ? 'Actual Groq inference uses a bounded permit and fictional evidence; tasks can abstain or fall back.' : 'Offline providers and fictional evidence are labelled; no live inference.'}</p>}
       </div>
       <Messages error={error} notice={notice} />
       {urgent && <section className="chat-urgent" role="alert" aria-label="Emergency interruption"><h2>Urgent help</h2><p>{urgent.message}</p>
@@ -260,12 +260,12 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
       </div> : <>
         {!history.turns.length && !pending && <div className="chat-empty">
           <span className="icon-tile"><Icon shape="chat" /></span>
-          <h2>A little clarity, one question at a time.</h2>
+          <h2>{session.product_preview ? 'No messages yet' : 'A little clarity, one question at a time.'}</h2>
           <div className="chat-starters" aria-label="Suggested messages">
-            {(staff ? ['What is asthma?', 'Explain DEMO-Luma', 'SYNTHETIC RX:\nTab DEMO-Luma 10 mg 1 tablet BD for 3 days Qty: 6 tablets'] : starters).map(starter => <button key={starter} type="button" className="button secondary"
+            {(session.product_preview ? ['How do I manage consent?', 'How do I update my profile?'] : staff ? ['What is asthma?', 'Explain DEMO-Luma', 'SYNTHETIC RX:\nTab DEMO-Luma 10 mg 1 tablet BD for 3 days Qty: 6 tablets'] : starters).map(starter => <button key={starter} type="button" className="button secondary"
               disabled={activity !== 'idle'} onClick={() => { setDraft(starter); textbox.current?.focus() }}>{starter}</button>)}
           </div>
-          <div className="quick-action-grid" aria-label="Healthcare workflows">
+          {!session.product_preview && <div className="quick-action-grid" aria-label="Healthcare workflows">
             {[
               ['Medical question', 'Explore evidence and references', 'What can you do?'],
               ['Discuss symptoms', 'Start an adaptive synthetic assessment', 'Discuss synthetic symptoms'],
@@ -274,7 +274,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
               ['Appointments', 'Review your sandbox bookings', 'Manage my appointment'],
               ['Recovery progress', 'Check-ins and follow-up plans', 'View recovery progress'],
             ].map(([label, text, prompt]) => <button key={label} type="button" disabled={activity !== 'idle'} onClick={() => { setDraft(prompt ?? ''); textbox.current?.focus() }}><span className="quick-action-mark" aria-hidden="true">↗</span><strong>{label}</strong><span>{text}</span></button>)}
-          </div>
+          </div>}
         </div>}
 
         <ol ref={transcript} className="chat-transcript" role="log" aria-label="Conversation" aria-relevant="additions" tabIndex={history.turns.length || pending ? 0 : undefined}>

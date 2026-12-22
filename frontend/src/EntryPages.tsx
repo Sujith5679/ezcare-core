@@ -11,15 +11,15 @@ const steps = [
   { shape: 'lock', title: 'Choose what to allow', text: 'Manage and review your consent for demo records.' },
 ] as const
 
-export function Landing({ go }: { go: Navigate }) {
+export function Landing({ go, development }: { go: Navigate; development?: boolean }) {
   return <>
     <section className="hero page-width" aria-labelledby="landing-title">
       <div className="hero-copy">
         <p className="eyebrow"><span /> Thoughtful technology. Human-led care.</p>
         <h1 id="landing-title">Healthcare feels better <em>with a little clarity.</em></h1>
-        <p>Make sense of medical information. Keep your care journey in one place. Explore EzCare with fictional records and clinician-supervised, simulated workflows.</p>
-        <div className="hero-entry-actions"><Link to="/sign-in" go={go} className="button primary">Get started <Arrow /></Link><Link to="/sign-in" go={go} className="button secondary">Doctor workspace</Link></div>
-        <p className="hero-footnote"><Icon shape="lock" />Local-first research sandbox. You choose what to save.</p>
+        <p>Organize your health information, manage your privacy settings and find the tools available to your account.</p>
+        <div className="hero-entry-actions"><Link to={development ? '/sign-in' : '/register'} go={go} className="button primary">Get started <Arrow /></Link><Link to={development ? '/sign-in' : '/register/doctor'} go={go} className="button secondary">{development ? 'Doctor workspace' : 'Register as a doctor'}</Link></div>
+        <p className="hero-footnote"><Icon shape="lock" />You choose what to save.</p>
       </div>
       <div className="hero-visual">
         <div className="landing-preview" aria-label="Illustration of EzCare capabilities, not a patient record">

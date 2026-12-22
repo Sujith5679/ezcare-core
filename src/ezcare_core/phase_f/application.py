@@ -54,7 +54,7 @@ def historical_topics(old):
     )
 
 
-def combined_knowledge(owner, permit, runtime=None):
+def combined_knowledge(owner, permit, runtime=None, *, worker_factory=worker, lexical_only=False):
     primary = knowledge(owner, permit, runtime)
     old = json.loads(
         (permit.root / "corpus/selection-e31/executable-manifest.json").read_text(encoding="utf-8")
@@ -66,7 +66,7 @@ def combined_knowledge(owner, permit, runtime=None):
         for topic in primary.topics
     )
     topics = historical_topics(old)
-    adapter = E5Adapter(permit.root, worker_factory=worker)
+    adapter = E5Adapter(permit.root, worker_factory=worker_factory)
     secondary = MedicalKnowledgeAgent(
         authorization=ApplicationAuthorization(owner),
         retriever=adapter,
@@ -82,6 +82,7 @@ def combined_knowledge(owner, permit, runtime=None):
             seconds=60,
             context_characters=24000,
             max_sources=3,
+            retrieval_method="lexical" if lexical_only else "corrective",
         ),
         mock_provider=LocalSelection(),
     )

@@ -1,5 +1,31 @@
 # Core status
 
+## Pre-V0.7 — implementation in progress, 2026-12-22
+
+Core began at `89435ce8702ca77b4e4a0210ee717f2b589bae97`. Clean and test Auth and
+clinical storage use fresh isolated containers, volumes and credentials. The clean
+census was zero before and after genuine test-profile patient OTP, consented chat
+archive retrieval, doctor OTP/TOTP with owner provisioning, empty queues, staff
+archive denial and emergency interruption. The default UI routes to genuine account
+registration and preserves the explicit development launch. Edge passed the public
+desktop/mobile layout and doctor registration entry checks in UI-only mode.
+
+58 test modules were organized into four suites. The first collection found 1,364
+tests. Focused Core verification passed 65 with four database-gated skips, frontend
+98 passed, and the manual import fixture passed separately. Historical reports,
+source rights and original migrations remain in place.
+
+The first approved acquisition stopped before publication requests. The approved
+data-only continuation is waiting for the next PMC off-peak window. Zero new
+publications are confirmed. The discovery attempt stopped on robots rules with
+zero listings. Auth-to-RAG browser validation, PaddleOCR comparison and independently
+reviewed, balanced training data remain incomplete. The full browser run was
+blocked by an unresponsive Docker engine. The bounded Desktop restart also timed
+out. UI-only browser evidence and genuine Auth API evidence are recorded separately.
+V0.7 training remains gated.
+
+[Clean setup](docs/CLEAN_APPLICATION_SETUP.md) · [Dataset work](docs/knowledge/DATASET_COMPLETION.md) · [Repository hygiene](docs/REPOSITORY_CLEANUP.md)
+
 ## Phase F — engineering evaluation complete for owner review, 2026-12-22
 
 Core HEAD is `42f12a76799815af11b533d60fbb1b2f38bc14c6`; changes are uncommitted.

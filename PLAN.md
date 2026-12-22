@@ -1,5 +1,34 @@
 # Core development plan
 
+## Pre-V0.7 — data completion and clean product preview, authorized 2026-12-22
+
+Continue clean Core `89435ce8702ca77b4e4a0210ee717f2b589bae97`, Gateway
+`2b909dd4770042a90118054a1908a1ede1f1d14b`; preserve existing Gateway documentation
+edits and Model scaffold. Reuse Phase F evidence rather than repeating its audit.
+
+Implement: bounded bulk/manual-import acquisition with publication identity
+deduplication, separate rights/provenance and honest family-separated dataset
+eligibility; profile/fix cold E5 Auth-to-RAG; separately approved local OCR/discovery
+checks; reorganize tests/dev/setup/evaluation assets without deleting historical
+evidence; clean product presentation and genuine registration/role dashboards;
+separate unseeded Auth/clinical environments for clean application and synthetic
+verification. Normal startup must never select the archived development volumes,
+mock listings or simulated-token login. Required simulated-action labels remain.
+
+Constitution v1.1.0 still requires fictional information and closed real clinical
+gates. Product preview uses genuine local Auth; doctor application does not confer
+verified clinical status or bypass MFA/operator provisioning. First administrator
+is an explicit owner operation, never a seed. No automatically loaded test accounts.
+
+Acceptance: zero-account/record/listing clean census before and after separate test
+journeys; patient/doctor registration, current MFA/consent/profile/RLS boundaries,
+persisted chat and empty dashboards, desktop/mobile browser, reorganized test
+discovery and focused regressions; actual acquisition/eligibility counts and failed
+sources; fresh pinned execution approvals for downloads, query embeddings/source
+execution and live inference. Continue independent implementation while pending.
+INR 0. No training, real-patient deployment, destructive resets, commit or push.
+Stop for owner review before V0.7. Preserve all prior backlogs below.
+
 ## Phase F — authorized evaluation and remediation
 
 Implemented remediation and actual bounded execution are recorded in

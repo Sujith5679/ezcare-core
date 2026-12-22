@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "purpose": "Pre-V0.7 bounded data completion, local OCR comparison and Auth-to-RAG readiness demonstration",
+  "cost_inr": 0,
+  "authorization_window_seconds": 259200,
+  "previous_permits_reused": false,
+  "aggregate_public_transfer_bytes": 4294967296,
+  "aggregate_isolated_storage_bytes": 12884901888,
+  "public_concurrency": 1,
+  "automatic_retries": 0,
+  "redirects": false,
+  "components": {
+    "datasets": {
+      "duration_seconds": 5400,
+      "requests": 3520,
+      "minimum_interval_seconds": 1,
+      "max_transfer_bytes": 3221225472,
+      "max_expanded_bytes": 3221225472,
+      "max_new_publications": 35000,
+      "max_staged_lexical_chunks": 100000,
+      "pmc_api": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/",
+      "initial_parameters": {"verb": "ListRecords", "metadataPrefix": "pmc", "set": "pmc-open", "from": "2026-01-01", "until": "2026-12-22"},
+      "continuation": "Only the exact resumptionToken from the immediately preceding successful PMC response; verb=ListRecords, no additional parameters or arbitrary URLs",
+      "pmc_max_pages": 3500,
+      "pmc_schedule": "More than 100 requests only outside Monday-Friday 05:00-21:00 America/New_York; one request at a time; stop on access/rate/server errors",
+      "additional_routes": [
+        "https://pmc.ncbi.nlm.nih.gov/robots.txt",
+        "https://www.ebi.ac.uk/robots.txt",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
+        "https://en.wikipedia.org/robots.txt",
+        "https://en.wikipedia.org/w/api.php"
+      ],
+      "europe_pmc": {"max_requests": 6, "max_records": 6000, "format": "json", "resultType": "core", "pageSize": 1000, "scope": "Open-access review/guideline metadata from 2021-2026 for India, paediatrics, investigations, pharmacology and common ailments; metadata discovery only, no unpinned individual full-text routes"},
+      "wikipedia": {"max_requests": 2, "max_articles": 20, "scope": "Fixed medical education topics; snapshots/revision and attribution, supplementary only; no community training clearance"},
+      "rights": "Only explicit CC BY/CC0 first-party article text may qualify after date, relevance, privacy, structure and item-exclusion checks. Exclude personal case narratives, undeclared/NC/ND/SA/AI-restricted rights and patient identifiers. Deduplicate against the existing journal before publication admission; bulk pages may contain previously owned records, which must not be counted or normalized again.",
+      "staging": "Separate append-only acquisition journal and versioned lexical generation; no historical index/vector changes, application activation, embeddings, redistribution or training"
+    },
+    "ocr": {
+      "duration_seconds": 2700,
+      "max_requests": 180,
+      "max_transfer_bytes": 805306368,
+      "max_storage_bytes": 4294967296,
+      "environment": "Separate ignored local-data OCR virtual environment, existing Python 3.13, CPU only; never modify the main Core environment or system Python",
+      "packages": {"paddlepaddle": "3.3.0", "paddleocr": "3.4.0"},
+      "package_routes": ["https://pypi.org/simple/", "https://pypi.org/pypi/", "https://files.pythonhosted.org/packages/"],
+      "dependencies": "Only required transitive binary wheels. Resolve and record exact versions/hashes before installing; no sdists, git installs, paid packages, Torch/VLM extras or remote execution. Hold unknown/incompatible licenses. Permitted licenses: Apache-2.0, MIT, BSD, PSF, ISC, MIT-CMU/HPND and LGPL with required notices.",
+      "models": ["PP-OCRv5_mobile_det", "en_PP-OCRv5_mobile_rec", "devanagari_PP-OCRv5_mobile_rec", "ta_PP-OCRv5_mobile_rec"],
+      "model_route": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/",
+      "model_scope": "Only the four named official inference archives, after upstream model-rights checks; record hashes and reject unsafe archives. No automatic alternative model downloads or training weights.",
+      "max_model_bytes": 100663296,
+      "max_comparison_pages": 30,
+      "max_cpu_threads": 4,
+      "max_process_tree_bytes": 4294967296,
+      "inputs": "Original synthetic documents only; local processing, no uploaded patient files or external OCR services"
+    },
+    "retrieval_and_groq": {
+      "duration_seconds": 2400,
+      "max_local_queries": 48,
+      "max_query_embeddings": 20,
+      "max_reranker_pairs": 120,
+      "max_cpu_threads": 4,
+      "max_process_tree_bytes": 2147483648,
+      "local_sources": "Pinned existing historical E5 source/vector generation and eligible pharmacology lexical index; current source authority and fresh runtime/code reference required before execution",
+      "groq_model": "openai/gpt-oss-20b",
+      "groq_max_calls": 12,
+      "groq_input_reservation_units": 131072,
+      "groq_max_output_tokens": 12288,
+      "groq_call_timeout_seconds": 10,
+      "groq_minimum_interval_seconds": 7,
+      "free_only_owner_confirmation_required": true,
+      "sharing": "Original CC0 fictional utterances/evidence and exact-version attributed eligible CC BY excerpts from the existing pharmacology index only; historical research stays local. No raw patient/profile/memory/report/history records, identities, new corpus text, reasoning logs or tools.",
+      "execution": "Fresh authenticated synthetic doctor/browser demonstrations and bounded profiling probes. No blind retries after unknown outcomes; distinct planned local probes stay within durable counters. No baseline replacement, passage embeddings or corpus activation."
+    },
+    "discovery": {
+      "duration_seconds": 600,
+      "max_requests": 6,
+      "max_transfer_bytes": 16777216,
+      "minimum_interval_seconds": 1,
+      "routes": ["https://nominatim.openstreetmap.org/robots.txt", "https://nominatim.openstreetmap.org/search", "https://www.openstreetmap.org/api/0.6/map"],
+      "scope": "One Nominatim search for hospitals/clinics in a fixed 3 km Connaught Place, Delhi bounding box, at most 30 results; one read-only OSM map request within the same box if individually permitted. Source/robots/usage review first; coordinate/facility queries only, no patient identifiers or clinical data. Unknown fields stay unknown.",
+      "actions": "No contacts, forms, bookings, messages, payments or external clinical actions"
+    }
+  },
+  "execution_rules": [
+    "This manifest requires explicit fresh grouped owner approval; prior receipts remain closed.",
+    "Each component starts once within the 72-hour authorization window and has its own fixed deadline and durable counters; no receipt reset or renewal.",
+    "Fail closed on changed pins, exhausted bounds, denied robots, unknown rights, access/rate/server errors or unauthorized payloads.",
+    "No requests before approval; no redirects, automatic retries, proxies, access-control workarounds or paid fallback.",
+    "Keep clean application storage unseeded; demonstrations use a separately isolated synthetic environment.",
+    "No real-patient clinical deployment, training, model activation, historical artifact overwrites, commit or push."
+  ]
+}

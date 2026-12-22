@@ -19,7 +19,7 @@ From `ezcare core` in PowerShell:
 ```powershell
 .venv\Scripts\python.exe scripts/prepare_phase_e.py
 .venv\Scripts\python.exe scripts/prepare_conversations.py
-.venv\Scripts\python.exe scripts/run_application.py --frontend
+.venv\Scripts\python.exe scripts/run_application.py --environment development --frontend
 ```
 
 Open **http://127.0.0.1:5173**. Read-only fictional OTP inbox:

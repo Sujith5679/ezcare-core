@@ -18,6 +18,7 @@ beforeEach(() => {
   fetchHealth.mockReset()
   vi.stubGlobal('fetch', fetchHealth)
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8100')
+  vi.stubEnv('VITE_EZCARE_DEVELOPMENT', '1')
 })
 
 afterEach(() => {

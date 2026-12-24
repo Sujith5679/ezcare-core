@@ -1,5 +1,16 @@
 # Core status
 
+## Pre-V0.7 data expansion, 2026-12-24
+
+Core started at `73fe49dd18c585fdde7f4a143280c3bb05ef3c69`. Local
+reconciliation verified 55,245 unique Wikipedia articles and 82 links to
+exact manual export revisions. PMC continuation 002 closed on a timeout at
+1,280 committed pages and 351 publications. The current audited research
+total is 28,061, with Wikipedia, chapters, guidance and community material
+accounted for separately. The manual inbox contains no owner textbook files.
+New PMC and supplementary manifests await grouped approval. No training is
+cleared. [Data expansion](docs/knowledge/DATA_EXPANSION.md)
+
 ## Pre-V0.7 — implementation in progress, 2026-12-23
 
 Core began at `89435ce8702ca77b4e4a0210ee717f2b589bae97`. Clean and test Auth and

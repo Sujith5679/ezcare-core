@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "cost_inr": 0,
+  "authorization_window_seconds": 259200,
+  "aggregate_public_transfer_bytes": 67108864,
+  "storage_bytes": 134217728,
+  "public_concurrency": 1,
+  "automatic_retries": 0,
+  "redirects": false,
+  "components": {
+    "sources": {
+      "duration_seconds": 900,
+      "requests": 48,
+      "max_transfer_bytes": 67108864
+    }
+  },
+  "books": [
+    {
+      "id": "tru-ap-i",
+      "base": "https://human-anatomy-i.pressbooks.tru.ca/",
+      "publisher": "Thompson Rivers University",
+      "specialty": "anatomy and physiology",
+      "chapters": [
+        "unit-6-tissue-structure-and-functions",
+        "unit-8-homeostasis"
+      ]
+    },
+    {
+      "id": "tru-ap-ii",
+      "base": "https://human-anatomy-ii.pressbooks.tru.ca/",
+      "publisher": "Thompson Rivers University",
+      "specialty": "anatomy and physiology",
+      "chapters": [
+        "unit-3-reproduction-and-development",
+        "unit-7-blood"
+      ]
+    },
+    {
+      "id": "wdjones",
+      "base": "https://pressbooks.pub/wdjones/",
+      "publisher": "William Diehl-Jones",
+      "specialty": "pathology",
+      "chapters": [
+        "chapter-two-cell-and-tissue-adaptation-injury-and-death",
+        "chapter-four-cancer"
+      ]
+    },
+    {
+      "id": "pharmacology2e",
+      "base": "https://wtcs.pressbooks.pub/pharmacology2e/",
+      "publisher": "Open RN / WisTech Open",
+      "specialty": "pharmacology",
+      "chapters": []
+    },
+    {
+      "id": "healthalts",
+      "base": "https://wtcs.pressbooks.pub/healthalts/",
+      "publisher": "Open RN / WisTech Open",
+      "specialty": "medical-surgical nursing",
+      "chapters": []
+    }
+  ],
+  "research": {
+    "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=OPEN_ACCESS%3AY+AND+HAS_FT%3AY+AND+%28LICENSE%3Acc-by+OR+LICENSE%3Acc0%29+AND+FIRST_PDATE%3A%5B2023-01-01+TO+2026-12-22%5D+AND+%28TITLE_ABS%3AIndia+OR+TITLE_ABS%3AIndian%29+AND+%28TITLE_ABS%3Areview+OR+TITLE_ABS%3Aguideline+OR+TITLE_ABS%3Adiagnostic%29+AND+SRC%3AMED&format=json&resultType=core&pageSize=20",
+    "downloads": "At most six unknown PMCIDs present in the bounded search result, exact https://www.ebi.ac.uk/europepmc/webservices/rest/{PMCID}/fullTextXML; verify item CC BY/CC0 JATS before staging."
+  },
+  "community": [
+    {
+      "site": "medicalsciences",
+      "tag": "public-health",
+      "specialty": "public health"
+    },
+    {
+      "site": "biology",
+      "tag": "human-biology",
+      "specialty": "human biology"
+    },
+    {
+      "site": "psychology",
+      "tag": "cognitive-psychology",
+      "specialty": "psychology"
+    }
+  ],
+  "community_scope": "Official Stack Exchange API 2.3, one 5-item answered questions search per site with positively scored questions, one answers request and one each for comments and revisions over returned positive stable IDs. At most 5 questions and 15 answers per site. Up to 12 calls, no keys, no Reddit, personal or sensitive discussions dropped; no clinical, RAG, training, evaluation, provider sharing or redistribution eligibility granted.",
+  "references": [
+    {
+      "id": "rxnorm-version",
+      "kind": "rxnorm-version",
+      "url": "https://rxnav.nlm.nih.gov/REST/version.json"
+    },
+    {
+      "id": "rx-metformin",
+      "kind": "rxnorm",
+      "url": "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=metformin&search=0"
+    },
+    {
+      "id": "rx-amlodipine",
+      "kind": "rxnorm",
+      "url": "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=amlodipine&search=0"
+    },
+    {
+      "id": "rx-salbutamol",
+      "kind": "rxnorm",
+      "url": "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=salbutamol&search=0"
+    },
+    {
+      "id": "rx-paracetamol",
+      "kind": "rxnorm",
+      "url": "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=paracetamol&search=0"
+    },
+    {
+      "id": "lab-hemoglobin",
+      "kind": "loinc",
+      "url": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?terms=hemoglobin&maxList=5&df=LOINC_NUM%2CLONG_COMMON_NAME"
+    },
+    {
+      "id": "lab-creatinine",
+      "kind": "loinc",
+      "url": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?terms=creatinine&maxList=5&df=LOINC_NUM%2CLONG_COMMON_NAME"
+    },
+    {
+      "id": "lab-hba1c",
+      "kind": "loinc",
+      "url": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?terms=hemoglobin+A1c&maxList=5&df=LOINC_NUM%2CLONG_COMMON_NAME"
+    },
+    {
+      "id": "icd-dengue",
+      "kind": "icd10cm",
+      "url": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?terms=dengue&maxList=5&sf=code%2Cname&df=code%2Cname"
+    }
+  ],
+  "source_conditions": "4 exact publisher robots checks, 5 book catalogues, 6 exact chapter pages and 2 XHTML exports. NLM code/name metadata only. Split permissions, item screening, no redistribution, clinical execution, training, provider sharing, embeddings or activation."
+}

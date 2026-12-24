@@ -14,9 +14,14 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dataset-continuation", action="store_true")
     mode.add_argument("--dataset-recovery", action="store_true")
+    mode.add_argument("--dataset-checkpoint", action="store_true")
     parser.add_argument("--wait-for-off-peak", action="store_true")
     args = parser.parse_args()
-    if args.dataset_recovery:
+    if args.dataset_checkpoint:
+        from ezcare_core.pre_v07.checkpoint import CheckpointPermit
+
+        permit = CheckpointPermit(args.authorization, approve=args.record_approval)
+    elif args.dataset_recovery:
         from ezcare_core.pre_v07.data_recovery import PmcRecovery
 
         permit = PmcRecovery(args.authorization, approve=args.record_approval)

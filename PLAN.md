@@ -2,6 +2,14 @@
 
 ## Pre-V0.7 — data completion and clean product preview, authorized 2026-12-22
 
+Continue data expansion from `73fe49dd18c585fdde7f4a143280c3bb05ef3c69`.
+Reconcile final Wikipedia and committed PMC journals first. Then run
+separately pinned scopes for PMC checkpoint continuation and publisher books,
+Europe PMC, community education and terminology after owner approval.
+Verify exact manual imports, rights, duplicate handling and specialty/source
+counts. Keep the app, clinical execution, models and frozen evaluations closed
+to this acquisition. Stop for owner review. [Dataset plan](docs/knowledge/DATA_EXPANSION.md)
+
 Continue clean Core `89435ce8702ca77b4e4a0210ee717f2b589bae97`, Gateway
 `2b909dd4770042a90118054a1908a1ede1f1d14b`; preserve existing Gateway documentation
 edits and Model scaffold. Reuse Phase F evidence rather than repeating its audit.

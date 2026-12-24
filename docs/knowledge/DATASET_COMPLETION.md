@@ -1,5 +1,25 @@
 # Pre-V0.7 dataset work
 
+## December 24 verified inventory
+
+Core revision `73fe49dd18c585fdde7f4a143280c3bb05ef3c69` is the starting
+point for this data-only continuation. The [expanded inventory](DATA_EXPANSION.md)
+separates **28,061 unique research publications** from **55,245 supplementary
+Wikipedia articles**, 20 canonical textbook chapter rows, public guidance and
+patient education. The historic 31,998 acquisition figure used a mixed
+publication definition that included consumer resources.
+
+The December 23 PMC continuation stopped on a read timeout after **1,280
+committed pages and 351 new publications**, including 24 reviews and 327 other
+research articles. Its closed receipt recorded 1,282 requests and
+1,658,488,859 response bytes. The read-only journal has 351 versions and
+702 artifacts. Page 1,281 returned 655,360 bytes of an incomplete response
+and was never committed. The fresh checkpoint scope binds the closed receipt,
+exact next-page cursor and preserved row counts. It stops if PMC rejects the
+cursor. [Checkpoint scope](pmc-checkpoint-001.json)
+
+## Historical accounting and execution
+
 The read-only canonical journal census returned 30,982 normalized/version rows,
 48,615 pending, 6,032 rejected, 30 quarantined, six duplicates, three rights-review
 holds and one publisher-access hold. Phase A separately counted 1,016 legacy

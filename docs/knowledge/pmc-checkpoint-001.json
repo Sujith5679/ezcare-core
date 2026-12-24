@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "cost_inr": 0,
+  "purpose": "Continue PMC at the only uncommitted page after 1280 durable pages",
+  "parent_receipt_sha256": "3cb6a9f235ca22717727601fcaeaf370ae8eb4b792bab1a2c034d1434d8d358a",
+  "parent_checkpoint_sha256": "d07cec6164f7f214db1b1f4f4d5231e85ccb6658ff93f641f8a8e49fd9fdc00d",
+  "prior_committed_pages": 1280,
+  "prior_committed_publications": 351,
+  "prior_committed_artifacts": 702,
+  "authorization_window_seconds": 259200,
+  "aggregate_public_transfer_bytes": 536870912,
+  "storage_bytes": 1073741824,
+  "public_concurrency": 1,
+  "automatic_retries": 0,
+  "redirects": false,
+  "components": {
+    "datasets": {
+      "duration_seconds": 1800,
+      "requests": 301,
+      "max_transfer_bytes": 536870912,
+      "pmc_max_pages": 300,
+      "max_response_bytes": 33554432,
+      "additional_routes": [
+        "https://pmc.ncbi.nlm.nih.gov/robots.txt"
+      ],
+      "initial_route": "Exact saved next-page URL from page 1280. Its sole prior attempted response was partial and uncommitted.",
+      "continuation": "Exact publisher resumption token from each committed response. All off peak. Stop on rejected/expired token; no query restart or fallback."
+    }
+  },
+  "rights": "Explicit CC BY/CC0, existing JATS rights/privacy/relevance screening; isolated staging only. No embeddings, training, release or provider sharing."
+}

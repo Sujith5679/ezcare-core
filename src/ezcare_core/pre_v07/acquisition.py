@@ -134,11 +134,19 @@ async def harvest(permit):
     states, accepted, pages, seen = Counter(), 0, 0, set()
     output = permit.home / "data"
     policy = permit.policy["components"]["datasets"]
-    parameters = policy["initial_parameters"]
-    url = BASE + "?" + urlencode(parameters)
+    url = getattr(permit, "checkpoint_url", None) or (
+        BASE + "?" + urlencode(policy["initial_parameters"])
+    )
+    prior_pages = getattr(permit, "prior_pages", 0)
     baseline, stop = None, "page_limit_reached"
     try:
         known, baseline = known_identities()
+        for root in getattr(permit, "known_roots", ()):
+            previous, counts = known_identities(root)
+            known.update(previous)
+            baseline["previous_staging_version_rows"] = (
+                baseline.get("previous_staging_version_rows", 0) + counts["version_rows"]
+            )
         _write(permit.home / "corpus-before.json", canonical(baseline))
         print("PMC acquisition started. Checking publisher robots rules.", flush=True)
         robots = await fetch(permit, "https://pmc.ncbi.nlm.nih.gov/robots.txt", limit=1024**2)
@@ -148,19 +156,32 @@ async def harvest(permit):
             "user-agent:" not in robots.decode("utf-8-sig").lower() or not rule.can_fetch(UA, BASE)
         ):
             raise PermissionError("Robots held; no alternate route")
-        with Corpus(output, 8 * 1024**3) as corpus:
+        with Corpus(output, permit.policy.get("storage_bytes", 8 * 1024**3)) as corpus:
             for page in range(policy["pmc_max_pages"]):
                 permit.check("datasets")
-                if page >= 98 and not off_peak():
+                if (prior_pages or page >= 98) and not off_peak():
                     stop = "peak_hours_stop"
                     break
-                raw = await fetch(permit, url)
+                if prior_pages:
+                    remaining = (
+                        permit.check("datasets")["components"]["datasets"]["deadline"] - time.time()
+                    )
+                    async with asyncio.timeout(remaining):
+                        raw = await fetch(permit, url)
+                else:
+                    raw = await fetch(permit, url)
                 tree = safe_xml(raw)
                 payload = tree.find("{*}ListRecords")
                 if payload is None:
                     error = tree.find("{*}error")
                     if error is not None and error.get("code") == "noRecordsMatch":
                         stop = "no_records"
+                        break
+                    if error is not None and error.get("code") in {
+                        "badResumptionToken",
+                        "badArgument",
+                    }:
+                        stop = "publisher_rejected_checkpoint"
                         break
                     raise ValueError("Missing OAI ListRecords payload")
                 records = payload.findall("{*}record")
@@ -233,13 +254,19 @@ async def harvest(permit):
                     # Keep the cursor private and commit it alongside the rows.
                     corpus.db.execute(
                         "INSERT OR REPLACE INTO discovery VALUES (?,?)",
-                        (CHECKPOINT, canonical({"page": page + 1, "next_url": next_url}).decode()),
+                        (
+                            CHECKPOINT,
+                            canonical(
+                                {"page": prior_pages + page + 1, "next_url": next_url}
+                            ).decode(),
+                        ),
                     )
                 pages += 1
                 states.update(page_states)
                 accepted = states["admitted_publication"]
                 progress = {
                     "pages_committed": pages,
+                    "last_cumulative_page": prior_pages + pages,
                     "new_unique_publications": accepted,
                     "held_or_duplicate": sum(states.values()) - accepted,
                     "public_bytes": permit.read()["components"]["datasets"]["bytes"],
@@ -261,6 +288,7 @@ async def harvest(permit):
         result = {
             "stop_reason": stop,
             "pages": pages,
+            "last_cumulative_page": prior_pages + pages,
             "new_unique_publications": accepted,
             "states": dict(states),
             "baseline": baseline,

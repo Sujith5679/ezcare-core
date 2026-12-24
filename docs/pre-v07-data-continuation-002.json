@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "purpose": "PMC data-only continuation after a partial first response and local receipt write failure",
+  "cost_inr": 0,
+  "parent_permit_sha256": "05bfb89a52a5b2caeb567f21384d3e0e178589eaa0a5ca0331061f216184c5b5",
+  "parent_receipt_sha256": "82b0078de4ae87e622cad8c6e34364274d56d693b70989f1ce81b72cfaea0d28",
+  "prior_committed_pages": 0,
+  "prior_committed_publications": 0,
+  "prior_attempted_bytes_charged": 263332,
+  "authorization_window_seconds": 259200,
+  "aggregate_public_transfer_bytes": 3220961921,
+  "aggregate_isolated_storage_bytes": 8589934592,
+  "public_concurrency": 1,
+  "automatic_retries": 0,
+  "redirects": false,
+  "components": {
+    "datasets": {
+      "duration_seconds": 5400,
+      "minimum_interval_seconds": 1,
+      "max_new_publications": 35000,
+      "pmc_api": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/",
+      "initial_parameters": {
+        "from": "2026-01-01",
+        "metadataPrefix": "pmc",
+        "set": "pmc-open",
+        "until": "2026-12-22",
+        "verb": "ListRecords"
+      },
+      "continuation": "Only the exact resumptionToken from the immediately preceding successful PMC response; verb=ListRecords, no additional parameters or arbitrary URLs",
+      "pmc_max_pages": 3500,
+      "pmc_schedule": "More than 100 requests only outside Monday-Friday 05:00-21:00 America/New_York; one request at a time; stop on access/rate/server errors",
+      "rights": "Only explicit CC BY/CC0 first-party article text may qualify after date, relevance, privacy, structure and item-exclusion checks. Exclude personal case narratives, undeclared/NC/ND/SA/AI-restricted rights and patient identifiers. Deduplicate against the existing journal before publication admission; bulk pages may contain previously owned records, which must not be counted or normalized again.",
+      "staging": "Separate append-only acquisition journal and versioned lexical generation; no historical index/vector changes, application activation, embeddings, redistribution or training",
+      "requests": 3517,
+      "max_transfer_bytes": 3220961921,
+      "max_expanded_bytes": 3220961921,
+      "additional_routes": [
+        "https://pmc.ncbi.nlm.nih.gov/robots.txt"
+      ]
+    }
+  },
+  "execution_rules": [
+    "A fresh owner reply is required. Existing receipts and local artifacts remain intact.",
+    "One component start within 72 hours, then a fixed 90-minute deadline. One HTTPS request at a time, at least one second between starts, no redirects, automatic network retries or paid services.",
+    "The prior first ListRecords response was incomplete locally. Start at that exact query once and thereafter use only the immediately preceding publisher resumption token. No committed publication, artifact or checkpoint exists in the prior staging journal.",
+    "Recheck the exact PMC robots URL before fetching data. Stop on denial, source errors, unknown rights or exhausted bounds.",
+    "Fresh local-only archive and checkpoint. No training, redistribution, provider sharing, embeddings, index activation or alteration of historical files."
+  ]
+}

@@ -11,9 +11,42 @@ chunks, editions and chemical names stay outside the qualified-publication count
 The first approved batch fetched PMC's robots file (219 bytes) and closed before
 the first publication request. The Windows Python installation lacked IANA
 timezone data. The corrected continuation checks both US Eastern offsets to
-conservatively enforce the off-peak window. The owner approved the data-only
-continuation and its process is waiting for that window. Its current acquisition
-count is **zero**. The original receipt is retained.
+conservatively enforce the off-peak window. On December 23 the owner launched
+the continuation from PowerShell. PMC returned HTTP 200 for robots and for the
+first OAI response. The runner stopped with `PermissionError` after receiving
+263,113 bytes of that response. The stored transfer counter was 49 bytes short
+of the recorded response bytes, which points to a local receipt write failure.
+The original error did not record a Windows error code, so the cause is not
+confirmed. The continuation journal contains zero records, artifacts and page
+checkpoints. Both execution receipts remain closed.
+
+The owner approved the follow-up [PMC-only manifest](../pre-v07-data-continuation-002.json)
+on December 23. Execution started at 11:44 IST in
+`local-data/pre-v07-data-continuation-002`. The manifest binds the closed receipt
+and the empty journal. The runner accounts for transfer in 64 KiB blocks, retries only
+temporary Windows receipt file errors, and records the stage and OS error code
+if a receipt write still fails. Focused checks passed on a simulated sharing
+error and an interrupted harvest. The failed page contained no committed
+publications. The new run rechecked robots, requested that exact page once and
+committed it before following the publisher's continuation token.
+An in-flight read-only journal check verified page 48, 11 new publication
+versions and 22 stored artifacts. Use the final result file for completed totals.
+
+For an approved run, keep its PowerShell terminal open. The process opens its
+acquisition window only during the approved off-peak period. Each committed page
+prints its counts and updates `dataset-progress.json` under
+the current batch folder. Accepted records and the next-page
+checkpoint commit together in `data/registry/corpus.sqlite3` under that folder.
+`dataset-results.json` records the totals and stop reason on normal exit,
+handled errors or Ctrl+C. After a forced termination, inspect the committed journal
+and receipt before preparing a separate bounded continuation. The command refuses
+to start the same acquisition component twice.
+
+To watch this run from a separate PowerShell terminal, run this from Core.
+
+```powershell
+Get-Content -LiteralPath '.\local-data\pmc-recovery-002-20261223-114411.log' -Tail 5 -Wait
+```
 
 PMC's current permitted bulk interfaces are OAI-PMH and the current cloud
 dataset. The previous legacy FTP and cloud package files were retired in August

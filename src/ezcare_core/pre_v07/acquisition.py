@@ -11,15 +11,18 @@ from urllib.parse import urlencode
 from urllib.robotparser import RobotFileParser
 
 import httpx2
+from pydantic import ValidationError
 
 from ..discovery.adapters import UA
 from ..knowledge.corpus import BudgetError, Candidate, Corpus, _aliases
 from ..knowledge.diversification.parsers import privacy_hold
 from ..knowledge.documents import canonical, digest, safe_xml
-from ..knowledge.registry import PROJECT_ROOT
+from ..knowledge.pipeline import _write
+from ..knowledge.registry import PROJECT_ROOT, KnowledgeError
 from ..knowledge.research import Ineligible, identifiers, jats_document
 
 BASE = "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/"
+CHECKPOINT = "pre-v07:pmc:oai:committed-page"
 
 
 def off_peak(now=None):
@@ -78,6 +81,7 @@ async def fetch(permit, url, *, limit=32 * 1024**2):
         raise PermissionError("Endpoint outside approved bulk route")
     permit.request("datasets", url)
     size, status, code = 0, "unavailable", None
+    failure_details = {}
     try:
         async with (
             asyncio.timeout(30),
@@ -106,16 +110,21 @@ async def fetch(permit, url, *, limit=32 * 1024**2):
                 }:
                     raise PermissionError("Unexpected compressed response held")
                 output = bytearray()
-                async for block in response.aiter_bytes():
+                async for block in response.aiter_raw(chunk_size=64 * 1024):
                     size += len(block)
-                    permit.charge("datasets", len(block))
+                    try:
+                        permit.charge("datasets", len(block))
+                    except PermissionError as error:
+                        failure_details["failure_stage"] = "transfer_receipt"
+                        failure_details["winerror"] = getattr(error, "winerror", None)
+                        raise
                     if size > limit:
                         raise PermissionError("Bulk page bound exceeded")
                     output.extend(block)
                 status = "received"
                 return bytes(output)
     finally:
-        permit.outcome(url, status, bytes=size, http_status=code)
+        permit.outcome(url, status, bytes=size, http_status=code, **failure_details)
 
 
 async def harvest(permit):
@@ -123,12 +132,15 @@ async def harvest(permit):
 
     permit.start("datasets")
     states, accepted, pages, seen = Counter(), 0, 0, set()
-    known, baseline = known_identities()
     output = permit.home / "data"
-    (permit.home / "corpus-before.json").write_bytes(canonical(baseline))
-    parameters = permit.policy["components"]["datasets"]["initial_parameters"]
+    policy = permit.policy["components"]["datasets"]
+    parameters = policy["initial_parameters"]
     url = BASE + "?" + urlencode(parameters)
+    baseline, stop = None, "page_limit_reached"
     try:
+        known, baseline = known_identities()
+        _write(permit.home / "corpus-before.json", canonical(baseline))
+        print("PMC acquisition started. Checking publisher robots rules.", flush=True)
         robots = await fetch(permit, "https://pmc.ncbi.nlm.nih.gov/robots.txt", limit=1024**2)
         rule = RobotFileParser()
         rule.parse(robots.decode("utf-8-sig").splitlines())
@@ -137,10 +149,10 @@ async def harvest(permit):
         ):
             raise PermissionError("Robots held; no alternate route")
         with Corpus(output, 8 * 1024**3) as corpus:
-            for page in range(permit.policy["components"]["datasets"]["pmc_max_pages"]):
+            for page in range(policy["pmc_max_pages"]):
                 permit.check("datasets")
                 if page >= 98 and not off_peak():
-                    states["peak_hours_stop"] += 1
+                    stop = "peak_hours_stop"
                     break
                 raw = await fetch(permit, url)
                 tree = safe_xml(raw)
@@ -148,18 +160,26 @@ async def harvest(permit):
                 if payload is None:
                     error = tree.find("{*}error")
                     if error is not None and error.get("code") == "noRecordsMatch":
-                        states["no_records"] += 1
+                        stop = "no_records"
                         break
                     raise ValueError("Missing OAI ListRecords payload")
                 records = payload.findall("{*}record")
                 if len(records) > 10:
                     raise ValueError("Unexpected protocol page size")
-                pages += 1
+                token = payload.findtext("{*}resumptionToken") or ""
+                if len(token) > 2048:
+                    raise ValueError("Invalid continuation token")
+                next_url = (
+                    BASE + "?" + urlencode({"verb": "ListRecords", "resumptionToken": token})
+                    if token
+                    else None
+                )
+                page_states = Counter()
                 with corpus.write_batch():
                     for row in records:
                         article = row.find("{*}metadata/{*}article")
                         if article is None:
-                            states["deleted_or_unavailable"] += 1
+                            page_states["deleted_or_unavailable"] += 1
                             continue
                         try:
                             # OAI may wrap JATS in a default namespace. Normalize
@@ -169,7 +189,7 @@ async def harvest(permit):
                             item = candidate(article)
                             aliases = set(_aliases(item.identifiers, item.url, None))
                             if aliases & known or aliases & seen:
-                                states["existing_publication"] += 1
+                                page_states["existing_publication"] += 1
                                 continue
                             article_bytes = ET.tostring(article, encoding="utf-8")
                             doc = jats_document(
@@ -195,43 +215,51 @@ async def harvest(permit):
                                 _aliases(doc.identifiers, doc.source_url, doc.content_sha256)
                             )
                             if aliases & known or aliases & seen:
-                                states["existing_publication"] += 1
+                                page_states["existing_publication"] += 1
                                 continue
                             corpus.discover([item], downloaded=True)
                             entry = corpus.item(item)
                             source = corpus.artifact(item.directory, "raw", "xml", article_bytes)
                             corpus.accept(entry, doc, source, item.directory)
                             seen.update(aliases)
-                            accepted += 1
-                            states["admitted_publication"] += 1
+                            page_states["admitted_publication"] += 1
                         except BudgetError:
                             raise
                         except Ineligible as error:
-                            states[str(error)] += 1
-                        except Exception as error:
-                            states["record_held_" + type(error).__name__] += 1
-                token = tree.findtext("{*}ListRecords/{*}resumptionToken")
-                if not token:
-                    states["protocol_complete"] += 1
+                            page_states[str(error)] += 1
+                        except (KnowledgeError, ValidationError) as error:
+                            page_states["record_held_" + type(error).__name__] += 1
+                    # A later approved continuation can start at the next page.
+                    # Keep the cursor private and commit it alongside the rows.
+                    corpus.db.execute(
+                        "INSERT OR REPLACE INTO discovery VALUES (?,?)",
+                        (CHECKPOINT, canonical({"page": page + 1, "next_url": next_url}).decode()),
+                    )
+                pages += 1
+                states.update(page_states)
+                accepted = states["admitted_publication"]
+                progress = {
+                    "pages_committed": pages,
+                    "new_unique_publications": accepted,
+                    "held_or_duplicate": sum(states.values()) - accepted,
+                    "public_bytes": permit.read()["components"]["datasets"]["bytes"],
+                    "timestamp": time.time(),
+                }
+                _write(permit.home / "dataset-progress.json", canonical(progress))
+                print(json.dumps(progress), flush=True)
+                if next_url is None:
+                    stop = "protocol_complete"
                     break
-                if len(token) > 2048:
-                    raise ValueError("Invalid continuation token")
-                url = BASE + "?" + urlencode({"verb": "ListRecords", "resumptionToken": token})
-                print(
-                    json.dumps(
-                        {
-                            "pages": pages,
-                            "admitted": accepted,
-                            "held_or_duplicate": sum(states.values()) - accepted,
-                        }
-                    ),
-                    flush=True,
-                )
+                url = next_url
                 await asyncio.sleep(1)
+    except (asyncio.CancelledError, KeyboardInterrupt):
+        stop = "interrupted"
+        raise
     except Exception as error:
-        states["stopped_" + type(error).__name__] += 1
+        stop = "stopped_" + type(error).__name__
     finally:
         result = {
+            "stop_reason": stop,
             "pages": pages,
             "new_unique_publications": accepted,
             "states": dict(states),
@@ -241,7 +269,9 @@ async def harvest(permit):
             "clinical_review": "pending",
             "timestamp": time.time(),
         }
-        (permit.home / "dataset-results.json").write_bytes(canonical(result))
-        permit.close("datasets")
+        try:
+            _write(permit.home / "dataset-results.json", canonical(result))
+        finally:
+            permit.close("datasets")
         print(json.dumps(result), flush=True)
     return result

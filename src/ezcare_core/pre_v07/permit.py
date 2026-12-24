@@ -7,6 +7,7 @@ from pathlib import Path
 from filelock import FileLock
 
 from ..knowledge.documents import canonical, digest
+from ..knowledge.pipeline import _write
 from ..knowledge.registry import PROJECT_ROOT
 
 PIN = "4ab291a456672f9290d7aaaa96cfe6b8e70c7c596d6cdf804665280182917303"
@@ -54,9 +55,17 @@ class Permit:
         return json.loads(self.file.read_bytes())
 
     def save(self, value):
-        path = self.file.with_suffix(".tmp")
-        path.write_bytes(canonical(value))
-        path.replace(self.file)
+        # Windows can briefly deny an atomic replace while another process
+        # reads the receipt. Retry that local write only, while holding the lock.
+        payload = canonical(value)
+        for delay in (0.05, 0.1, 0.2, 0.4, None):
+            try:
+                _write(self.file, payload)
+                return
+            except PermissionError as error:
+                if delay is None or getattr(error, "winerror", None) not in {5, 32, 33}:
+                    raise
+                time.sleep(delay)
 
     def check(self, component=None):
         self.load_policy()

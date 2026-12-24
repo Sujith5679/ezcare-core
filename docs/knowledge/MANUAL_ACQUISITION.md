@@ -14,6 +14,9 @@ edition, rights notice and source URLs. Keep files in ignored local storage.
 | [India NHM guidelines](https://nhm.gov.in/) | Exact published guideline PDF, version/date and written or explicit item-level reuse terms. | Hold ingestion until these rights, currency and jurisdiction are confirmed. |
 | [Wikipedia exports](https://en.wikipedia.org/wiki/Special:Export) and [Stack Exchange API](https://api.stackexchange.com/docs) | Revision/author attribution and the applicable contribution license. | Supplementary collections only. Community discussions remain outside authoritative clinical evidence. |
 
+English Wikipedia XML exports have a separate bulk and manual importer with
+revision-level deduplication. [Wikipedia acquisition](WIKIPEDIA_ACQUISITION.md)
+
 The current offline importer accepts an owner-supplied Open RN `medterm` or
 `healthalts` publisher export. Put the HTML, XHTML and `manifest.json` in one
 folder under `local-data/manual-acquisition`. Replace the digest placeholders with

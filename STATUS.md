@@ -1,6 +1,6 @@
 # Core status
 
-## Pre-V0.7 — implementation in progress, 2026-12-22
+## Pre-V0.7 — implementation in progress, 2026-12-23
 
 Core began at `89435ce8702ca77b4e4a0210ee717f2b589bae97`. Clean and test Auth and
 clinical storage use fresh isolated containers, volumes and credentials. The clean
@@ -15,14 +15,41 @@ tests. Focused Core verification passed 65 with four database-gated skips, front
 98 passed, and the manual import fixture passed separately. Historical reports,
 source rights and original migrations remain in place.
 
-The first approved acquisition stopped before publication requests. The approved
-data-only continuation is waiting for the next PMC off-peak window. Zero new
-publications are confirmed. The discovery attempt stopped on robots rules with
+The first approved acquisition stopped before publication requests. On December 23
+the owner launched the data-only continuation. The first OAI response returned
+HTTP 200, then a `PermissionError` interrupted transfer before the first page
+committed. Both earlier receipts are closed. The runner now handles transient
+Windows receipt errors. The owner approved a separate PMC-only continuation on
+December 23, and pages are committing to its isolated journal. The run writes
+its final counts and stop reason to `dataset-results.json` when it exits.
+[Dataset work](docs/knowledge/DATASET_COMPLETION.md).
+The discovery attempt stopped on robots rules with
 zero listings. Auth-to-RAG browser validation, PaddleOCR comparison and independently
 reviewed, balanced training data remain incomplete. The full browser run was
 blocked by an unresponsive Docker engine. The bounded Desktop restart also timed
 out. UI-only browser evidence and genuine Auth API evidence are recorded separately.
 V0.7 training remains gated.
+
+Standalone English Wikipedia staging is implemented. Wikimedia metadata
+verification pinned the 2026-12-01 article snapshot and index at
+27,417,603,654 bytes. Four offline checks passed for range resume and
+verification, assessment checkpoints, selective extraction, manual
+deduplication and XML rejection. The owner approved the pinned download.
+The dedicated PowerShell run produced a 56,646-title WikiProject Medicine
+manifest and began the archive download.
+The owner's 50-page XML export was verified and archived for deduplication.
+A publisher connection stalled after 7,255,097,344 XML bytes had been saved.
+On December 24 one manual resume used the existing receipt. The archive
+request returned HTTP 206 at the saved offset and appended new bytes. The
+focused timeout and resume suite passed all five checks.
+A second timeout and an early response end left 20,219,805,274 XML bytes saved.
+The 10:00 IST resume reached 22,498,360,922 bytes before a connection reset.
+At 11:05 IST, archive request 6 of 16 resumed from that offset and saved
+26,711,539,290 bytes before a connection reset. Archive request 7 resumed
+from that checkpoint with HTTP 206 under the same receipt at 11:34 IST.
+Both Wikipedia archives passed their publisher checksums. The runner began
+the local index scan. Final extraction and deduplication counts are pending.
+[Wikipedia runbook](docs/knowledge/WIKIPEDIA_ACQUISITION.md)
 
 [Clean setup](docs/CLEAN_APPLICATION_SETUP.md) · [Dataset work](docs/knowledge/DATASET_COMPLETION.md) · [Repository hygiene](docs/REPOSITORY_CLEANUP.md)
 

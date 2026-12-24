@@ -29,6 +29,11 @@ execution and live inference. Continue independent implementation while pending.
 INR 0. No training, real-patient deployment, destructive resets, commit or push.
 Stop for owner review before V0.7. Preserve all prior backlogs below.
 
+Add a standalone English Wikipedia supplement under local staging. Pin the
+publisher's snapshot and exact byte sizes before requesting download approval.
+Verify byte-range resume, assessment coverage, selective XML extraction and
+manual-export deduplication without activating the corpus.
+
 ## Phase F — authorized evaluation and remediation
 
 Implemented remediation and actual bounded execution are recorded in

@@ -40,7 +40,7 @@ describe('backend connection', () => {
     const [url, options] = fetchHealth.mock.calls[0] ?? []
     expect(url?.toString()).toBe('http://localhost:8100/api/v1/health')
     expect(options).toMatchObject({ cache: 'no-store', credentials: 'omit' })
-    expect(await screen.findByText('Backend connected')).toBeTruthy()
+    expect(await screen.findByText('Application server connected')).toBeTruthy()
   })
 
   it.each([
@@ -70,7 +70,7 @@ describe('backend connection', () => {
 
     fireEvent.click(retry)
     expect(screen.getByRole('status').textContent).toBe('Checking connection…')
-    expect(await screen.findByText('Backend connected')).toBeTruthy()
+    expect(await screen.findByText('Application server connected')).toBeTruthy()
     expect(fetchHealth).toHaveBeenCalledTimes(2)
   })
 

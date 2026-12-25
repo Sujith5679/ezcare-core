@@ -12,6 +12,8 @@ from ezcare_core.local_transport import DockerLocalTransport
 
 @asynccontextmanager
 async def lifespan(app):
+    if environment().name != "test":
+        raise RuntimeError("The test inbox is available only in the isolated test environment.")
     async with httpx2.AsyncClient(transport=DockerLocalTransport(), trust_env=False) as client:
         app.state.client = client
         yield

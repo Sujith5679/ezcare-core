@@ -15,7 +15,7 @@ from .contracts import LABEL
 class Family:
     def __init__(self, service, chat, monitoring, store):
         self.service, self.chat, self.monitoring, self.store = service, chat, monitoring, store
-        self.authorization = ApplicationAuthorization(service)
+        self.authorization = ApplicationAuthorization(service, synthetic_only=False)
         self.owners = {}  # Live owner capabilities in RAM only, never delegated bearer tokens.
         self.locks = {}
         self.interrupted = set()

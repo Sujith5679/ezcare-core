@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
 
 from ezcare_core.local_environment import environment
+from ezcare_core.product_email import product_email
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = environment()
@@ -76,6 +77,30 @@ def address(name):
     return ip
 
 
+def smtp_egress(enabled):
+    name = PROFILE.service("smtp-egress")
+    auth = PROFILE.service("auth")
+    network = subprocess.run((*DOCKER, "network", "inspect", name), capture_output=True, timeout=10)
+    if network.returncode:
+        if not enabled:
+            return
+        run("network", "create", "--driver", "bridge", "--label", LABEL, name)
+    else:
+        info = json.loads(network.stdout)[0]
+        if (
+            info["Internal"]
+            or info["Driver"] != "bridge"
+            or (info.get("Labels") or {}).get("org.ezcare.phase") != PHASE_LABEL
+            or any(c["Name"] != auth for c in (info.get("Containers") or {}).values())
+        ):
+            raise RuntimeError("Unexpected SMTP egress network retained.")
+    connected = name in inspect(auth)["NetworkSettings"]["Networks"]
+    if enabled and not connected:
+        run("network", "connect", name, auth)
+    elif connected and not enabled:
+        run("network", "disconnect", name, auth)
+
+
 def container(name, image, *, env=None, ports=(), volumes=(), command=(), entrypoint=None):
     old = inspect(name)
     if old:
@@ -133,10 +158,13 @@ def container(name, image, *, env=None, ports=(), volumes=(), command=(), entryp
 
 
 def main():
+    test = PROFILE.name == "test"
+    smtp = product_email() if PROFILE.name == "clean" else None
+    live_mail = bool(smtp and smtp.enabled)
     HOME.mkdir(parents=True, exist_ok=True)
     pins = json.loads((ROOT / "supabase/images.lock.json").read_text())
     # Inspect every required image first: no automatic pull or package download.
-    for key in ("db", "auth", "rest", "inbucket", "kong"):
+    for key in ("db", "auth", "rest", "kong") + (("inbucket",) if test else ()):
         run("image", "inspect", pins[key])
     path = HOME / "credentials.json"
     if not path.exists():
@@ -211,22 +239,32 @@ def main():
         "printf '%s\\n' 'local all /^ezcare_(operator|verifier)_ reject' 'local all all trust' 'host all all 0.0.0.0/0 scram-sha-256' 'host all all ::/0 scram-sha-256' > /var/lib/postgresql/data/pg_hba.conf",
     )
     sql("select pg_reload_conf();")
-    container(
-        PROFILE.service("mail"),
-        pins["inbucket"],
-        env={
-            "MP_SMTP_BIND_ADDR": "0.0.0.0:1025",
-            "MP_UI_BIND_ADDR": "0.0.0.0:8025",
-            "MP_DATABASE": "/data/mail.db",
-            "MP_MAX_MESSAGES": "100",
-        },
-        ports=local_ports("127.0.0.1:55324:8025"),
-        volumes=[f"{PROFILE.service('mail')}:/data"],
-    )
+    mail = PROFILE.service("mail")
+    if test:
+        container(
+            mail,
+            pins["inbucket"],
+            env={
+                "MP_SMTP_BIND_ADDR": "0.0.0.0:1025",
+                "MP_UI_BIND_ADDR": "0.0.0.0:8025",
+                "MP_DATABASE": "/data/mail.db",
+                "MP_MAX_MESSAGES": "100",
+            },
+            volumes=[f"{mail}:/data"],
+        )
+    else:
+        previous = inspect(mail)
+        if previous and previous["State"]["Running"]:
+            if previous["Config"]["Image"] != pins["inbucket"] or (
+                previous["Config"]["Labels"].get("org.ezcare.phase") != PHASE_LABEL
+            ):
+                raise RuntimeError("Unexpected inbox container retained.")
+            run("stop", mail)
     templates = HOME / "templates"
     templates.mkdir(exist_ok=True)
     (templates / "otp.html").write_text(
-        "<h1>EzCare local sandbox</h1><p>Your verification code: <strong>{{ .Token }}</strong></p><p>Fictional identities only. This email is retained only in the local development inbox.</p>",
+        "<h1>EzCare</h1><p>Your verification code is <strong>{{ .Token }}</strong>.</p>"
+        "<p>This code expires in 10 minutes. Keep it private. If you did not request it, ignore this message.</p>",
         encoding="utf-8",
     )
     (templates / "nginx.conf").write_text(
@@ -240,11 +278,7 @@ def main():
         entrypoint="/usr/local/openresty/nginx/sbin/nginx",
         command=["-p", "/tmp/", "-c", "/templates/nginx.conf", "-g", "daemon off;"],
     )
-    db_ip, mail_ip, template_ip = (
-        address(DB),
-        address(PROFILE.service("mail")),
-        address(PROFILE.service("templates")),
-    )
+    db_ip, template_ip = address(DB), address(PROFILE.service("templates"))
     env = {
         "GOTRUE_API_HOST": "0.0.0.0",
         "GOTRUE_API_PORT": "9999",
@@ -258,25 +292,30 @@ def main():
         "GOTRUE_JWT_SECRET": cfg["legacy"],
         "GOTRUE_JWT_KEYS": json.dumps([cfg["jwk"]], separators=(",", ":")),
         "GOTRUE_JWT_DEFAULT_GROUP_NAME": "authenticated",
-        "GOTRUE_EXTERNAL_EMAIL_ENABLED": "true",
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED": "true" if test or live_mail else "false",
         "GOTRUE_MAILER_AUTOCONFIRM": "false",
         "GOTRUE_MAILER_OTP_LENGTH": "6",
         "GOTRUE_MAILER_OTP_EXP": "600",
-        "GOTRUE_SMTP_HOST": mail_ip,
-        "GOTRUE_SMTP_PORT": "1025",
-        "GOTRUE_SMTP_ADMIN_EMAIL": "noreply@example.test",
-        "GOTRUE_SMTP_SENDER_NAME": "EzCare local sandbox",
-        "GOTRUE_SMTP_MAX_FREQUENCY": "1s",
+        "GOTRUE_SMTP_HOST": smtp.host if live_mail else address(mail) if test else "127.0.0.1",
+        "GOTRUE_SMTP_PORT": str(smtp.port) if live_mail else "1025",
+        "GOTRUE_SMTP_USER": smtp.username if live_mail else "",
+        "GOTRUE_SMTP_PASS": smtp.password.get_secret_value() if live_mail else "",
+        "GOTRUE_SMTP_ADMIN_EMAIL": smtp.from_email if live_mail else "noreply@example.test",
+        "GOTRUE_SMTP_SENDER_NAME": smtp.from_name if live_mail else "EzCare",
+        "GOTRUE_SMTP_MAX_FREQUENCY": "1s" if test else "60s",
         "GOTRUE_LOG_LEVEL": "error",
         "GOTRUE_MFA_TOTP_ENROLL_ENABLED": "true",
         "GOTRUE_MFA_TOTP_VERIFY_ENABLED": "true",
-        "GOTRUE_RATE_LIMIT_EMAIL_SENT": "100",
+        "GOTRUE_RATE_LIMIT_EMAIL_SENT": "100" if test else "10",
+        "GOTRUE_MAILER_SUBJECTS_CONFIRMATION": "Your EzCare verification code",
+        "GOTRUE_MAILER_SUBJECTS_MAGIC_LINK": "Your EzCare verification code",
         "GOTRUE_MAILER_TEMPLATES_CONFIRMATION": f"http://{template_ip}:8080/otp.html",
         "GOTRUE_MAILER_TEMPLATES_MAGIC_LINK": f"http://{template_ip}:8080/otp.html",
     }
     container(
         PROFILE.service("auth"), pins["auth"], env=env, ports=local_ports("127.0.0.1:55325:9999")
     )
+    smtp_egress(live_mail)
     # Auth owns its migrations. Wait for actual schema readiness before Core's
     # original additive migrations; no direct Auth user/factor/session insertion.
     deadline = time.monotonic() + 45
@@ -332,8 +371,11 @@ def main():
         },
         ports=local_ports("127.0.0.1:55326:3000"),
     )
+    delivery = (
+        "isolated test inbox" if test else "SMTP configured" if live_mail else "email disabled"
+    )
     print(
-        f"Local Supabase Auth/PostgreSQL ready for {PROFILE.name}. Inbox port {PROFILE.inbox_port}. Existing volumes retained."
+        f"Local Auth/PostgreSQL ready for {PROFILE.name} ({delivery}). Existing volumes retained."
     )
 
 

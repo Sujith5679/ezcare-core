@@ -1,6 +1,7 @@
 import json
 import logging
 import time
+from types import SimpleNamespace
 from uuid import uuid4
 
 import httpx2 as httpx
@@ -11,7 +12,9 @@ from fastapi.testclient import TestClient
 from supabase_fixture import CODE, SCOPE, SyntheticSupabase
 
 from ezcare_core.config import Settings
+from ezcare_core.local_auth import BrowserAuth, LocalSupabase
 from ezcare_core.main import create_app
+from ezcare_core.supabase import client_for_supabase
 
 API = "/api/v1"
 PATIENT = "patient@example.test"
@@ -54,6 +57,55 @@ def test_default_auth_is_off():
     with TestClient(create_app(Settings(_env_file=None))) as client:
         assert otp(client).status_code == 503
         assert client.get(f"{API}/health").status_code == 200
+
+
+def test_application_code_only_registers_on_explicit_signup_and_never_falls_back(monkeypatch):
+    monkeypatch.setenv("EZCARE_LOCAL_ENVIRONMENT", "clean")
+    monkeypatch.setattr(
+        "ezcare_core.local_auth.product_email", lambda: SimpleNamespace(enabled=True)
+    )
+    calls = []
+
+    def upstream(request):
+        calls.append(json.loads(request.content))
+        return httpx.Response(200)
+
+    service = LocalSupabase(
+        client_for_supabase(httpx.MockTransport(upstream)), "http://127.0.0.1:55325", "unused"
+    )
+    app = create_app(supabase_service=service, browser_auth=True, clinical_fixtures=False)
+    app.state.local_auth = BrowserAuth(service, app)
+    with TestClient(app) as client:
+        endpoint = f"{API}/auth/local/code"
+        headers = {"Origin": "http://127.0.0.1:5173"}
+        body = {"email": "Member@sample.org", "purpose": "doctor"}
+        assert client.post(endpoint, json=body | {"intent": "register"}).status_code == 403
+        for intent in ("register", "sign_in", "recover"):
+            assert (
+                client.post(endpoint, headers=headers, json=body | {"intent": intent}).status_code
+                == 202
+            )
+        assert calls == [
+            {
+                "email": "member@sample.org",
+                "create_user": True,
+                "data": {"ezcare_registration": "doctor"},
+            },
+            {"email": "member@sample.org", "create_user": False},
+            {"email": "member@sample.org", "create_user": False},
+        ]
+        assert (
+            client.post(
+                endpoint, headers=headers, json={"email": PATIENT, "intent": "register"}
+            ).status_code
+            == 422
+        )
+        service.email_enabled = False
+        assert (
+            client.post(endpoint, headers=headers, json=body | {"intent": "register"}).status_code
+            == 503
+        )
+        assert len(calls) == 3
 
 
 def test_otp_initializes_account_ignores_metadata_and_returns_only_access(auth, caplog):

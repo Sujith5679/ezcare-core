@@ -56,7 +56,7 @@ def build_graph(self, ai):
                     state["routing_text"], state.get("recent", ()), state["intent"]
                 )
             }
-        return {"reply": _expected_reply(state)}
+        return {"reply": _expected_reply(state, application=self.application_help)}
 
     def validate(state: SupervisorState) -> dict:
         if (
@@ -130,7 +130,7 @@ def build_graph(self, ai):
             if reply is None or reply.kind != "medical_knowledge":
                 return {"reply": None}
             return {"reply": ChatReply.model_validate(reply.model_dump())}
-        expected = _expected_reply(state)
+        expected = _expected_reply(state, application=self.application_help)
         return {"reply": expected if state.get("reply") == expected else None}
 
     async def medical(state: SupervisorState, runtime) -> dict:

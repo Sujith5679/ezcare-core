@@ -48,8 +48,10 @@ class Supervisor:
         triage=None,
         draft_agent=None,
         discovery=None,
+        application_help=False,
     ) -> None:
         self.live = False
+        self.application_help = application_help
         self._ai = ai
         self.knowledge = knowledge
         self.medication = medication

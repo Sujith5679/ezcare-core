@@ -62,11 +62,13 @@ def main():
     frontend = None
     inbox = None
     try:
-        inbox = subprocess.Popen(
-            [sys.executable, str(ROOT / "scripts/run_auth_inbox.py")],
-            cwd=ROOT,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-        )
+        if args.environment == "test":
+            inbox = subprocess.Popen(
+                [sys.executable, str(ROOT / "scripts/run_auth_inbox.py")],
+                cwd=ROOT,
+                env=environment,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            )
         if args.frontend:
             node = shutil.which("node")
             if not node or not (ROOT / "frontend/node_modules/vite/bin/vite.js").is_file():
@@ -86,7 +88,9 @@ def main():
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "ezcare_core.local_auth:application_from_environment",
+                "ezcare_core.local_auth:application_from_environment"
+                if args.environment == "development"
+                else "ezcare_core.local_auth:product_application",
                 "--factory",
                 "--host",
                 "127.0.0.1",

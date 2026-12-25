@@ -1,11 +1,11 @@
 {
-  "name": "EzCare — Healthcare research sandbox",
+  "name": "EzCare — Health workspace",
   "short_name": "EzCare",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#fafaf7",
   "theme_color": "#10665f",
-  "description": "Local synthetic healthcare research, with human-led review.",
+  "description": "Manage your EzCare account, family profiles and privacy preferences.",
   "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }

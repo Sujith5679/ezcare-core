@@ -18,6 +18,13 @@ _HELP = {
     HelpTopic.SIGN_IN: "Sign in with a test email ending in .test and enter the six-digit code from your sandbox inbox. A new code is needed after your session ends.",
     HelpTopic.CONVERSATION: "Choose New conversation at the top of the chat to clear this conversation and start again.",
 }
+_APPLICATION_HELP = {
+    HelpTopic.BASICS: "I can help you find account settings, manage consent, sign in, or start a new conversation.",
+    HelpTopic.PROFILE: "Open Account settings from the patient menu, edit your profile and select Save changes.",
+    HelpTopic.CONSENT: "Open Privacy and consent from the patient menu. To manage saved conversations, use the history controls in Chat.",
+    HelpTopic.SIGN_IN: "Enter your account email and use the latest six-digit code. Doctors and administrators also need their authenticator.",
+    HelpTopic.CONVERSATION: _HELP[HelpTopic.CONVERSATION],
+}
 
 _EMERGENCY = GUIDANCE
 _UNSUPPORTED = "I couldn’t match this to a supported request. Try asking how to use your demo profile, consent, or chat."
@@ -70,7 +77,7 @@ def _signals(text: str, recent: Sequence[ChatTurn]) -> SupervisorState:
     return {"urgent": False, "cues": cues or (ChatIntent.UNSUPPORTED,), "topic": topic}
 
 
-def _expected_reply(state: SupervisorState) -> ChatReply | None:
+def _expected_reply(state: SupervisorState, *, application: bool = False) -> ChatReply | None:
     if state["urgent"]:
         return ChatReply(
             kind="emergency",
@@ -83,15 +90,25 @@ def _expected_reply(state: SupervisorState) -> ChatReply | None:
             kind="application_help",
             intent=intent,
             topic=state["topic"],
-            message=_HELP[state["topic"]],
+            message=(_APPLICATION_HELP if application else _HELP)[state["topic"]],
         )
     if intent == ChatIntent.UNSUPPORTED:
-        return ChatReply(kind="unsupported", intent=intent, message=_UNSUPPORTED)
+        return ChatReply(
+            kind="unsupported",
+            intent=intent,
+            message="Try asking about your account, profiles, privacy or Chat."
+            if application
+            else _UNSUPPORTED,
+        )
     if intent in _UNAVAILABLE:
         return ChatReply(
             kind="capability_unavailable",
             intent=intent,
-            message=f"{_UNAVAILABLE[intent]} is unavailable in this sandbox. I can help with using EzCare.",
+            message=(
+                f"{_UNAVAILABLE[intent]} is currently unavailable. I can help with using EzCare."
+                if application
+                else f"{_UNAVAILABLE[intent]} is unavailable in this sandbox. I can help with using EzCare."
+            ),
         )
     return None
 

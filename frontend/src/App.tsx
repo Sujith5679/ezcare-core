@@ -1,18 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { checkBackendHealth, signOut } from './api/client'
 import type { Session } from './api/client'
-import { Landing, SignIn, VerifyCode } from './EntryPages'
+import { Landing, Privacy, SignIn, VerifyCode } from './EntryPages'
 import { PatientChat } from './PatientChat'
-import { PatientWorkspace, PrivilegedWorkspace } from './Workspace'
+import { PatientWorkspace, PrivilegedWorkspace, productWorkspacePath } from './Workspace'
 import { Arrow, Icon, Link } from './ui'
 import { Family } from './Family'
 import { LocalAuth } from './features/auth/LocalAuth'
 import { request } from './api/transport'
 import { EmergencyHelp } from './features/safety/EmergencyHelp'
+import { FamilyProfiles } from './features/family/FamilyProfiles'
 
 const backendStates = {
   checking: { label: 'Checking connection…', color: 'bg-slate-500' },
-  connected: { label: 'Backend connected', color: 'bg-emerald-700' },
+  connected: { label: 'Application server connected', color: 'bg-emerald-700' },
   unavailable: { label: 'Backend unavailable', color: 'bg-rose-700' },
 }
 
@@ -51,7 +52,11 @@ function HealthStatus({ onMode }: { onMode: (mode: 'local_supabase' | undefined)
 
 export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === '1' }: { development?: boolean } = {}) {
   const [path, setPath] = useState(() => window.location.pathname)
-  const [session, setSession] = useState<Session | null>(null)
+  const [rawSession, setSession] = useState<Session | null>(null)
+  const session = useMemo(() => {
+    if (!rawSession || development) return rawSession
+    return { ...rawSession, product_mode: true, care_enabled: false, appointments_enabled: false, monitoring_enabled: false, retained_sources_enabled: false }
+  }, [rawSession, development])
   const [challengeEmail, setChallengeEmail] = useState('')
   const [notice, setNotice] = useState('')
   const [localAuth, setLocalAuth] = useState(false)
@@ -59,9 +64,9 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
   const authMode = useCallback((mode: 'local_supabase' | undefined) => { if (mode === 'local_supabase') setLocalAuth(true) }, [])
   const generation = useRef(0)
   const main = useRef<HTMLElement>(null)
-  const view = session
-    ? path === '/chat' || session.account.role === 'patient' && ['/profile', '/consent'].includes(path) ? path : '/workspace'
-    : path === '/' || ['/register', '/register/doctor'].includes(path) || path === '/verify' && challengeEmail ? path : '/sign-in'
+  const view = path === '/privacy' ? path : session
+    ? (session.product_mode ? productWorkspacePath(session.account.role, path) : path === '/chat' || session.account.role === 'patient' && ['/profile', '/consent'].includes(path)) ? path : '/workspace'
+    : path === '/' || ['/register', '/register/doctor', '/recover'].includes(path) || path === '/verify' && challengeEmail ? path : '/sign-in'
   const oldView = useRef(view)
 
   useEffect(() => {
@@ -91,7 +96,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
   }, [])
 
   useEffect(() => {
-    if (path !== view) window.history.replaceState(null, '', view)
+    if (window.location.pathname !== view) window.history.replaceState(null, '', view)
     if (oldView.current !== view) main.current?.focus({ preventScroll: true })
     oldView.current = view
   }, [path, view])
@@ -153,10 +158,10 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
   const workspace = session && (view === '/chat'
     ? <PatientChat key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} go={navigate} end={end} />
     : session.account.role === 'patient'
-      ? <PatientWorkspace key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} />
+      ? <PatientWorkspace key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} family={<FamilyProfiles session={session} changed={setSession} end={end} />} />
       : session.account.role === 'caregiver'
         ? <div className="page-width"><h2>Application tools</h2><p>Only explicitly granted patient-safe information is shown above.</p><Link to="/chat" go={navigate} className="button secondary">Open application chat</Link></div>
-        : <PrivilegedWorkspace role={session.account.role} go={navigate} session={session} end={end} />)
+        : <PrivilegedWorkspace role={session.account.role} path={view} go={navigate} session={session} end={end} />)
 
   return <>
     <a href="#main" className="skip-link">Skip to main content</a>
@@ -165,7 +170,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
         <Link to={session ? '/workspace' : '/'} go={navigate} className="brand"><Icon shape="mark" />EzCare<span className="sr-only"> home</span></Link>
         {development && <span className="sandbox"><span aria-hidden="true" />Sandbox mode</span>}
         <nav aria-label="Main navigation" className="header-nav">
-          <EmergencyHelp />
+          <EmergencyHelp development={development} />
           {session ? <button className="button secondary" onClick={() => void logout()}>Sign out</button> : <>
             {view === '/' && <a href="#about" className="about-link">About EzCare</a>}
             {view !== '/sign-in' && <Link to="/sign-in" go={navigate} className="button secondary">Sign in <Arrow /></Link>}
@@ -174,13 +179,14 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
       </div>
     </header>
     <main id="main" tabIndex={-1} ref={main} className="main-content">
-      {session ? session.family_enabled ? <Family session={session} changed={setSession}>{workspace}</Family> : workspace
+      {view === '/privacy' ? <Privacy go={navigate} />
+        : session ? session.family_enabled && !session.product_mode ? <Family session={session} changed={setSession}>{workspace}</Family> : workspace
         : view === '/' ? <Landing go={navigate} development={development} />
         : development && view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
-        : localAuth || !development ? <LocalAuth key={view} notice={notice} complete={startSession} doctorRegistration={view === '/register/doctor'} register={view === '/register'} development={development} /> : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}
+        : localAuth || !development ? <LocalAuth key={view} notice={notice} complete={startSession} doctorRegistration={view === '/register/doctor'} register={view === '/register'} recovery={view === '/recover'} go={navigate} /> : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}
     </main>
     <footer className="site-footer"><div className="page-width footer-inner">
-      <p><strong>EzCare</strong><span> · </span>{development ? 'Healthcare research sandbox' : 'Healthcare research preview'}</p>
+      <p><strong>EzCare</strong><span> · </span><Link to="/privacy" go={navigate}>Privacy and consent</Link></p>
       <HealthStatus onMode={authMode} />
     </div></footer>
   </>

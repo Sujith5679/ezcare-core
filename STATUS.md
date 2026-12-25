@@ -1,5 +1,28 @@
 # Core status
 
+## Local application transition, 2026-12-25
+
+Implemented on Core `f1c2d8a1a52865457a26d2563d9e97ae9b5eda01`. Database preparation
+is an additive command. Uvicorn and Vite launch independently. The clean profile
+uses configurable TLS SMTP with no Mailpit fallback. Mailpit setup is limited to
+the isolated test profile. Passwordless registration, sign-in and recovery share
+Supabase OTP. Doctor and administrator access retains TOTP and signed owner
+approval. Public pages and role workspaces use neutral application copy and
+explicit unavailable states. Accounts, family profiles and opt-in conversation
+history use existing stores. The clean application excludes simulated clinical
+routes and keeps patient clinical execution closed.
+
+Headless Edge verified the public pages, responsive layout and disabled-SMTP
+state against separately started Uvicorn and `npm run dev`. All 98 frontend tests,
+lint and the production build passed. Focused backend checks passed 93 with four
+database-gated skips. The Docker engine timed out during isolated Auth provisioning,
+and a graceful Docker Desktop restart timed out while stopping its processes.
+The authenticated patient and doctor browser journeys and PostgreSQL persistence
+need re-verification against a responsive database. Brevo delivery needs a free
+project's SMTP login, SMTP key, verified sender email and one received message.
+Medical registration verification, clinical workflows, live inference, real
+retrieval and OCR remain unavailable in the clean application. [Setup and handoff](docs/CLEAN_APPLICATION_SETUP.md)
+
 ## Pre-V0.7 data expansion, 2026-12-24
 
 Core started at `73fe49dd18c585fdde7f4a143280c3bb05ef3c69`. Local

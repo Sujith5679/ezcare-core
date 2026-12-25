@@ -9,6 +9,7 @@ from .errors import Failure, ServiceError
 from .v1 import Verified
 
 router = APIRouter(prefix="/api/v1/family", tags=["synthetic-family"])
+profile_router = APIRouter(prefix="/api/v1/family", tags=["family-profiles"])
 
 
 def service(request):
@@ -35,7 +36,7 @@ async def session(request: Request, caller: Verified):
     }
 
 
-@router.get("/state")
+@profile_router.get("/state")
 async def state(request: Request, caller: Verified):
     return await service(request).state(caller)
 
@@ -45,17 +46,17 @@ async def workspace(request: Request, caller: Verified):
     return await service(request).workspace(caller)
 
 
-@router.post("/select")
+@profile_router.post("/select")
 async def select(request: Request, caller: Verified):
     return await service(request).action(caller, "select", await _read(request, c.Selection))
 
 
-@router.post("/profiles")
+@profile_router.post("/profiles")
 async def profile(request: Request, caller: Verified):
     return await service(request).action(caller, "create", await _read(request, c.Profile))
 
 
-@router.post("/consent")
+@profile_router.post("/consent")
 async def consent(request: Request, caller: Verified):
     return await service(request).action(caller, "consent", await _read(request, c.Consent))
 

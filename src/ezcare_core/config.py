@@ -1,6 +1,7 @@
 """Validated settings for the local API."""
 
 import re
+from pathlib import Path
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
@@ -13,7 +14,11 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix="EZCARE_", env_file=".env", env_file_encoding="utf-8", hide_input_in_errors=True
+        env_prefix="EZCARE_",
+        env_file=Path(__file__).resolve().parents[2] / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
     )
 
     port: int = Field(default=8000, ge=1, le=65535)

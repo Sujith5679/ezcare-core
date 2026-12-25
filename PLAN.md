@@ -1,5 +1,19 @@
 # Core development plan
 
+## Local application transition
+
+Split additive database setup, Uvicorn and Vite. Make the unseeded clean profile
+the default and use configured SMTP for registration and passwordless access.
+Preserve signed doctor/admin approval, MFA, consent, RLS, account data and audit
+history. Keep Mailpit and clinical fixtures isolated. Show role-specific
+workspaces and current availability, using persisted APIs for the enabled
+account, profile and conversation features.
+
+Acceptance covers separate startup and production build, the public browser
+journey, passwordless recovery, persistence and role isolation in the isolated
+test profile, and a separately configured Brevo mailbox check. Refer to the
+[setup guide](docs/CLEAN_APPLICATION_SETUP.md) for current verification.
+
 ## Pre-V0.7 — data completion and clean product preview, authorized 2026-12-22
 
 Continue data expansion from `73fe49dd18c585fdde7f4a143280c3bb05ef3c69`.

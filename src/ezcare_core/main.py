@@ -27,6 +27,7 @@ from ezcare_core.api.errors import (
     service_error,
     validation_error,
 )
+from ezcare_core.api.family import profile_router
 from ezcare_core.api.family import router as family_router
 from ezcare_core.api.monitoring import router as monitoring_router
 from ezcare_core.api.safety import router as safety_router
@@ -59,6 +60,7 @@ def create_app(
     family_factory: Callable | None = None,
     conversation_store=None,
     browser_auth: bool = False,
+    clinical_fixtures: bool = True,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -84,6 +86,7 @@ def create_app(
                     triage=triage_factory(service) if triage_factory else None,
                     draft_agent=draft_factory(service) if draft_factory else None,
                     discovery=discovery_factory(service) if discovery_factory else None,
+                    application_help=not clinical_fixtures,
                 ),
                 memory=memory,
             )
@@ -178,15 +181,20 @@ def create_app(
     app.include_router(chat_router)
     app.include_router(conversations_router)
     app.include_router(local_auth_router)
-    app.include_router(care_router)
-    app.include_router(care_sources_router)
-    app.include_router(appointments_router)
-    app.include_router(monitoring_router)
-    app.include_router(family_router)
-    app.include_router(memory_router)
+    app.include_router(profile_router)
     app.include_router(safety_router)
-    app.include_router(documents_router)
-    app.include_router(drafts_router)
+    if clinical_fixtures:
+        for fixture_router in (
+            care_router,
+            care_sources_router,
+            appointments_router,
+            monitoring_router,
+            family_router,
+            memory_router,
+            documents_router,
+            drafts_router,
+        ):
+            app.include_router(fixture_router)
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     app.add_exception_handler(ServiceError, service_error)

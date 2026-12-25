@@ -26,8 +26,9 @@ class Snapshot:
 
 
 class ApplicationAuthorization:
-    def __init__(self, supabase: Supabase):
+    def __init__(self, supabase: Supabase, *, synthetic_only: bool = True):
         self.supabase = supabase
+        self.synthetic_only = synthetic_only
 
     async def snapshot(self, caller: Caller | None, profile: UUID | None, *, staff_only=True):
         try:
@@ -45,7 +46,7 @@ class ApplicationAuthorization:
             (fresh.claims.sub, fresh.claims.session_id)
             != (caller.claims.sub, caller.claims.session_id)
             or fresh.claims.exp <= time.time()
-            or not is_synthetic_email(fresh.claims.email)
+            or (self.synthetic_only and not is_synthetic_email(fresh.claims.email))
         ):
             raise Denied
         account = await self.supabase.account(fresh)

@@ -1,11 +1,13 @@
 // Only the public offline page and app icon are retained. No private API,
 // authenticated navigation, medical record or conversation is ever cached.
-const CACHE = 'ezcare-public-e1'
+const CACHE = 'ezcare-public-e2'
 const PUBLIC = ['/offline.html', '/icon.svg']
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PUBLIC)))
 })
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.delete('ezcare-public-e1').then(() => self.clients.claim()))
+})
 self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)

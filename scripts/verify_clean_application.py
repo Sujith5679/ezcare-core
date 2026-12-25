@@ -15,9 +15,7 @@ def clean_census():
     value = subprocess.check_output(
         [sys.executable, str(script), "--environment", "clean", "--census-only"], timeout=45
     )
-    result = json.loads(value)
-    if not result["empty"]:
-        raise RuntimeError("Clean census was not empty. No records were changed there.")
+    return json.loads(value)["rows"]
 
 
 def main():
@@ -30,7 +28,7 @@ def main():
     from ezcare_core.local_auth import application
     from ezcare_core.local_environment import environment
 
-    clean_census()
+    baseline = clean_census()
     origin = {"Origin": "http://127.0.0.1:5173"}
     result = {"clean_before": True}
     with TestClient(application(), headers=origin) as client:
@@ -44,8 +42,13 @@ def main():
             if response.content:
                 return response.json()
 
-        def email_login(email, role):
-            call("POST", "/auth/otp", expected=202, json={"email": email})
+        def email_login(email, role, intent="register"):
+            call(
+                "POST",
+                "/auth/local/code",
+                expected=202,
+                json={"email": email, "intent": intent, "purpose": role},
+            )
             otp = asyncio.run(email_code(email))
             return call(
                 "POST", "/auth/local/verify", json={"email": email, "code": otp, "purpose": role}
@@ -54,6 +57,7 @@ def main():
         person_email = f"clean-check-patient-{uuid4().hex[:10]}@example.test"
         account = email_login(person_email, "patient")["session"]
         assert account["account"]["role"] == "patient"
+        assert call("GET", "/auth/local/session")["account"] == account["account"]
         headers = {"Authorization": "Bearer " + account["access_token"]}
         family = call("GET", "/family/state", headers=headers)
         profile = family["profiles"][0]
@@ -135,6 +139,7 @@ def main():
 
         doctor_email = f"clean-check-doctor-{uuid4().hex[:10]}@example.test"
         assert email_login(doctor_email, "doctor")["mfa_required"]
+        call("GET", "/auth/local/session", expected=401)
         factor = call("POST", "/auth/local/enroll", json={})
         mfa = call(
             "POST",
@@ -143,7 +148,7 @@ def main():
         )
         assert mfa["provisioning_required"] and "session" not in mfa
         asyncio.run(provision(mfa["operator_proof"], "doctor"))
-        assert email_login(doctor_email, "doctor")["mfa_required"]
+        assert email_login(doctor_email, "doctor", intent="sign_in")["mfa_required"]
         # Finish the owner's required fresh session with a new TOTP window.
         time.sleep(31 - time.time() % 30)
         doctor_session = call(
@@ -164,7 +169,10 @@ def main():
             doctor_archive_denial=True,
             deterministic_emergency=True,
         )
-    clean_census()
+    if clean_census() != baseline:
+        raise RuntimeError(
+            "The clean census changed during verification. Inspect concurrent activity."
+        )
     result["clean_after"] = True
     (environment().home / "verification-results.json").write_text(
         json.dumps(result, indent=2), encoding="utf-8"

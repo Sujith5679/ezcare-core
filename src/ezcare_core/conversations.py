@@ -17,7 +17,7 @@ class PostgresConversations(PostgresMemoryStore):
 class Conversations:
     def __init__(self, service, chat, store, family=None):
         self.service, self.chat, self.store, self.family = service, chat, store, family
-        self.authorization = ApplicationAuthorization(service)
+        self.authorization = ApplicationAuthorization(service, synthetic_only=False)
 
     async def scope(self, caller):
         try:

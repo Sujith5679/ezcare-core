@@ -1,21 +1,32 @@
 # EzCare Core
 
-## Clean local application
+## Run EzCare locally
 
-The default launcher uses a fresh local Auth and clinical database. The test
-profile supports separate fictional registrations and verification. Start Docker
-Desktop in Linux mode and use the existing Python/Node environments and cached
-images.
+Start Docker Desktop in Linux container mode. Run the additive database and
+Supabase Auth setup from Core once, and rerun it after upgrades or SMTP changes.
 
 ```powershell
-.venv\Scripts\python.exe scripts/prepare_application.py --environment clean
-.venv\Scripts\python.exe scripts/run_application.py --frontend
+& '.\.venv\Scripts\python.exe' scripts/prepare_application.py --environment clean
 ```
 
-Open `http://127.0.0.1:5173`. Email verification uses the local inbox at
-`http://127.0.0.1:55424`. The research preview uses fictional information only.
-The existing synthetic workflow launch uses `--environment development`.
-[Setup and current capabilities](docs/CLEAN_APPLICATION_SETUP.md).
+Start the FastAPI backend from Core in one PowerShell terminal.
+
+```powershell
+& '.\.venv\Scripts\python.exe' -m uvicorn ezcare_core.local_auth:product_application --factory --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Start the frontend from Core in a second terminal.
+
+```powershell
+Set-Location frontend
+npm.cmd run dev
+```
+
+Open **http://127.0.0.1:5173**. To launch both application services together,
+run `& '.\.venv\Scripts\python.exe' scripts/run_application.py --frontend`
+from Core after database setup. Registration and sign-in require SMTP
+configuration. Clinical services and real patient records are disabled.
+[Environment, Brevo, role approval and verification](docs/CLEAN_APPLICATION_SETUP.md).
 
 ## Phase F — evaluation and remediation
 
@@ -48,8 +59,8 @@ From Core, with existing packages, Docker Desktop and cached images ready:
 .venv\Scripts\python.exe scripts/run_application.py --environment development --frontend
 ```
 
-Open **http://127.0.0.1:5173**; fictional `.test` OTP mail is at
-**http://127.0.0.1:55324**. Doctor/admin roles require TOTP and owner provisioning.
+Open **http://127.0.0.1:5173**. Use the isolated test environment for `.test`
+email registration. Doctor/admin roles require TOTP and owner provisioning.
 Default inference is offline. The approved eight-response live demonstration is
 complete and its receipt sealed; no expired permit is renewed. All prescriptions,
 bookings and notifications are simulated. Real-patient use and clinical execution

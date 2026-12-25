@@ -91,14 +91,18 @@ class Claims(BaseModel):
     def valid_session(self) -> "Claims":
         methods = {entry.method for entry in self.amr}
         if (
-            not is_synthetic_email(self.email)
+            not self.accepts_email(self.email)
             or self.is_anonymous is not False
             or not 0 < self.exp - self.iat <= 600
             or "otp" not in methods
             or (self.aal == "aal2" and "totp" not in methods)
         ):
-            raise ValueError("Expected a synthetic email OTP session at the claimed assurance")
+            raise ValueError("Expected an email OTP session at the claimed assurance")
         return self
+
+    @staticmethod
+    def accepts_email(email: str) -> bool:
+        return is_synthetic_email(email)
 
 
 @dataclass(frozen=True, repr=False)
@@ -108,6 +112,8 @@ class Caller:
 
 
 class Supabase:
+    claims_type = Claims
+
     def __init__(self, client: httpx.AsyncClient, origin: str, publishable_key: str) -> None:
         self.client = client
         self.origin = origin
@@ -225,14 +231,17 @@ class Supabase:
             )
             if "nbf" in payload and type(payload["nbf"]) is not int:
                 raise ValueError
-            return Caller(token, Claims.model_validate(payload))
+            return Caller(token, self.claims_type.model_validate(payload))
         except (PyJWTError, ValidationError, ValueError, TypeError, OverflowError, RecursionError):
             raise ServiceError(Failure.UNAUTHENTICATED) from None
 
-    async def request_otp(self, email: str) -> None:
-        response = await self._request(
-            "POST", "/auth/v1/otp", body={"email": email, "create_user": True}
-        )
+    async def request_otp(
+        self, email: str, *, create_user: bool = True, registration: str | None = None
+    ) -> None:
+        body = {"email": email, "create_user": create_user}
+        if create_user and registration is not None:
+            body["data"] = {"ezcare_registration": registration}
+        response = await self._request("POST", "/auth/v1/otp", body=body)
         # Give the same acknowledgement for account-specific denials and throttling.
         if response.status_code not in {200, 204, 400, 403, 422, 429}:
             raise ServiceError(Failure.UNAVAILABLE)

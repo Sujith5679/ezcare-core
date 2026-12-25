@@ -7,8 +7,8 @@ import type { Navigate } from './ui'
 
 const steps = [
   { shape: 'mail', title: 'Sign in with a code', text: 'Use a one-time email code. There’s no password to remember.' },
-  { shape: 'person', title: 'Set up your profile', text: 'Create a profile with a made-up name and date of birth.' },
-  { shape: 'lock', title: 'Choose what to allow', text: 'Manage and review your consent for demo records.' },
+  { shape: 'person', title: 'Set up your profile', text: 'Choose a display name and your preferred language.' },
+  { shape: 'lock', title: 'Manage your privacy', text: 'Review and change your consent in account settings.' },
 ] as const
 
 export function Landing({ go, development }: { go: Navigate; development?: boolean }) {
@@ -25,9 +25,8 @@ export function Landing({ go, development }: { go: Navigate; development?: boole
         <div className="landing-preview" aria-label="Illustration of EzCare capabilities, not a patient record">
           <div className="preview-top"><span className="brand"><Icon shape="mark" />EzCare</span><span>YOUR CARE, CONNECTED</span></div>
           <div className="preview-greeting"><span className="icon-tile"><Icon shape="chat" /></span><h2>Let’s make things<br />a little clearer.</h2><p>Questions, records and your next step.<br />All in one thoughtful space.</p></div>
-          <div className="preview-row"><Icon shape="chat" /><div><strong>Understand your health information</strong><p>Clear explanations. Traceable sources.</p></div></div>
-          <div className="preview-row"><Icon shape="person" /><div><strong>Stay connected with your care team</strong><p>Doctor review comes before simulated release.</p></div></div>
-          <div className="preview-bottom"><Icon shape="lock" /><span>Private by design. Fictional data only.</span></div>
+          <div className="preview-row"><Icon shape="chat" /><div><strong>Get account help in Chat</strong><p>Find answers about profiles and privacy.</p></div></div>
+          <div className="preview-row"><Icon shape="person" /><div><strong>Keep profiles separate</strong><p>Choose the family profile you want to open.</p></div></div>
         </div>
       </div>
     </section>
@@ -40,10 +39,23 @@ export function Landing({ go, development }: { go: Navigate; development?: boole
             <h3>{step.title}</h3><p>{step.text}</p>
           </article>)}
         </div>
-        <div className="landing-disclosure"><Icon shape="lock" /><p><strong>A research application, with clear limits.</strong> EzCare is not clinically validated. Use fictional information only. Clinical drafts, doctor verification, prescriptions, appointments and notifications are explicitly simulated. In an emergency in India, call 112.</p></div>
+        <div className="landing-disclosure"><Icon shape="lock" /><p><strong>Clinical services are unavailable.</strong> EzCare is not clinically validated. Do not enter real patient information or rely on EzCare for medical decisions. In an emergency in India, call 112.</p></div>
       </div>
     </section>
   </>
+}
+
+export function Privacy({ go }: { go: Navigate }) {
+  return <section className="page-width panel workspace-panel">
+    <h1>Privacy and consent</h1>
+    <h2>Your account</h2>
+    <p>EzCare uses your email address to verify access and sends one-time codes through the configured email provider. Doctor and administrator access also requires an authenticator.</p>
+    <h2>Profiles and conversations</h2>
+    <p>Profile settings are stored with your account. Conversation storage is optional and requires consent. You can review and withdraw consent and manage saved conversations in your workspace. Keep real patient information out of profiles and messages.</p>
+    <h2>Access boundaries</h2>
+    <p>Doctor and administrator roles require approval. A doctor role does not give access to unrelated patient accounts. EzCare does not provide clinical decisions, appointments or prescriptions in this application.</p>
+    <Link to="/" go={go} className="button secondary">Back to home</Link>
+  </section>
 }
 
 function signInError(error: unknown) {

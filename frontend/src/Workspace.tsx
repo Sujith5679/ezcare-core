@@ -12,18 +12,45 @@ import { SourcePackets } from './features/care/SourcePackets'
 
 const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin', caregiver: 'Caregiver' }
 
-export function WorkspaceLayout({ role, path, go, profileReady, children, sidebar }: {
-  role: Role; path: string; go: Navigate; profileReady?: boolean; children: ReactNode; sidebar?: ReactNode
+const patientSections = {
+  '/medical-history': ['Medical history', 'Medical record entry is unavailable.'],
+  '/reports': ['Reports and prescriptions', 'Report uploads and prescription delivery are unavailable.'],
+  '/appointments': ['Appointments', 'Appointment booking and scheduling are unavailable.'],
+  '/assigned-doctor': ['Assigned doctor', 'Doctor assignment is unavailable.'],
+  '/care-plans': ['Care plans and reminders', 'Care plans and reminders are unavailable.'],
+} as const
+const doctorSections = {
+  '/assignments': ['Patient assignments', 'Patient assignment is unavailable.'],
+  '/consultations': ['Consultations', 'Consultation messaging is unavailable.'],
+  '/patient-records': ['Patient records', 'Access to clinical records requires an authorized assignment. Clinical records are unavailable.'],
+  '/review': ['Review and approvals', 'Clinical review and approval are unavailable.'],
+  '/appointments': ['Appointments', 'Appointment scheduling is unavailable.'],
+  '/alerts': ['Alerts', 'Clinical monitoring and alerts are unavailable.'],
+  '/professional-profile': ['Professional profile', 'Your application role is approved. Medical credential verification requires separate review and is unavailable in the application.'],
+} as const
+
+export function productWorkspacePath(role: Role, path: string) {
+  const sections = role === 'patient' ? { ...patientSections, '/profile': true, '/consent': true, '/family': true } : role === 'doctor' ? doctorSections : {}
+  return path === '/chat' || Object.hasOwn(sections, path)
+}
+
+export function WorkspaceLayout({ role, path, go, profileReady, product, children, sidebar }: {
+  role: Role; path: string; go: Navigate; profileReady?: boolean; product?: boolean; children: ReactNode; sidebar?: ReactNode
 }) {
+  const sections: Record<string, readonly [string, string]> = role === 'patient' ? patientSections : role === 'doctor' ? doctorSections : {}
   return <div className="workspace page-width">
     <aside className="workspace-side">
       <p className="workspace-role">{roleLabels[role]} workspace</p>
       <nav aria-label={`${roleLabels[role]} navigation`}>
         <Link to="/chat" go={go} current={path === '/chat'}><Icon shape="chat" />Chat</Link>
         <Link to="/workspace" go={go} current={path === '/workspace'}><Icon shape="grid" />Overview</Link>
-        {role === 'patient' && profileReady && <>
-          <Link to="/profile" go={go} current={path === '/profile'}><Icon shape="person" />My profile</Link>
-          <Link to="/consent" go={go} current={path === '/consent'}><Icon shape="lock" />My consent</Link>
+        {product && Object.entries(sections).map(([to, [label]]) =>
+          <Link key={to} to={to} go={go} current={path === to}>{label}</Link>
+        )}
+        {role === 'patient' && (profileReady || product) && <>
+          {product && <Link to="/family" go={go} current={path === '/family'}><Icon shape="person" />Family profiles</Link>}
+          <Link to="/profile" go={go} current={path === '/profile'}><Icon shape="person" />{product ? 'Account settings' : 'My profile'}</Link>
+          <Link to="/consent" go={go} current={path === '/consent'}><Icon shape="lock" />{product ? 'Privacy and consent' : 'My consent'}</Link>
         </>}
       </nav>
       {sidebar}
@@ -32,8 +59,19 @@ export function WorkspaceLayout({ role, path, go, profileReady, children, sideba
   </div>
 }
 
-export function PrivilegedWorkspace({ role, go, session, end }: { role: 'doctor' | 'admin'; go: Navigate; session: Session; end: SessionDenied }) {
+export function PrivilegedWorkspace({ role, go, path, session, end }: { role: 'doctor' | 'admin'; go: Navigate; path: string; session: Session; end: SessionDenied }) {
   const doctor = role === 'doctor'
+  if (session.product_mode) {
+    const selected = doctorSections[path as keyof typeof doctorSections]
+    return <WorkspaceLayout role={role} path={path} go={go} product>
+      <section className="workspace-welcome">
+        <h1>{doctor && selected ? selected[0] : `${roleLabels[role]} dashboard`}</h1>
+        <p>{doctor && selected ? selected[1] : 'Your email, role and authenticator have been verified for this session.'}</p>
+      </section>
+      {doctor && !selected && <section className="panel workspace-panel"><h2>Professional profile</h2><p>Check your application access and credential-verification status.</p><Link to="/professional-profile" go={go} className="button secondary">View status</Link></section>}
+      {!doctor && session.operational_admin_enabled && <AdminOperations session={session} end={end} />}
+    </WorkspaceLayout>
+  }
   return <WorkspaceLayout role={role} path="/workspace" go={go}>
     <section className="workspace-welcome">
       <p className="eyebrow">{roleLabels[role]} workspace</p>
@@ -53,8 +91,8 @@ export function PrivilegedWorkspace({ role, go, session, end }: { role: 'doctor'
   </WorkspaceLayout>
 }
 
-export function PatientWorkspace({ session, path, go, end }: {
-  session: Session; path: string; go: Navigate; end: SessionDenied
+export function PatientWorkspace({ session, path, go, end, family }: {
+  session: Session; path: string; go: Navigate; end: SessionDenied; family?: ReactNode
 }) {
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined)
   const [error, setError] = useState('')
@@ -76,13 +114,25 @@ export function PatientWorkspace({ session, path, go, end }: {
   }
 
   let view: ReactNode
-  if (profile === undefined) {
+  const selected = patientSections[path as keyof typeof patientSections]
+  if (session.product_mode && selected) {
+    view = <section className="panel workspace-panel"><h1>{selected[0]}</h1><p>{selected[1]}</p></section>
+  } else if (session.product_mode && path === '/family') {
+    view = family
+  } else if (session.product_mode && path === '/consent') {
+    view = <section className="panel workspace-panel">
+      <h1>Privacy and consent</h1>
+      <p>Conversation storage is {session.family_storage_allowed ? 'permitted' : 'off'} for the active profile.</p>
+      <p>Choose or withdraw permission in Family profiles. When storage is permitted, you can manage saved conversations in Chat.</p>
+      <Link to="/family" go={go} className="button secondary">Manage profile permission</Link>
+    </section>
+  } else if (profile === undefined) {
     view = <section className="panel workspace-panel">
       <h1>Your workspace</h1>
       <Messages error={error} notice={error ? undefined : 'Loading your profile…'} />
       {error && <button className="button secondary" onClick={() => { setError(''); setAttempt(attempt + 1) }}>Try again</button>}
     </section>
-  } else if (!profile || path === '/profile') {
+  } else if (path === '/profile' || !profile && !session.product_mode) {
     view = <ProfileForm key={profile?.id ?? 'new'} profile={profile} session={session} saved={saved} end={end} />
   } else if (path === '/consent') {
     view = <ConsentPanel session={session} end={end} />
@@ -90,19 +140,19 @@ export function PatientWorkspace({ session, path, go, end }: {
     view = <>
       <section className="workspace-welcome">
         <p className="eyebrow">Patient workspace</p>
-        <h1>Welcome, {profile.display_name}</h1>
-        <p>Your questions, records and next steps, with privacy choices that stay in your hands.</p>
+        <h1>{profile ? `Welcome, ${profile.display_name}` : 'Your health workspace'}</h1>
+        <p>Manage your profile and privacy settings, or open Chat for account help.</p>
         <Link to="/chat" go={go} className="button primary"><Icon shape="chat" />Open EzCare chat</Link>
       </section>
       <div className="workspace-cards">
         <section className="panel workspace-panel">
           <span className="icon-tile"><Icon shape="person" /></span>
-          <h2>My profile</h2><p>View or update your demo details.</p>
+          <h2>My profile</h2><p>View or update your profile settings.</p>
           <Link to="/profile" go={go} className="text-link">Open my profile <Arrow /></Link>
         </section>
         <section className="panel workspace-panel">
           <span className="icon-tile"><Icon shape="lock" /></span>
-          <h2>My consent</h2><p>Review, give or withdraw consent for demo records.</p>
+          <h2>My consent</h2><p>Review your choices and withdraw consent at any time.</p>
           <Link to="/consent" go={go} className="text-link">Manage my consent <Arrow /></Link>
         </section>
       </div>
@@ -112,7 +162,7 @@ export function PatientWorkspace({ session, path, go, end }: {
       {session.product_preview && <WorkflowSection title="Medical reports and records" description="No reports or records yet"><p>Report uploads and clinical record entry are currently unavailable in this preview.</p></WorkflowSection>}
     </>
   }
-  return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)}>{view}</WorkspaceLayout>
+  return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)} product={session.product_mode}>{view}</WorkspaceLayout>
 }
 
 function ProfileForm({ profile, session, saved, end }: {
@@ -129,7 +179,7 @@ function ProfileForm({ profile, session, saved, end }: {
     event.preventDefault()
     if (busy) return
     const displayName = name.trim()
-    if (!displayName) { setError('Enter a made-up display name.'); return }
+    if (!displayName) { setError('Enter a display name.'); return }
     const signal = begin()
     setBusy(true)
     setError('')
@@ -154,8 +204,8 @@ function ProfileForm({ profile, session, saved, end }: {
 
   return <section className="panel workspace-panel form-panel">
     <span className="icon-tile"><Icon shape="person" /></span>
-    <h1>{profile ? 'My profile' : 'Set up your demo profile'}</h1>
-    <p>Use a made-up name and date of birth.</p>
+    <h1>{session.product_mode ? 'Account settings' : profile ? 'My profile' : 'Set up your demo profile'}</h1>
+    <p>{session.product_mode ? 'Use a nickname and a placeholder date. Keep real patient details out of this workspace.' : 'Use a made-up name and date of birth.'}</p>
     <Messages error={error} notice={notice} />
     <form onSubmit={submit} className="form-stack">
       <label htmlFor="display-name">Display name</label>
@@ -163,7 +213,7 @@ function ProfileForm({ profile, session, saved, end }: {
       <label htmlFor="birth-date">Date of birth</label>
       <input id="birth-date" type="date" required min="0001-01-01" max="9999-12-31" value={birthDate}
         onChange={(event) => setBirthDate(event.currentTarget.value)} aria-describedby="birth-help" />
-      <p id="birth-help" className="field-help">Use any made-up date that is today or earlier.</p>
+      <p id="birth-help" className="field-help">Choose a placeholder date that is today or earlier.</p>
       <div className="profile-language"><strong>Preferred language</strong><span>English</span></div>
       <button className="button primary" disabled={busy}>{busy ? 'Saving…' : profile ? 'Save changes' : 'Save profile and continue'} <Arrow /></button>
     </form>
@@ -226,8 +276,8 @@ function ConsentPanel({ session, end }: { session: Session; end: SessionDenied }
   return <section className="panel workspace-panel consent-panel">
     <span className="icon-tile"><Icon shape="lock" /></span>
     <h1>My consent</h1>
-    <h2>Store and access demo records</h2>
-    <p>Your choice controls whether this sandbox may keep and access sample records for your profile. It’s optional and you can withdraw it here at any time.</p>
+    <h2>Storage and access permission</h2>
+    <p>This optional scope applies to sample records for your profile. Real patient records are unavailable. To manage saved conversations, use the separate history controls in Chat.</p>
     <Messages error={error} notice={notice} />
     {loaded && state ? <>
       <p className="consent-state"><strong>Current consent</strong><span>{state.granted ? 'Allowed' : 'Not allowed'}</span></p>

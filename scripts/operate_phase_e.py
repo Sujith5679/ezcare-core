@@ -67,10 +67,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("role", choices=("doctor", "admin"))
     args = p.parse_args()
-    token = getpass.getpass("Current fictional identity's signed MFA proof (hidden): ")
+    token = getpass.getpass("Current account's signed MFA proof (hidden): ")
     asyncio.run(provision(token, args.role))
     print(
-        "Local role provisioned using the existing exact signed-proof checks. Sign in again and complete MFA. Doctor verification remains simulated and requires an administrator."
+        "Application role approved. Sign in again and complete MFA. This approval does not certify medical registration."
     )
 
 

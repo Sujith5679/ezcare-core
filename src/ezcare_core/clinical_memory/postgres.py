@@ -70,8 +70,12 @@ class PostgresMemoryStore:
     context_setting = "ezcare.memory_context"
     dispatcher = "memory_private.dispatch"
 
-    def __init__(self):
-        verify_container()
+    def __init__(self, *, defer_validation=False):
+        self._verified = False
+        self._validation = asyncio.Lock()
+        if not defer_validation:
+            verify_container()
+            self._verified = True
         self._slots = asyncio.Semaphore(4)
 
     async def call(self, identity, profile, action, body=None):
@@ -123,6 +127,11 @@ class PostgresMemoryStore:
             )
         )
         async with self._slots:
+            if not self._verified:
+                async with self._validation:
+                    if not self._verified:
+                        await asyncio.to_thread(verify_container)
+                        self._verified = True
             # Windows Proactor pipe setup can stall before communicate's deadline.
             # Use the existing bounded synchronous transport off the event loop.
             task = asyncio.create_task(

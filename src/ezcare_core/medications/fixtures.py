@@ -112,9 +112,9 @@ class FictionalReference:
         )
 
 
-def demo_medication_agent(service, mock_provider):
+def demo_medication_agent(service, mock_provider, *, authorization=None):
     reference = FictionalReference()
-    authorization = ApplicationAuthorization(service)
+    authorization = authorization or ApplicationAuthorization(service)
     education = MedicalKnowledgeAgent(
         authorization=authorization,
         retriever=reference,

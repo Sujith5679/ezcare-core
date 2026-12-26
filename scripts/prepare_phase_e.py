@@ -15,7 +15,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
 
-from ezcare_core.local_environment import environment
+from ezcare_core.local_environment import environment, local_auth_method
 from ezcare_core.product_email import product_email
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -158,8 +158,9 @@ def container(name, image, *, env=None, ports=(), volumes=(), command=(), entryp
 
 
 def main():
-    test = PROFILE.name == "test"
-    smtp = product_email() if PROFILE.name == "clean" else None
+    password_mode = local_auth_method(PROFILE.name) == "password"
+    test = PROFILE.name == "test" and not password_mode
+    smtp = product_email() if PROFILE.name == "clean" and not password_mode else None
     live_mail = bool(smtp and smtp.enabled)
     HOME.mkdir(parents=True, exist_ok=True)
     pins = json.loads((ROOT / "supabase/images.lock.json").read_text())
@@ -239,6 +240,19 @@ def main():
         "printf '%s\\n' 'local all /^ezcare_(operator|verifier)_ reject' 'local all all trust' 'host all all 0.0.0.0/0 scram-sha-256' 'host all all ::/0 scram-sha-256' > /var/lib/postgresql/data/pg_hba.conf",
     )
     sql("select pg_reload_conf();")
+    if PROFILE.name in {"clean", "test"}:
+        mode = "password" if password_mode else "otp"
+        sql(
+            f"alter role supabase_auth_admin in database postgres set ezcare.local_auth_mode = '{mode}';"
+        )
+    protect_legacy = (
+        password_mode
+        and sql(
+            "select exists (select 1 from pg_trigger where tgrelid = to_regclass('auth.users') "
+            "and tgname = 'ezcare_protect_legacy_identity' and tgenabled = 'O');"
+        ).strip()
+        != b"t"
+    )
     mail = PROFILE.service("mail")
     if test:
         container(
@@ -292,8 +306,12 @@ def main():
         "GOTRUE_JWT_SECRET": cfg["legacy"],
         "GOTRUE_JWT_KEYS": json.dumps([cfg["jwk"]], separators=(",", ":")),
         "GOTRUE_JWT_DEFAULT_GROUP_NAME": "authenticated",
-        "GOTRUE_EXTERNAL_EMAIL_ENABLED": "true" if test or live_mail else "false",
-        "GOTRUE_MAILER_AUTOCONFIRM": "false",
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED": "true" if password_mode or test or live_mail else "false",
+        "GOTRUE_MAILER_AUTOCONFIRM": "true" if password_mode else "false",
+        "GOTRUE_DISABLE_SIGNUP": "true" if protect_legacy else "false",
+        "GOTRUE_PASSWORD_MIN_LENGTH": "12",
+        "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD": "true",
+        "GOTRUE_MAILER_NOTIFICATIONS_PASSWORD_CHANGED_ENABLED": "false",
         "GOTRUE_MAILER_OTP_LENGTH": "6",
         "GOTRUE_MAILER_OTP_EXP": "600",
         "GOTRUE_SMTP_HOST": smtp.host if live_mail else address(mail) if test else "127.0.0.1",
@@ -326,10 +344,15 @@ def main():
     sql(
         "create schema if not exists ezcare_e_setup; create table if not exists ezcare_e_setup.migrations(name text primary key,sha text not null);"
     )
-    for file in [
+    migrations = [
         *sorted((ROOT / "supabase/migrations").glob("20261207*.sql")),
         ROOT / "supabase/development/accounts_e.sql",
-    ]:
+    ]
+    if PROFILE.name == "clean" or password_mode:
+        migrations.append(ROOT / "supabase/development/accounts_password.sql")
+    if PROFILE.name == "clean":
+        migrations.append(ROOT / "supabase/development/doctor_credentials.sql")
+    for file in migrations:
         source = file.read_text(encoding="utf-8")
         sha = hashlib.sha256(source.encode()).hexdigest()
         old = (
@@ -345,6 +368,17 @@ def main():
                 + source
                 + f"\ninsert into ezcare_e_setup.migrations values('{file.name}','{sha}'); commit;"
             )
+    if protect_legacy:
+        if (
+            sql(
+                "select exists (select 1 from pg_trigger where tgrelid = 'auth.users'::regclass "
+                "and tgname = 'ezcare_protect_legacy_identity' and tgenabled = 'O');"
+            ).strip()
+            != b"t"
+        ):
+            raise RuntimeError("Identity protection is unavailable. Signup remains disabled.")
+        env["GOTRUE_DISABLE_SIGNUP"] = "false"
+        container(PROFILE.service("auth"), pins["auth"], env=env)
     operators = HOME / "operators.json"
     if not operators.exists():
         operators.write_text(
@@ -371,8 +405,14 @@ def main():
         },
         ports=local_ports("127.0.0.1:55326:3000"),
     )
+    if PROFILE.name == "clean":
+        sql("notify pgrst, 'reload schema';")
     delivery = (
-        "isolated test inbox" if test else "SMTP configured" if live_mail else "email disabled"
+        "password sign-in, no email"
+        if password_mode
+        else (
+            "isolated test inbox" if test else "SMTP configured" if live_mail else "email disabled"
+        )
     )
     print(
         f"Local Auth/PostgreSQL ready for {PROFILE.name} ({delivery}). Existing volumes retained."

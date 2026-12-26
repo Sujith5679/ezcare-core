@@ -6,7 +6,7 @@ import { Arrow, Icon, Link, Messages, useRequestSignal } from './ui'
 import type { Navigate } from './ui'
 
 const steps = [
-  { shape: 'mail', title: 'Sign in with a code', text: 'Use a one-time email code. There’s no password to remember.' },
+  { shape: 'mail', title: 'Set up access', text: 'Create your account with an email address and password.' },
   { shape: 'person', title: 'Set up your profile', text: 'Choose a display name and your preferred language.' },
   { shape: 'lock', title: 'Manage your privacy', text: 'Review and change your consent in account settings.' },
 ] as const
@@ -49,7 +49,7 @@ export function Privacy({ go }: { go: Navigate }) {
   return <section className="page-width panel workspace-panel">
     <h1>Privacy and consent</h1>
     <h2>Your account</h2>
-    <p>EzCare uses your email address to verify access and sends one-time codes through the configured email provider. Doctor and administrator access also requires an authenticator.</p>
+    <p>Your email address identifies your account. The local application does not verify ownership of that address. Doctor and administrator access also requires an authenticator and role approval.</p>
     <h2>Profiles and conversations</h2>
     <p>Profile settings are stored with your account. Conversation storage is optional and requires consent. You can review and withdraw consent and manage saved conversations in your workspace. Keep real patient information out of profiles and messages.</p>
     <h2>Access boundaries</h2>

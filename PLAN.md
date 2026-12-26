@@ -1,5 +1,27 @@
 # Core development plan
 
+## Doctor credential review and isolated demo
+
+Use the published NMC registry pages for administrator-assisted matching and
+independent identity review. Gate the clean doctor role on a current approved
+credential revision. Keep review evidence and history within the clean account
+database. Keep the persistent demo logins, signed test role approval and
+simulated clinical journeys in the isolated test database. Verify both roles,
+one exact-version synthetic assignment, restart continuity and denial paths.
+
+## Local password authentication
+
+Use Supabase Auth password registration and sign-in on the existing clean
+database. Keep owner role approval, TOTP, session validity and RLS. Require
+the current password for changes. Apply a checksum-tracked migration that
+accepts password sessions and guards existing passwordless accounts.
+Keep the email-code implementation behind explicit local configuration.
+Email-based account recovery remains deferred.
+
+Verify independent starts plus a focused Edge journey using existing
+PostgreSQL and dynamically registered test identities. Verify a saved profile
+and conversation, password change, logout and doctor approval isolation.
+
 ## Local application transition
 
 Split additive database setup, Uvicorn and Vite. Make the unseeded clean profile

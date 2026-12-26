@@ -38,3 +38,12 @@ def environment():
         return ENVIRONMENTS[os.getenv("EZCARE_LOCAL_ENVIRONMENT", "development")]
     except KeyError:
         raise ValueError("Unknown local environment") from None
+
+
+def local_auth_method(profile):
+    if profile == "development":
+        return "otp"
+    mode = os.getenv("EZCARE_LOCAL_AUTH_MODE", "password" if profile == "clean" else "otp")
+    if mode not in {"password", "otp"}:
+        raise ValueError("Unknown local authentication mode")
+    return mode

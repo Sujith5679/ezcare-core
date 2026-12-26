@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from http.cookiejar import Cookie, CookieJar, DefaultCookiePolicy
 from time import monotonic
-from typing import Literal
+from typing import ClassVar, Literal
 from uuid import UUID
 
 import httpx2 as httpx
@@ -68,6 +68,7 @@ class AuthMethod(BaseModel):
 
 
 class Claims(BaseModel):
+    primary_method: ClassVar[str] = "otp"
     model_config = ConfigDict(strict=True)
     sub: str
     session_id: str
@@ -94,10 +95,10 @@ class Claims(BaseModel):
             not self.accepts_email(self.email)
             or self.is_anonymous is not False
             or not 0 < self.exp - self.iat <= 600
-            or "otp" not in methods
+            or self.primary_method not in methods
             or (self.aal == "aal2" and "totp" not in methods)
         ):
-            raise ValueError("Expected an email OTP session at the claimed assurance")
+            raise ValueError("Expected a session with the configured method and assurance")
         return self
 
     @staticmethod

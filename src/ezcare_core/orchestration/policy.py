@@ -22,7 +22,7 @@ _APPLICATION_HELP = {
     HelpTopic.BASICS: "I can help you find account settings, manage consent, sign in, or start a new conversation.",
     HelpTopic.PROFILE: "Open Account settings from the patient menu, edit your profile and select Save changes.",
     HelpTopic.CONSENT: "Open Privacy and consent from the patient menu. To manage saved conversations, use the history controls in Chat.",
-    HelpTopic.SIGN_IN: "Enter your account email and use the latest six-digit code. Doctors and administrators also need their authenticator.",
+    HelpTopic.SIGN_IN: "Enter your account email and password. Doctors and administrators also need their authenticator.",
     HelpTopic.CONVERSATION: _HELP[HelpTopic.CONVERSATION],
 }
 

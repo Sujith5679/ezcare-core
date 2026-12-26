@@ -1,10 +1,11 @@
 """Local GoTrue/PostgREST composition and bounded HttpOnly browser sessions.
 
 No privileged key, refresh token or bearer is persisted by the browser-session
-bridge. Real OTP/TOTP verification remains in Supabase Auth. Role provisioning
+bridge. Supabase Auth handles credentials and TOTP. Role provisioning
 remains the reviewed owner-operated path; choosing Doctor never assigns a role.
 """
 
+import asyncio
 import json
 import secrets
 import time
@@ -12,41 +13,109 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import APIRouter, Request, Response
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 
 from .api.dependencies import _read
 from .api.errors import Failure, ServiceError
 from .api.schemas import Input, is_synthetic_email
+from .config import DEFAULT_CORS_ORIGINS
+from .demo_authenticator import EMAIL as DEMO_DOCTOR_EMAIL
+from .demo_authenticator import DemoAuthenticator, totp
 from .knowledge.answers.authorization import ApplicationAuthorization, Denied
-from .local_environment import environment
+from .local_environment import environment, local_auth_method
 from .product_email import is_application_email, product_email
 from .supabase import Claims, Supabase, client_for_supabase
 
 router = APIRouter(prefix="/api/v1/auth/local", tags=["local-auth"])
 COOKIE = "ezcare_local_session"
-ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173"}
+TEST_ORIGIN = "http://127.0.0.1:5174"
 
 
 class ApplicationClaims(Claims):
     accepts_email = staticmethod(is_application_email)
 
 
+class PasswordClaims(ApplicationClaims):
+    primary_method = "password"
+
+
+class TestPasswordClaims(Claims):
+    primary_method = "password"
+
+
 class LocalSupabase(Supabase):
     def __init__(self, *args):
         super().__init__(*args)
         self.profile = environment().name
-        self.email_enabled = self.profile == "test"
-        if self.profile == "clean":
+        self.auth_method = local_auth_method(self.profile)
+        self.email_enabled = self.profile == "test" and self.auth_method == "otp"
+        if self.auth_method == "password":
+            self.claims_type = PasswordClaims if self.profile == "clean" else TestPasswordClaims
+        elif self.profile == "clean":
             self.claims_type = ApplicationClaims
             self.email_enabled = product_email().enabled
 
     async def request_otp(self, email, *, create_user=True, registration=None):
+        if self.auth_method != "otp":
+            raise ServiceError(Failure.DENIED)
         accepts = is_application_email if self.profile == "clean" else is_synthetic_email
         if not accepts(email):
             raise ServiceError(Failure.INVALID)
         if not self.email_enabled:
             raise ServiceError(Failure.UNAVAILABLE)
         await super().request_otp(email, create_user=create_user, registration=registration)
+
+    async def verify_otp(self, email, code):
+        if self.auth_method != "otp":
+            raise ServiceError(Failure.DENIED)
+        return await super().verify_otp(email, code)
+
+    async def sign_in_password(self, email, password, *, register_as=None):
+        if register_as:
+            settings = await self._request("GET", "/auth/v1/settings")
+            configuration = self._json(settings) if settings.status_code == 200 else None
+            if (
+                not isinstance(configuration, dict)
+                or configuration.get("mailer_autoconfirm") is not True
+                or configuration.get("disable_signup") is not False
+            ):
+                raise ServiceError(Failure.UNAVAILABLE)
+            signup = await self._request(
+                "POST",
+                "/auth/v1/signup",
+                body={
+                    "email": email,
+                    "password": password,
+                    "data": {"ezcare_registration": register_as, "ezcare_password_signup": "v1"},
+                },
+            )
+            if signup.status_code == 429:
+                raise ServiceError(Failure.RATE_LIMIT)
+            if signup.status_code in {400, 403, 422}:
+                raise ServiceError(Failure.INVALID)
+            if signup.status_code != 200:
+                raise ServiceError(Failure.UNAVAILABLE)
+        # Establish access by checking the submitted password. The signup
+        # response alone is never authority to open an account.
+        result = await self._request(
+            "POST",
+            "/auth/v1/token?grant_type=password",
+            body={"email": email, "password": password},
+        )
+        if result.status_code == 429:
+            raise ServiceError(Failure.RATE_LIMIT)
+        if result.status_code in {400, 401, 403, 422}:
+            raise ServiceError(Failure.UNAUTHENTICATED)
+        if result.status_code != 200:
+            raise ServiceError(Failure.UNAVAILABLE)
+        payload = self._json(result)
+        token = payload.get("access_token") if isinstance(payload, dict) else None
+        if not isinstance(token, str):
+            raise ServiceError(Failure.UNAVAILABLE)
+        caller = await self.verify_token(token)
+        if caller.claims.aal != "aal1" or caller.claims.email.lower() != email:
+            raise ServiceError(Failure.UNAUTHENTICATED)
+        return caller
 
     async def _request(self, method, path, *, body=None, caller=None, rpc=False):
         if path.startswith("/auth/v1/"):
@@ -57,8 +126,6 @@ class LocalSupabase(Supabase):
             raise ServiceError(Failure.DENIED)
         # The same bounded/no-redirect/no-cookie HTTP transport and verified
         # publishable caller contract, with separate local service listeners.
-        import asyncio
-
         import httpx2
 
         headers = {"apikey": self.publishable_key, "Accept": "application/json"}
@@ -106,24 +173,31 @@ def state(request):
 
 
 def origin(request):
-    if request.headers.get("origin") not in ORIGINS:
+    allowed = DEFAULT_CORS_ORIGINS
+    if state(request).service.profile == "test":
+        allowed += (TEST_ORIGIN,)
+    if request.headers.get("origin") not in allowed:
         raise ServiceError(Failure.DENIED)
 
 
 class BrowserAuth:
     def __init__(self, service, app):
         self.service, self.app, self.sessions = service, app, {}
+        self.cookie = "ezcare_test_session" if service.profile == "test" else COOKIE
+        self.demo_authenticator = DemoAuthenticator.from_environment(
+            service.profile, service.auth_method, environment().home
+        )
 
     def issue(self, request, response, caller, *, ready):
         now = time.time()
         self.sessions = {k: v for k, v in self.sessions.items() if v[0].claims.exp > now}
-        self.sessions.pop(request.cookies.get(COOKIE, ""), None)
+        self.sessions.pop(request.cookies.get(self.cookie, ""), None)
         if len(self.sessions) >= 64:
             raise ServiceError(Failure.UNAVAILABLE)
         key = secrets.token_urlsafe(32)
         self.sessions[key] = caller, ready
         response.set_cookie(
-            COOKIE,
+            self.cookie,
             key,
             httponly=True,
             secure=False,
@@ -134,7 +208,7 @@ class BrowserAuth:
 
     async def caller(self, request, *, ready):
         origin(request)
-        key = request.cookies.get(COOKIE, "")
+        key = request.cookies.get(self.cookie, "")
         stored = self.sessions.get(key)
         if stored is None or stored[1] != ready:
             raise ServiceError(Failure.UNAUTHENTICATED)
@@ -143,14 +217,17 @@ class BrowserAuth:
     async def view(self, caller, *, initialize=False):
         account = await self.service.account(caller, initialize=initialize)
         product = self.service.profile == "clean"
+        test_workflows = self.service.profile == "test" and self.service.auth_method == "password"
         result = {
             "access_token": caller.bearer,
             "expires_at": caller.claims.exp,
             "account": account,
             "product_mode": product,
-            "product_preview": self.service.profile == "test",
+            "test_workflows": test_workflows,
+            "password_auth": self.service.auth_method == "password",
+            "product_preview": self.service.profile == "test" and not test_workflows,
             "operational_admin_enabled": account.role == "admin",
-            "retained_sources_enabled": self.service.profile == "development"
+            "retained_sources_enabled": (self.service.profile == "development" or test_workflows)
             and account.role in {"patient", "doctor"},
         }
         family = getattr(self.app.state, "family", None)
@@ -182,9 +259,11 @@ async def options(request: Request):
     auth = state(request)
     return {
         "mode": "local_supabase",
+        "method": auth.service.auth_method,
         "email_available": auth.service.email_enabled,
         "test_email": auth.service.profile == "test",
-        "recovery": "email_otp",
+        "test_doctor_code_assistance": auth.demo_authenticator is not None,
+        "recovery": "email_otp" if auth.service.email_enabled else "unavailable",
         "privileged_recovery": "operator_only",
         "live_inference": bool(state(request).app.state.chat._supervisor.live),
     }
@@ -227,6 +306,8 @@ async def verify(request: Request, response: Response):
     origin(request)
     body = await _read(request, Login)
     auth = state(request)
+    if auth.service.auth_method != "otp":
+        raise ServiceError(Failure.DENIED)
     if not auth.service.claims_type.accepts_email(body.email):
         raise ServiceError(Failure.INVALID)
     if body.purpose == "caregiver" and auth.service.profile == "clean":
@@ -236,7 +317,15 @@ async def verify(request: Request, response: Response):
         from .api.schemas import Account
 
         await auth.service.rpc("initialize_caregiver_account", caller, Account)
-    if auth.service.profile == "clean" or body.purpose in {"doctor", "admin"}:
+    return await finish_primary(auth, request, response, caller, body.purpose)
+
+
+async def finish_primary(auth, request, response, caller, purpose):
+    if (
+        auth.service.auth_method == "password"
+        or auth.service.profile == "clean"
+        or purpose in {"doctor", "admin"}
+    ):
         raw = await auth.service._request("GET", "/auth/v1/user", caller=caller)
         if raw.status_code != 200:
             raise ServiceError(Failure.UNAUTHENTICATED)
@@ -244,10 +333,44 @@ async def verify(request: Request, response: Response):
     else:
         user = {}
     if (
-        body.purpose in {"doctor", "admin"}
+        purpose in {"doctor", "admin"}
         or (user.get("user_metadata") or {}).get("ezcare_registration") == "doctor"
     ):
         factors = user.get("factors") or []
+        fixture = auth.demo_authenticator
+        if (
+            fixture
+            and purpose != "admin"
+            and request.client
+            and request.client.host == "127.0.0.1"
+            and request.headers.get("origin") == TEST_ORIGIN
+            and caller.claims.email == DEMO_DOCTOR_EMAIL
+            and caller.claims.sub == fixture.account == user.get("id")
+            and any(
+                f.get("id") == fixture.factor
+                and f.get("factor_type") == "totp"
+                and f.get("status") == "verified"
+                for f in factors
+            )
+        ):
+            try:
+                verified = await verify_factor(
+                    auth.service, caller, fixture.factor, totp(fixture.secret)
+                )
+            except ServiceError as failure:
+                if failure.failure != Failure.INVALID_CODE:
+                    raise
+                # A previous login may have consumed this code. Wait for a
+                # fresh authenticator interval for the one permitted retry.
+                await asyncio.sleep(31 - time.time() % 30)
+                verified = await verify_factor(
+                    auth.service, caller, fixture.factor, totp(fixture.secret)
+                )
+            view = await auth.view(verified)
+            if view["account"].role != "doctor":
+                raise ServiceError(Failure.DENIED)
+            auth.issue(request, response, verified, ready=True)
+            return {"session": view}
         auth.issue(request, response, caller, ready=False)
         return {
             "mfa_required": True,
@@ -263,6 +386,84 @@ async def verify(request: Request, response: Response):
     return {"session": view}
 
 
+class PasswordLogin(EmailInput):
+    password: SecretStr = Field(min_length=1, max_length=72)
+    purpose: Literal["patient", "doctor", "admin"] = "patient"
+
+
+class PasswordRegistration(PasswordLogin):
+    purpose: Literal["patient", "doctor"]
+
+
+def password_value(secret: SecretStr, *, new=False):
+    value = secret.get_secret_value()
+    try:
+        byte_length = len(value.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise ServiceError(Failure.INVALID) from None
+    if "\0" in value or byte_length > 72 or (new and len(value) < 12):
+        raise ServiceError(Failure.INVALID)
+    return value
+
+
+async def password_entry(request, response, *, register):
+    origin(request)
+    auth = state(request)
+    if auth.service.auth_method != "password":
+        raise ServiceError(Failure.DENIED)
+    body = await _read(request, PasswordRegistration if register else PasswordLogin)
+    if not auth.service.claims_type.accepts_email(body.email):
+        raise ServiceError(Failure.INVALID)
+    caller = await auth.service.sign_in_password(
+        body.email,
+        password_value(body.password, new=register),
+        register_as=body.purpose if register else None,
+    )
+    return await finish_primary(auth, request, response, caller, body.purpose)
+
+
+@router.post("/register")
+async def register_password(request: Request, response: Response):
+    return await password_entry(request, response, register=True)
+
+
+@router.post("/login")
+async def login_password(request: Request, response: Response):
+    return await password_entry(request, response, register=False)
+
+
+class PasswordChange(Input):
+    current_password: SecretStr = Field(min_length=1, max_length=72)
+    new_password: SecretStr = Field(min_length=12, max_length=72)
+
+
+@router.put("/password", status_code=204)
+async def change_password(request: Request):
+    auth = state(request)
+    if auth.service.auth_method != "password":
+        raise ServiceError(Failure.DENIED)
+    caller = await auth.caller(request, ready=True)
+    await auth.service.account(caller)
+    body = await _read(request, PasswordChange)
+    current = password_value(body.current_password)
+    new = password_value(body.new_password, new=True)
+    if current == new:
+        raise ServiceError(Failure.INVALID)
+    result = await auth.service._request(
+        "PUT",
+        "/auth/v1/user",
+        caller=caller,
+        body={"current_password": current, "password": new},
+    )
+    if result.status_code in {400, 401, 403, 422}:
+        raise ServiceError(Failure.INVALID)
+    if result.status_code == 429:
+        raise ServiceError(Failure.RATE_LIMIT)
+    if result.status_code != 200:
+        raise ServiceError(Failure.UNAVAILABLE)
+    return Response(status_code=204)
+
+
 @router.get("/session")
 async def session(request: Request):
     auth = state(request)
@@ -273,8 +474,8 @@ async def session(request: Request):
 async def logout(request: Request, response: Response):
     origin(request)
     auth = state(request)
-    stored = auth.sessions.pop(request.cookies.get(COOKIE, ""), None)
-    response.delete_cookie(COOKIE, path="/api/v1/auth/local")
+    stored = auth.sessions.pop(request.cookies.get(auth.cookie, ""), None)
+    response.delete_cookie(auth.cookie, path="/api/v1/auth/local")
     if stored:
         from .api.v1 import logout as end_session
 
@@ -315,29 +516,41 @@ class Mfa(Input):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
+async def verify_factor(service, caller, factor_id, code):
+    r = await service._request(
+        "POST", f"/auth/v1/factors/{factor_id}/challenge", caller=caller, body={}
+    )
+    if r.status_code == 429:
+        raise ServiceError(Failure.RATE_LIMIT)
+    if r.status_code != 200:
+        raise ServiceError(Failure.DENIED)
+    challenge = service._json(r)
+    r = await service._request(
+        "POST",
+        f"/auth/v1/factors/{factor_id}/verify",
+        caller=caller,
+        body={"challenge_id": challenge["id"], "code": code},
+    )
+    if r.status_code == 429:
+        raise ServiceError(Failure.RATE_LIMIT)
+    if r.status_code != 200:
+        raise ServiceError(Failure.INVALID_CODE)
+    verified = await service.verify_token(service._json(r)["access_token"])
+    if verified.claims.aal != "aal2" or (verified.claims.sub, verified.claims.session_id) != (
+        caller.claims.sub,
+        caller.claims.session_id,
+    ):
+        raise ServiceError(Failure.DENIED)
+    return verified
+
+
 @router.post("/mfa")
 async def mfa(request: Request, response: Response):
     auth = state(request)
     caller = await auth.caller(request, ready=False)
     body = await _read(request, Mfa)
-    r = await auth.service._request(
-        "POST", f"/auth/v1/factors/{body.factor_id}/challenge", caller=caller, body={}
-    )
-    if r.status_code != 200:
-        raise ServiceError(Failure.DENIED)
-    challenge = auth.service._json(r)
-    r = await auth.service._request(
-        "POST",
-        f"/auth/v1/factors/{body.factor_id}/verify",
-        caller=caller,
-        body={"challenge_id": challenge["id"], "code": body.code},
-    )
-    if r.status_code != 200:
-        raise ServiceError(Failure.INVALID_CODE)
-    verified = await auth.service.verify_token(auth.service._json(r)["access_token"])
-    if verified.claims.aal != "aal2":
-        raise ServiceError(Failure.DENIED)
-    auth.sessions.pop(request.cookies.get(COOKIE, ""), None)
+    verified = await verify_factor(auth.service, caller, body.factor_id, body.code)
+    auth.sessions.pop(request.cookies.get(auth.cookie, ""), None)
     try:
         view = await auth.view(verified)
     except ServiceError as e:
@@ -353,6 +566,17 @@ async def mfa(request: Request, response: Response):
                 != "doctor"
             ):
                 raise ServiceError(Failure.DENIED) from None
+            credential = await auth.service.rpc(
+                "doctor_credential_self", verified, dict, {"p_input": None}
+            )
+            auth.issue(request, response, verified, ready=False)
+            return {
+                "mfa_verified": True,
+                "provisioning_required": True,
+                "credential_application": credential,
+                "operator_proof": verified.bearer,
+                "subject": verified.claims.sub,
+            }
         return {
             "mfa_verified": True,
             "provisioning_required": True,
@@ -417,7 +641,14 @@ def application(runtime=None, *, intelligence=None):
         "intake_factory": lambda service: HybridIntakeAgent(None),
     }
     overrides.update(intelligence or {})
-    if profile.name != "development":
+    test_walkthrough = profile.name == "test" and service.auth_method == "password"
+    if test_walkthrough:
+        from .medications.fixtures import demo_medication_agent
+
+        overrides["medication_factory"] = lambda service: demo_medication_agent(
+            service, MockGroq(), authorization=SourceOwnerAuthorization(service)
+        )
+    if profile.name != "development" and not test_walkthrough:
         if runtime is not None or intelligence:
             raise ValueError("The clean application requires its default offline workflow")
         from .appointments.service import Appointments
@@ -455,8 +686,19 @@ def application(runtime=None, *, intelligence=None):
                 service, chat, monitoring, options["family_store"]
             ),
         )
+        if product:
+            from .api.credentials import router as credential_router
+
+            app.include_router(credential_router)
     elif runtime is None:
-        app = demo_app(service, intelligence=overrides, **options)
+        app = demo_app(
+            service,
+            intelligence=overrides,
+            cors_origins=DEFAULT_CORS_ORIGINS + (TEST_ORIGIN,)
+            if test_walkthrough
+            else DEFAULT_CORS_ORIGINS,
+            **options,
+        )
     else:
         from .phase_c.application import application as with_live
         from .phase_e_live import PhaseERuntime
@@ -472,12 +714,17 @@ def application(runtime=None, *, intelligence=None):
         async with client:
             async with previous(app):
                 app.state.local_auth = BrowserAuth(service, app)
-                app.state.chat.synthetic_patient_intake = profile.name == "development"
-                app.state.chat.synthetic_patient_documents = profile.name == "development"
+                app.state.chat.synthetic_patient_intake = (
+                    profile.name == "development" or test_walkthrough
+                )
+                app.state.chat.synthetic_patient_documents = (
+                    profile.name == "development" or test_walkthrough
+                )
+                app.state.chat._supervisor.test_patient_medication = test_walkthrough
                 app.state.chat.restrict_admin_clinical = True
                 if app.state.clinical_memory:
                     app.state.clinical_memory.patient_family = app.state.family
-                if profile.name != "development":
+                if profile.name != "development" and not test_walkthrough:
                     yield
                     return
                 from .care.sources import RetainedSources

@@ -3,7 +3,7 @@
 ## Run EzCare locally
 
 Start Docker Desktop in Linux container mode. Run the additive database and
-Supabase Auth setup from Core once, and rerun it after upgrades or SMTP changes.
+Supabase Auth setup from Core once, and rerun it after upgrades.
 
 ```powershell
 & '.\.venv\Scripts\python.exe' scripts/prepare_application.py --environment clean
@@ -24,9 +24,19 @@ npm.cmd run dev
 
 Open **http://127.0.0.1:5173**. To launch both application services together,
 run `& '.\.venv\Scripts\python.exe' scripts/run_application.py --frontend`
-from Core after database setup. Registration and sign-in require SMTP
-configuration. Clinical services and real patient records are disabled.
-[Environment, Brevo, role approval and verification](docs/CLEAN_APPLICATION_SETUP.md).
+from Core after database setup. Patients and doctors register with an email
+address and password. Email confirmation and email recovery are disabled for
+local use. Doctors and administrators still need an authenticator and approved
+role. Change an existing password under **Account security**. Clinical services
+and real patient records are disabled.
+[Setup, existing passwordless accounts and role approval](docs/CLEAN_APPLICATION_SETUP.md).
+
+### Doctor review and demo accounts
+
+The clean application uses administrator-assisted registry and identity review
+before a doctor role can be granted. The demo uses real local password and TOTP
+sign-in with fictional clinical data in separate test volumes.
+[Doctor verification and the demo walkthrough](docs/CLEAN_APPLICATION_SETUP.md#doctor-and-administrator-approval).
 
 ## Phase F — evaluation and remediation
 

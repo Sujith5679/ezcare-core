@@ -17,6 +17,7 @@ from ezcare_core.clinical_memory.postgres import (
     ROOT,
     verify_container,
 )
+from ezcare_core.local_environment import environment
 
 
 def run(args, data=None):
@@ -27,6 +28,7 @@ def run(args, data=None):
 
 
 def main():
+    restart_clean = environment().name == "clean"
     existing = subprocess.run(
         (*DOCKER, "inspect", "--type", "container", CONTAINER), capture_output=True, timeout=10
     )
@@ -62,6 +64,7 @@ exec su postgres -s /bin/sh -c "/nix/var/nix/profiles/default/bin/postgres -D /v
                 CONTAINER,
                 "--network",
                 "none",
+                *(("--restart", "unless-stopped") if restart_clean else ()),
                 "--label",
                 "org.ezcare.scope=" + LABEL,
                 "--mount",
@@ -77,6 +80,8 @@ exec su postgres -s /bin/sh -c "/nix/var/nix/profiles/default/bin/postgres -D /v
         )
     else:
         verify_container()
+        if restart_clean and old["HostConfig"]["RestartPolicy"]["Name"] != "unless-stopped":
+            run(("update", "--restart", "unless-stopped", CONTAINER))
         run(("start", CONTAINER))
     verify_container()
     psql = (

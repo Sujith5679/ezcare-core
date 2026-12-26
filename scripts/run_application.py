@@ -62,7 +62,7 @@ def main():
     frontend = None
     inbox = None
     try:
-        if args.environment == "test":
+        if args.environment == "test" and environment.get("EZCARE_LOCAL_AUTH_MODE", "otp") == "otp":
             inbox = subprocess.Popen(
                 [sys.executable, str(ROOT / "scripts/run_auth_inbox.py")],
                 cwd=ROOT,

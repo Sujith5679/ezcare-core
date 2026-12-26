@@ -61,6 +61,7 @@ def test_default_auth_is_off():
 
 def test_application_code_only_registers_on_explicit_signup_and_never_falls_back(monkeypatch):
     monkeypatch.setenv("EZCARE_LOCAL_ENVIRONMENT", "clean")
+    monkeypatch.setenv("EZCARE_LOCAL_AUTH_MODE", "otp")
     monkeypatch.setattr(
         "ezcare_core.local_auth.product_email", lambda: SimpleNamespace(enabled=True)
     )

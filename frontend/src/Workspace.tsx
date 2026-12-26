@@ -9,6 +9,7 @@ import { Appointments } from './Appointments'
 import { MonitoringPanel } from './Monitoring'
 import { AdminOperations } from './features/admin/Operations'
 import { SourcePackets } from './features/care/SourcePackets'
+import { CredentialQueue, DoctorCredential } from './features/auth/DoctorCredentials'
 
 const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin', caregiver: 'Caregiver' }
 
@@ -26,7 +27,7 @@ const doctorSections = {
   '/review': ['Review and approvals', 'Clinical review and approval are unavailable.'],
   '/appointments': ['Appointments', 'Appointment scheduling is unavailable.'],
   '/alerts': ['Alerts', 'Clinical monitoring and alerts are unavailable.'],
-  '/professional-profile': ['Professional profile', 'Your application role is approved. Medical credential verification requires separate review and is unavailable in the application.'],
+  '/professional-profile': ['Professional profile', 'View your professional credential review and due date.'],
 } as const
 
 export function productWorkspacePath(role: Role, path: string) {
@@ -34,8 +35,8 @@ export function productWorkspacePath(role: Role, path: string) {
   return path === '/chat' || Object.hasOwn(sections, path)
 }
 
-export function WorkspaceLayout({ role, path, go, profileReady, product, children, sidebar }: {
-  role: Role; path: string; go: Navigate; profileReady?: boolean; product?: boolean; children: ReactNode; sidebar?: ReactNode
+export function WorkspaceLayout({ role, path, go, profileReady, product, passwordAuth, children, sidebar }: {
+  role: Role; path: string; go: Navigate; profileReady?: boolean; product?: boolean; passwordAuth?: boolean; children: ReactNode; sidebar?: ReactNode
 }) {
   const sections: Record<string, readonly [string, string]> = role === 'patient' ? patientSections : role === 'doctor' ? doctorSections : {}
   return <div className="workspace page-width">
@@ -52,6 +53,7 @@ export function WorkspaceLayout({ role, path, go, profileReady, product, childre
           <Link to="/profile" go={go} current={path === '/profile'}><Icon shape="person" />{product ? 'Account settings' : 'My profile'}</Link>
           <Link to="/consent" go={go} current={path === '/consent'}><Icon shape="lock" />{product ? 'Privacy and consent' : 'My consent'}</Link>
         </>}
+        {passwordAuth && <Link to="/security" go={go} current={path === '/security'}><Icon shape="lock" />Account security</Link>}
       </nav>
       {sidebar}
     </aside>
@@ -63,16 +65,17 @@ export function PrivilegedWorkspace({ role, go, path, session, end }: { role: 'd
   const doctor = role === 'doctor'
   if (session.product_mode) {
     const selected = doctorSections[path as keyof typeof doctorSections]
-    return <WorkspaceLayout role={role} path={path} go={go} product>
+    return <WorkspaceLayout role={role} path={path} go={go} product passwordAuth={session.password_auth}>
       <section className="workspace-welcome">
         <h1>{doctor && selected ? selected[0] : `${roleLabels[role]} dashboard`}</h1>
-        <p>{doctor && selected ? selected[1] : 'Your email, role and authenticator have been verified for this session.'}</p>
+        <p>{doctor && selected ? selected[1] : 'Your approved role and authenticator are active for this session.'}</p>
       </section>
       {doctor && !selected && <section className="panel workspace-panel"><h2>Professional profile</h2><p>Check your application access and credential-verification status.</p><Link to="/professional-profile" go={go} className="button secondary">View status</Link></section>}
-      {!doctor && session.operational_admin_enabled && <AdminOperations session={session} end={end} />}
+      {doctor && path === '/professional-profile' && <DoctorCredential session={session} />}
+      {!doctor && session.operational_admin_enabled && <><CredentialQueue session={session} /><AdminOperations session={session} end={end} /></>}
     </WorkspaceLayout>
   }
-  return <WorkspaceLayout role={role} path="/workspace" go={go}>
+  return <WorkspaceLayout role={role} path="/workspace" go={go} passwordAuth={session.password_auth}>
     <section className="workspace-welcome">
       <p className="eyebrow">{roleLabels[role]} workspace</p>
       <h1>{roleLabels[role]} dashboard</h1>
@@ -162,7 +165,7 @@ export function PatientWorkspace({ session, path, go, end, family }: {
       {session.product_preview && <WorkflowSection title="Medical reports and records" description="No reports or records yet"><p>Report uploads and clinical record entry are currently unavailable in this preview.</p></WorkflowSection>}
     </>
   }
-  return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)} product={session.product_mode}>{view}</WorkspaceLayout>
+  return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)} product={session.product_mode} passwordAuth={session.password_auth}>{view}</WorkspaceLayout>
 }
 
 function ProfileForm({ profile, session, saved, end }: {

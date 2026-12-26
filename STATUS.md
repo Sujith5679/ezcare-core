@@ -1,5 +1,57 @@
 # Core status
 
+## Doctor credentials and demo walkthrough, 2026-12-26
+
+Applied the additive clean credential-review migration. Manual review uses NMR
+and IMR source references and independent identity evidence. Registration and
+council matching, duplicate checks, active-status evidence, revision history,
+suspension and a 365-day recheck gate are in PostgreSQL. Current verification
+and the existing signed owner approval are both required for the clean doctor
+role. No permitted public registry API was identified and no actual clinician
+was verified during validation.
+
+Created the two requested test-only Supabase password accounts and enrolled the
+fictional doctor in real TOTP. Verified both roles, cross-role denials, retained
+synthetic intake, confirmed report transcription, draft and consented assignment
+through the existing services. The case survived application restart and was
+reconfirmed without creating a duplicate. The clean account census was unchanged
+by demo setup. An isolated, rolled-back PostgreSQL review check passed matching,
+identity-proof rejection, duplicate denial, expiry metadata, suspension and
+revisioned audit. The clean API refused the test login, while the test API returned
+a fictional medication result. Edge verified both isolated dashboards, doctor
+TOTP, patient Chat, the doctor case queue and logout. Build, frontend lint, 98 frontend tests and 87
+focused backend tests passed, with two database-gated backend skips. The demo
+credentials are disclosed only in the local interactive terminal.
+[Walkthrough](docs/CLEAN_APPLICATION_SETUP.md#persistent-demo-accounts)
+
+## Local registration recovery, 2026-12-26
+
+The registration 503 was traced to Docker's unavailable Linux engine. After
+Docker recovered, its clean profile and conversation database was still stopped.
+Restarted that database on its existing volume and configured it to start with
+Docker. Real local API checks passed for registration, persisted profile,
+session retrieval, logout, and sign-in with one generated patient account.
+
+## Local password authentication, 2026-12-26
+
+The clean application defaults to Supabase email-and-password registration,
+sign-in and authenticated password changes. It uses local automatic confirmation
+without treating an email address as verified ownership. Doctor and administrator
+access keeps TOTP and explicit owner approval. The email-code flow remains an
+optional configuration. Password-based signup cannot take over an existing
+passwordless identity. Email recovery and clinical execution remain disabled.
+
+Docker recovered after starting its WSL distribution. Additive preparation
+installed the password migration in the existing clean database and retained
+its volumes and pre-existing Auth user. Uvicorn and Vite started separately.
+Edge verified the public patient registration, doctor registration and sign-in
+screens. Frontend tests, lint and the production build passed (98 tests).
+Focused backend checks passed 87 tests with two database-gated skips.
+Automatic approval review reached its usage limit before the complete
+browser run could start. The real authenticated registration, password-change,
+logout, role-isolation and persistence demonstration is still pending.
+[Startup and browser verification](docs/CLEAN_APPLICATION_SETUP.md)
+
 ## Local application transition, 2026-12-25
 
 Implemented on Core `f1c2d8a1a52865457a26d2563d9e97ae9b5eda01`. Database preparation

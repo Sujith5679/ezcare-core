@@ -10,6 +10,8 @@ import { LocalAuth } from './features/auth/LocalAuth'
 import { request } from './api/transport'
 import { EmergencyHelp } from './features/safety/EmergencyHelp'
 import { FamilyProfiles } from './features/family/FamilyProfiles'
+import { PasswordSettings } from './features/auth/PasswordSettings'
+import { WorkspaceLayout } from './Workspace'
 
 const backendStates = {
   checking: { label: 'Checking connection…', color: 'bg-slate-500' },
@@ -54,19 +56,20 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
   const [path, setPath] = useState(() => window.location.pathname)
   const [rawSession, setSession] = useState<Session | null>(null)
   const session = useMemo(() => {
-    if (!rawSession || development) return rawSession
+    if (!rawSession || development || rawSession.test_workflows) return rawSession
     return { ...rawSession, product_mode: true, care_enabled: false, appointments_enabled: false, monitoring_enabled: false, retained_sources_enabled: false }
   }, [rawSession, development])
   const [challengeEmail, setChallengeEmail] = useState('')
   const [notice, setNotice] = useState('')
   const [localAuth, setLocalAuth] = useState(false)
+  const [otpAuth, setOtpAuth] = useState(false)
   const restoreAttempted = useRef(false)
   const authMode = useCallback((mode: 'local_supabase' | undefined) => { if (mode === 'local_supabase') setLocalAuth(true) }, [])
   const generation = useRef(0)
   const main = useRef<HTMLElement>(null)
   const view = path === '/privacy' ? path : session
-    ? (session.product_mode ? productWorkspacePath(session.account.role, path) : path === '/chat' || session.account.role === 'patient' && ['/profile', '/consent'].includes(path)) ? path : '/workspace'
-    : path === '/' || ['/register', '/register/doctor', '/recover'].includes(path) || path === '/verify' && challengeEmail ? path : '/sign-in'
+    ? (path === '/security' && session.password_auth || (session.product_mode ? productWorkspacePath(session.account.role, path) : path === '/chat' || session.account.role === 'patient' && ['/profile', '/consent'].includes(path))) ? path : '/workspace'
+    : path === '/' || ['/register', '/register/doctor'].includes(path) || path === '/recover' && otpAuth || path === '/verify' && challengeEmail ? path : '/sign-in'
   const oldView = useRef(view)
 
   useEffect(() => {
@@ -76,7 +79,10 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
     const started = generation.current
     void request<Session>('/auth/local/session', { signal: c.signal }).then(restored => {
       if (!c.signal.aborted && started === generation.current) setSession(restored)
-    }).catch(() => { /* A fresh OTP is required after expiry or server restart. */ })
+    }).catch(() => { /* Sign in again after expiry or server restart. */ })
+    void request<{ method: string }>('/auth/local/options', { signal: c.signal }).then(options => {
+      if (!c.signal.aborted) setOtpAuth(options.method === 'otp')
+    }).catch(() => {})
     return () => c.abort()
   }, [localAuth])
 
@@ -155,7 +161,9 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
     }
   }
 
-  const workspace = session && (view === '/chat'
+  const workspace = session && (view === '/security'
+    ? <WorkspaceLayout role={session.account.role} product={session.product_mode} passwordAuth path={view} go={navigate}><PasswordSettings end={end} /></WorkspaceLayout>
+    : view === '/chat'
     ? <PatientChat key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} go={navigate} end={end} />
     : session.account.role === 'patient'
       ? <PatientWorkspace key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} family={<FamilyProfiles session={session} changed={setSession} end={end} />} />
@@ -168,7 +176,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
     <header className="site-header">
       <div className="page-width header-inner">
         <Link to={session ? '/workspace' : '/'} go={navigate} className="brand"><Icon shape="mark" />EzCare<span className="sr-only"> home</span></Link>
-        {development && <span className="sandbox"><span aria-hidden="true" />Sandbox mode</span>}
+        {(development || session?.test_workflows) && <span className="sandbox"><span aria-hidden="true" />{development ? 'Sandbox mode' : 'Simulated workflows'}</span>}
         <nav aria-label="Main navigation" className="header-nav">
           <EmergencyHelp development={development} />
           {session ? <button className="button secondary" onClick={() => void logout()}>Sign out</button> : <>
@@ -183,7 +191,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
         : session ? session.family_enabled && !session.product_mode ? <Family session={session} changed={setSession}>{workspace}</Family> : workspace
         : view === '/' ? <Landing go={navigate} development={development} />
         : development && view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
-        : localAuth || !development ? <LocalAuth key={view} notice={notice} complete={startSession} doctorRegistration={view === '/register/doctor'} register={view === '/register'} recovery={view === '/recover'} go={navigate} /> : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}
+        : localAuth || !development ? <LocalAuth key={`${view}:${otpAuth}`} notice={notice} complete={startSession} doctorRegistration={view === '/register/doctor'} register={view === '/register'} recovery={view === '/recover'} otp={otpAuth} go={navigate} /> : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}
     </main>
     <footer className="site-footer"><div className="page-width footer-inner">
       <p><strong>EzCare</strong><span> · </span><Link to="/privacy" go={navigate}>Privacy and consent</Link></p>

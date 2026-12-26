@@ -164,6 +164,7 @@ def demo_app(
     intelligence=None,
     conversation_store=None,
     browser_auth=False,
+    cors_origins=None,
 ):
     from .appointments.service import Appointments
     from .care.service import Care
@@ -174,7 +175,7 @@ def demo_app(
 
     intelligence = intelligence or {}
     return create_app(
-        AppSettings(_env_file=None),
+        AppSettings(_env_file=None, **({"cors_origins": cors_origins} if cors_origins else {})),
         conversation_store=conversation_store,
         browser_auth=browser_auth,
         supabase_service=service or SimulatedStaff(),

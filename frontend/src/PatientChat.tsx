@@ -236,7 +236,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
     }
   }
 
-  return <WorkspaceLayout role={session.account.role} path="/chat" go={go} profileReady={!staff} product={product}
+  return <WorkspaceLayout role={session.account.role} path="/chat" go={go} profileReady={!staff} product={product} passwordAuth={session.password_auth}
     sidebar={session.account.role === 'patient' && history?.conversation_archive_enabled && (
       product && !session.family_storage_allowed
         ? <p className="field-help">To save conversations, first permit storage in <Link go={go} to="/family">Family profiles</Link>.</p>
@@ -296,7 +296,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
               {!product && session.account.role === 'doctor' && turn.reply.kind === 'clinical_draft' && turn.reply.draft && <>
                 {turn.reply.draft.reference ? <button type="button" className="button secondary" disabled={activity !== 'idle' || !!urgent} onClick={() => setOpenDraft(turn.reply.draft!.reference)}>Open clinician-only draft version {turn.reply.draft.reference.version}</button> : <p>Missing: {turn.reply.draft.missing_information.join(', ')}. {turn.reply.draft.uncertainty.join(' ')}</p>}
               </>}
-              {clinicalStaff && turn.reply.kind === 'medication' && turn.reply.medication && <MedicationAnswer value={turn.reply.medication} turnId={turn.turn_id} choose={medicine => {
+              {(clinicalStaff || session.test_workflows && session.account.role === 'patient') && turn.reply.kind === 'medication' && turn.reply.medication && <MedicationAnswer value={turn.reply.medication} turnId={turn.turn_id} choose={medicine => {
                 setDraft(`${medicine.brand} ${medicine.strength} ${medicine.form}`); textbox.current?.focus()
               }} disabled={activity !== 'idle' || pending !== null} />}
               {clinicalStaff && turn.reply.knowledge && ['unavailable', 'timeout', 'cancelled'].includes(turn.reply.knowledge.status) &&

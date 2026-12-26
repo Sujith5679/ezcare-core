@@ -62,6 +62,7 @@ class Supervisor:
         self.discovery = discovery
         self.appointments = None
         self.monitoring = None
+        self.test_patient_medication = False
         ai = ai if ai is not None else AIService(OfflineChatProvider())
 
         self._graph = build_graph(self, ai)
@@ -205,7 +206,7 @@ class Supervisor:
         ):
             state["document_id"] = document_id
         if (
-            medical_allowed
+            (medical_allowed or (self.test_patient_medication and intake_allowed and re.search(r"\bDEMO-[A-Za-z]+\b", text, re.I)))
             and not wants_discovery
             and not wants_intake
             and intake_action not in {"triage", "draft"}

@@ -1,11 +1,7 @@
 """Actual fictional OTP/TOTP + reviewed owner provisioning + doctor/admin boundaries."""
 
 import asyncio
-import base64
-import hashlib
-import hmac
 import json
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -14,16 +10,10 @@ import httpx2
 from operate_phase_e import provision
 from phase_e_smoke import email_code
 
+from ezcare_core.demo_authenticator import totp
 from ezcare_core.local_auth import application
 
 HOME = Path(__file__).resolve().parents[1] / "local-data/phase-e"
-
-
-def totp(secret):
-    key = base64.b32decode(secret + "=" * (-len(secret) % 8), casefold=True)
-    value = hmac.new(key, (int(time.time()) // 30).to_bytes(8, "big"), hashlib.sha1).digest()
-    offset = value[-1] & 15
-    return str((int.from_bytes(value[offset : offset + 4], "big") & 0x7FFFFFFF) % 1000000).zfill(6)
 
 
 async def main():

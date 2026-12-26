@@ -216,8 +216,8 @@ class BrowserAuth:
 
     async def view(self, caller, *, initialize=False):
         account = await self.service.account(caller, initialize=initialize)
-        product = self.service.profile == "clean"
         test_workflows = self.service.profile == "test" and self.service.auth_method == "password"
+        product = self.service.profile == "clean" or test_workflows
         result = {
             "access_token": caller.bearer,
             "expires_at": caller.claims.exp,
@@ -226,6 +226,7 @@ class BrowserAuth:
             "test_workflows": test_workflows,
             "password_auth": self.service.auth_method == "password",
             "product_preview": self.service.profile == "test" and not test_workflows,
+            "education_enabled": self.app.state.chat.education_enabled,
             "operational_admin_enabled": account.role == "admin",
             "retained_sources_enabled": (self.service.profile == "development" or test_workflows)
             and account.role in {"patient", "doctor"},
@@ -247,9 +248,9 @@ class BrowserAuth:
                 family_context=active.get("context"),
                 family_revision=active.get("revision"),
                 family_storage_allowed=consent,
-                care_enabled=not product and account.role in {"patient", "doctor", "admin"},
-                appointments_enabled=not product and account.role == "patient",
-                monitoring_enabled=not product and account.role in {"patient", "doctor"},
+                care_enabled=self.app.state.care is not None and account.role in {"patient", "doctor", "admin"},
+                appointments_enabled=self.app.state.appointments is not None and account.role == "patient",
+                monitoring_enabled=self.app.state.monitoring is not None and account.role in {"patient", "doctor"},
             )
         return result
 
@@ -648,22 +649,39 @@ def application(runtime=None, *, intelligence=None):
         overrides["medication_factory"] = lambda service: demo_medication_agent(
             service, MockGroq(), authorization=SourceOwnerAuthorization(service)
         )
-    if profile.name != "development" and not test_walkthrough:
+    configured_runtime = None
+    if profile.name != "development":
         if runtime is not None or intelligence:
-            raise ValueError("The clean application requires its default offline workflow")
+            raise ValueError("Historical execution requires its dedicated development environment")
         from .appointments.service import Appointments
         from .care.service import Care
         from .clinical_memory.service import ClinicalMemory
+        from .config import Settings
+        from .discovery.product import saved_listings
+        from .discovery.service import DiscoveryAgent
+        from .drafts.fixtures import demo_draft_agent
         from .family.service import Family
+        from .knowledge.product_reference import configured
         from .main import create_app
         from .monitoring.service import Monitoring
+        from .triage import TriageAgent
 
         fixtures = profile.name == "test"
+        knowledge, configured_runtime = configured() if product or test_walkthrough else (None, None)
         app = create_app(
+            Settings(cors_origins=DEFAULT_CORS_ORIGINS + (TEST_ORIGIN,) if fixtures else DEFAULT_CORS_ORIGINS),
             supabase_service=service,
             browser_auth=True,
             clinical_fixtures=fixtures,
+            product_presentation=product or test_walkthrough,
             conversation_store=options["conversation_store"],
+            knowledge_factory=knowledge,
+            medication_factory=overrides.get("medication_factory"),
+            document_factory=documents if test_walkthrough else None,
+            intake_factory=overrides["intake_factory"] if test_walkthrough else None,
+            triage_factory=(lambda _: TriageAgent()) if test_walkthrough else None,
+            draft_factory=demo_draft_agent if test_walkthrough else None,
+            discovery_factory=lambda _: DiscoveryAgent(synthetic_allowed=fixtures, snapshots=saved_listings),
             memory_factory=(lambda service: ClinicalMemory(service, options["memory_store"]))
             if fixtures
             else None,
@@ -694,9 +712,7 @@ def application(runtime=None, *, intelligence=None):
         app = demo_app(
             service,
             intelligence=overrides,
-            cors_origins=DEFAULT_CORS_ORIGINS + (TEST_ORIGIN,)
-            if test_walkthrough
-            else DEFAULT_CORS_ORIGINS,
+            cors_origins=DEFAULT_CORS_ORIGINS,
             **options,
         )
     else:
@@ -740,7 +756,16 @@ def application(runtime=None, *, intelligence=None):
                 finally:
                     await retained.close()
 
-    app.router.lifespan_context = lifespan
+    @asynccontextmanager
+    async def managed_lifespan(app):
+        try:
+            async with lifespan(app):
+                yield
+        finally:
+            if configured_runtime:
+                await configured_runtime.close()
+
+    app.router.lifespan_context = managed_lifespan
     return app
 
 

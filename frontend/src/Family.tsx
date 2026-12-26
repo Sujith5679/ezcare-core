@@ -13,7 +13,7 @@ type State = { actor_id: string; role: string; selection_revision?: number; acti
 type Plan = { id: string; revision: number; state: string; in_app_reminders: boolean; schedule: { timezone: string; questions: string[] }; jobs: { id: string; due_at: number; state: string; delivered_at: string | null }[] }
 type Workspace = { profile_id: string; context: string; appointments: { id: string; provider_name: string; slot: string; state: string; label: string }[]; plans: Plan[]; records: { id: string; wording: string; origin: string; verification: string }[]; notifications: { id: string; label: string; recorded_at: string }[]; contacts: { id: string; label: string; opted_in: boolean; in_app: boolean }[] }
 
-export function Family({ session, changed, children }: { session: Session; changed: (s: Session) => void; children: ReactNode }) {
+export function Family({ session, changed, children, visible = true }: { session: Session; changed: (s: Session) => void; children: ReactNode; visible?: boolean }) {
   const [state, setState] = useState<State | null>(null), [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [urgent, setUrgent] = useState(false)
   const [expanded, setExpanded] = useState(session.account.role === 'caregiver')
@@ -31,10 +31,11 @@ export function Family({ session, changed, children }: { session: Session; chang
     setState(next)
     if (next.active?.context !== (session.family_context ?? undefined)) {
       setWorkspace(null)
-      changed({ ...session, family_context: next.active?.context ?? null, family_revision: (session.family_revision ?? 0) + 1 })
+      changed({ ...session, family_context: next.active?.context ?? null, family_revision: (session.family_revision ?? 0) + 1,
+        family_storage_allowed: next.profiles.some(p => p.id === next.active?.profile_id && p.consented) })
       return
     }
-    if (expanded && next.active && (owner || caregiverRole)) {
+    if (visible && expanded && next.active && (owner || caregiverRole)) {
       const data = await familyRequest<Workspace>(session, '/workspace', signal)
       if (data.profile_id !== next.active.profile_id || data.context !== next.active.context) throw new Error('Profile changed')
       if (!signal.aborted) setWorkspace(data)
@@ -51,12 +52,12 @@ export function Family({ session, changed, children }: { session: Session; chang
       finally { if (controller.current === c) controller.current = null }
     }
     void refresh()
-    const timer = setInterval(() => void refresh(), 5000)
+    const timer = visible ? setInterval(() => void refresh(), 5000) : undefined
     window.addEventListener('focus', refresh)
     return () => { c.abort(); controller.current?.abort(); controller.current = null; clearInterval(timer); window.removeEventListener('focus', refresh) }
     // The session object changes whenever the active profile/consent changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, expanded])
+  }, [session, expanded, visible])
 
   async function action(path: string, body: object) {
     if (busy) return
@@ -70,7 +71,8 @@ export function Family({ session, changed, children }: { session: Session; chang
       if (path === '/select' || path === '/consent') {
         setExpanded(false)
         setUrgent(false); setEmergency(''); setNote('SYNTHETIC family note'); setCaregiver(''); setOpted(false); setInApp(false); setRequested(['appointments.read'])
-        changed({ ...session, family_context: next.active?.context ?? null, family_revision: (session.family_revision ?? 0) + 1 })
+        changed({ ...session, family_context: next.active?.context ?? null, family_revision: (session.family_revision ?? 0) + 1,
+          family_storage_allowed: next.profiles.some(p => p.id === next.active?.profile_id && p.consented) })
       } else await read(c.signal)
     } catch (e) { if (!c.signal.aborted) setError(e instanceof ApiError && e.status === 409 ? 'The profile or revision changed. Refresh before confirming again.' : 'Action denied or not confirmed. Refresh current scopes and consent.') }
     finally { if (controller.current === c) { controller.current = null; setBusy(false) } }
@@ -103,6 +105,8 @@ export function Family({ session, changed, children }: { session: Session; chang
     window.addEventListener('ezcare:case-emergency', interrupted)
     return () => window.removeEventListener('ezcare:case-emergency', interrupted)
   })
+
+  if (!visible) return children
 
   return <>
     <section className="panel workspace-panel page-width family-toolbar" aria-label="Synthetic family workspace">

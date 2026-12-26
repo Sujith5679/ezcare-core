@@ -19,7 +19,7 @@ from ..knowledge.registry import PROJECT_ROOT, safe_path
 PUBLISHERS = {
     **{
         book: (f"https://wtcs.pressbooks.pub/{book}/", "Open RN / WisTech Open")
-        for book in ("medterm", "healthalts", "pharmacology2e")
+        for book in ("medterm", "healthalts", "healthpromo", "pharmacology2e")
     },
     "tru-ap-i": ("https://human-anatomy-i.pressbooks.tru.ca/", "Thompson Rivers University"),
     "tru-ap-ii": ("https://human-anatomy-ii.pressbooks.tru.ca/", "Thompson Rivers University"),
@@ -86,8 +86,8 @@ def book_records(book, source, catalogue, raw, acquired):
         if xhtml
         else [(raw, 1, urlsplit(source).path.strip("/").rsplit("/", 1)[-1])]
     )
-    if len(parts) > 500:
-        raise ValueError("Chapter count exceeds the batch cap")
+    if not 1 <= len(parts) <= 500:
+        raise ValueError("The source does not contain a supported bounded chapter structure")
     admitted, held, seen = [], 0, set()
     for chapter, line, anchor in parts:
         decision = publisher_rights(chapter, parent)

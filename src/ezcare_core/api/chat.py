@@ -30,7 +30,7 @@ async def chat_caller(request: Request, caller: Verified, supabase: Service, cha
     if (
         account.role != "patient"
         and not caregiver
-        and not (staff and (chat.private_medical_enabled or chat.discovery_enabled))
+        and not (staff and (chat.private_medical_enabled or chat.discovery_enabled or chat.education_enabled))
     ):
         raise ServiceError(Failure.DENIED)
     request.state.chat_account = account

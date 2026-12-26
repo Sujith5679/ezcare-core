@@ -61,6 +61,7 @@ def create_app(
     conversation_store=None,
     browser_auth: bool = False,
     clinical_fixtures: bool = True,
+    product_presentation: bool = False,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
 
@@ -86,7 +87,7 @@ def create_app(
                     triage=triage_factory(service) if triage_factory else None,
                     draft_agent=draft_factory(service) if draft_factory else None,
                     discovery=discovery_factory(service) if discovery_factory else None,
-                    application_help=not clinical_fixtures,
+                    application_help=product_presentation or not clinical_fixtures,
                 ),
                 memory=memory,
             )

@@ -42,6 +42,9 @@ def rewrites(query):
 class StagedEvidence:
     synthetic = False
 
+    async def supplemental_candidates(self, request, check, deadline, stop):
+        return None
+
     def __init__(self, permit):
         self.permit, self.root = permit, permit.root
         self.scope = permit.policy["local_retrieval"]
@@ -152,31 +155,15 @@ class StagedEvidence:
             )
             response = await asyncio.to_thread(phase_a_stage.evidence, self.root, bound)
             attempts += 1
-            path = []
-            pool = {c.id: c for c in response.context}
-            for unit in response.evidence:
-                packet = self.documents.get(unit.citation.span.document)
-                if (
-                    not packet
-                    or unit.citation.span.version != packet["version"]
-                    or unit.citation.license != "cc_by_4_0"
-                ):
-                    continue
-                item = self.narrow(unit, [pool[k] for k in unit.context_ids], request.query)
-                if item is None:
-                    continue
-                body = next(
-                    pool[k].text[item.citation.span.start : item.citation.span.end]
-                    for k in item.context_ids
-                    if pool[k].span.section == item.citation.span.section
-                )
-                relevance = len(set(terms(rewrites(request.query)[-1])) & set(terms(body)))
-                path.append(dict(id=item.id, body=body, score=relevance))
-                found[item.id] = item
-                contexts.update({k: pool[k] for k in item.context_ids})
-            # Rank lexical hits again using title-independent literal concept overlap;
-            # RRF retains the independent query contributions and stable tie order.
-            paths[f"query_{i}"] = sorted(path, key=lambda r: (-r["score"], r["id"]))
+            candidates = [(f"query_{i}", response)]
+            if i == 0:
+                supplement = await self.supplemental_candidates(request, check, deadline, stop)
+                if supplement is not None and supplement.evidence:
+                    candidates.append(("dense", supplement))
+            for name, candidate in candidates:
+                path = self._candidates(candidate, request.query, allowed, found, contexts)
+                # Preserve independent dense order, while lexical ties use literal relevance.
+                paths[name] = path if name == "dense" else sorted(path, key=lambda r: (-r["score"], r["id"]))
             if found and i >= 1:
                 break
         concepts = set(terms(rewrites(request.query)[-1])) - GENERIC
@@ -212,7 +199,31 @@ class StagedEvidence:
             index="phase-a-private-lexical",
             source_reference="phase-d-permitted-textbooks",
             warnings=(
-                "Local lexical/structured-heading hybrid fusion and deterministic overlap reranking; no dense embeddings or clinical validation.",
+                "Local lexical, dense and heading fusion with a literal relevance check."
+                if paths.get("dense") else "Local lexical and heading retrieval; dense evidence unavailable for this answer.",
                 "Canadian nursing educational reference, currency/applicability unassessed; not India-specific clinical guidance.",
             ),
         )
+
+    def _candidates(self, response, query, allowed, found, contexts):
+        result = {}
+        pool = {c.id: c for c in response.context}
+        concepts = set(terms(rewrites(query)[-1]))
+        for unit in response.evidence:
+            span = unit.citation.span
+            packet = self.documents.get(span.document)
+            if (
+                not packet or span.document not in allowed or span.version != packet["version"]
+                or unit.citation.license != "cc_by_4_0"
+            ):
+                continue
+            item = self.narrow(unit, [pool[k] for k in unit.context_ids], query)
+            if item is None:
+                continue
+            span = item.citation.span
+            body = next(pool[k].text[span.start : span.end] for k in item.context_ids
+                        if pool[k].span.section == span.section)
+            result[item.id] = dict(id=item.id, body=body, score=len(concepts & set(terms(body))))
+            found[item.id] = item
+            contexts.update({k: pool[k] for k in item.context_ids})
+        return list(result.values())

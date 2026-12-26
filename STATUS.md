@@ -1,5 +1,24 @@
 # Core status
 
+## Unified local product integration, 2026-12-26
+
+The normal Uvicorn factory and React navigation now serve both clean accounts
+and the isolated sample workflows. Core built and activated 924 persistent
+BGE-small passage vectors from 70 permitted pharmacology chapters. Existing
+lexical resources and historical indexes are preserved. Edge displayed a
+genuine GPT-OSS 20B explanation with two exact citations, reloaded a consented
+conversation, interrupted an urgent message, and opened the doctor case queue
+after TOTP. The existing fictional assignment was reconfirmed using actual
+sample credentials without creating a duplicate. Public discovery fell back
+to official links after HTTP 403 and 504. Local Tesseract recovered 12 of 12
+expected numeric values in the small fixture comparison. LOINC terminology was
+staged separately for review. [Runbook, metrics and limits](docs/PRODUCT_INTEGRATION.md)
+· [Dataset inventory](docs/knowledge/DATASET_INVENTORY.md)
+
+Broad evidence coverage, real discovery listings, unrestricted live dialogue,
+validated clinical features and production readiness remain open. The live
+demonstration cost INR 0. No training, commit or push.
+
 ## Doctor credentials and demo walkthrough, 2026-12-26
 
 Applied the additive clean credential-review migration. Manual review uses NMR

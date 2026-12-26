@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { createMemoryProfile, memoryCategories, memoryHistory, memoryRequest, sessionDenied } from './api/client'
 import type { ChatHistory, ClinicalRecord, MemoryCategory, MemoryView, Session, SessionDenied } from './api/client'
 
-type Props = { session: Session; end: SessionDenied; disabled: boolean; changed: () => void; onView: (view: MemoryView | null) => void; history: ChatHistory }
+type Props = { session: Session; end: SessionDenied; disabled: boolean; changed?: () => void; onView?: (view: MemoryView | null) => void; history?: ChatHistory }
 
 export function ClinicalMemory({ session, end, disabled, changed, onView, history }: Props) {
   const [view, setView] = useState<MemoryView | null>(null)
@@ -24,7 +24,7 @@ export function ClinicalMemory({ session, end, disabled, changed, onView, histor
   const [fields, setFields] = useState<string[]>([])
   const active = useRef<AbortController | null>(null)
   const previous = useRef<string | null>(null)
-  const symptoms = history.intake?.facts.symptoms.value ?? ''
+  const symptoms = history?.intake?.facts.symptoms.value ?? ''
 
   useEffect(() => {
     const controller = new AbortController()
@@ -33,12 +33,12 @@ export function ClinicalMemory({ session, end, disabled, changed, onView, histor
         const next = await memoryRequest(session, `?symptoms=${encodeURIComponent(symptoms)}`, undefined, controller.signal)
         if (controller.signal.aborted) return
         const stamp = next.active ? `${next.active.id}:${next.active.revision}` : 'none'
-        if (previous.current !== null && previous.current !== stamp) { onView(null); changed(); return }
+        if (changed && previous.current !== null && previous.current !== stamp) { onView?.(null); changed(); return }
         previous.current = stamp
-        setView(next); onView(next)
+        setView(next); onView?.(next)
       } catch (failure) {
         if (controller.signal.aborted || sessionDenied(failure, end)) return
-        setView(null); onView(null); setError('Memory could not be loaded. Stored context is withheld until access can be checked.')
+        setView(null); onView?.(null); setError('Memory could not be loaded. Stored context is withheld until access can be checked.')
       }
     }
     void refresh()
@@ -56,10 +56,13 @@ export function ClinicalMemory({ session, end, disabled, changed, onView, histor
     active.current = controller; setBusy(true); setError('')
     try {
       await work(controller.signal)
-      if (!controller.signal.aborted) { onView(null); changed() }
+      if (!controller.signal.aborted) {
+        if (changed) { onView?.(null); changed() }
+        else setView(await memoryRequest(session, '', undefined, controller.signal))
+      }
     } catch (failure) {
       if (!controller.signal.aborted && !sessionDenied(failure, end)) {
-        setView(null); onView(null)
+        setView(null); onView?.(null)
         setError('Memory operation was not confirmed. Refresh and review the profile before trying again; no clinical verification is implied.')
       }
     } finally {
@@ -146,7 +149,7 @@ export function ClinicalMemory({ session, end, disabled, changed, onView, histor
             {view.context.items.map(i => <p key={i.fact.fact_id}>{i.fact.key.replaceAll('_', ' ')}: {i.fact.value} · {i.fact.origin.replaceAll('_', ' ')} · {i.stale ? 'OUTDATED · ' : ''}{i.conflicting ? 'CONFLICT · ' : ''}{i.source_unavailable ? 'SOURCE UNAVAILABLE · ' : ''}Confirmation required</p>)}
             <p>Missing context: {view.context.missing.join(', ') || 'No required category missing'}. {view.context.truncated && 'Context limit reached; omitted information is not assumed absent.'}</p>
           </section>}
-          {history.intake?.status === 'summary' && <section aria-label="Save selected intake facts">
+          {history?.intake?.status === 'summary' && <section aria-label="Save selected intake facts">
             <h3>Choose intake facts to persist</h3>
             {['medical_history', 'allergies', 'medications', 'risk_factors', 'symptoms'].map(f => <label key={f}><input type="checkbox" disabled={blocked} checked={fields.includes(f)} onChange={e => setFields(old => e.target.checked ? [...old, f] : old.filter(v => v !== f))} /> Save {f.replaceAll('_', ' ')}</label>)}
             <button type="button" className="button secondary" disabled={blocked || !fields.length} onClick={() => void perform(signal => memoryRequest(session, '/save-intake', { ...mutation(), conversation_id: history.conversation_id, revision: history.revision, fields }, signal))}>Persist selected intake facts</button>

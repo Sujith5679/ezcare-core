@@ -39,6 +39,35 @@ async def health(request: Request) -> HealthResponse:
     return HealthResponse(auth_mode="local_supabase" if getattr(request.app.state, "local_auth", None) else "unconfigured")
 
 
+@router.get("/readiness")
+async def readiness(request: Request):
+    """Probe the local Auth service and report loaded application resources."""
+    import asyncio
+
+    from fastapi.responses import JSONResponse
+
+    browser_auth = getattr(request.app.state, "local_auth", None)
+    auth_ready = False
+    if browser_auth is not None:
+        try:
+            async with asyncio.timeout(4):
+                response = await browser_auth.service._request("GET", "/auth/v1/settings")
+                auth_ready = response.status_code == 200
+        except (TimeoutError, ServiceError):
+            pass
+    chat = getattr(request.app.state, "chat", None)
+    return JSONResponse(
+        {
+            "authentication": "reachable" if auth_ready else "unavailable",
+            "educational_index": "loaded" if chat and chat.education_enabled else "unavailable",
+            "document_workflow": "enabled" if getattr(request.app.state, "documents", None) else "unavailable",
+            "patient_clinical_execution": False,
+        },
+        status_code=200 if auth_ready else 503,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 def supabase(request: Request) -> Supabase:
     service = getattr(request.app.state, "supabase", None)
     if service is None:

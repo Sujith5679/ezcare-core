@@ -56,7 +56,7 @@ export function ConversationHistory({ session, revision, conversationId, end }: 
       const value = await request<Listing>(path, { method, session, body, signal: c.signal })
       if (!c.signal.aborted) {
         setListing(value); setArchive(null)
-        setNotice(path.endsWith('/save') ? 'Conversation saved to PostgreSQL.' : 'History preference updated.')
+        setNotice(path.endsWith('/save') ? 'Conversation saved.' : 'History preference updated.')
       }
     } catch (e) { if (!c.signal.aborted && !sessionDenied(e, end)) { setError('History changed or could not be saved. Refresh and try again.'); setAttempt(v => v + 1) } }
     finally { if (!c.signal.aborted) setBusy(false); controller.current = null }

@@ -1,5 +1,15 @@
 # Owner downloads and offline import
 
+Check the [current dataset inventory](DATASET_INVENTORY.md) before downloading.
+The owner already supplied the Springer handbook and the LOINC 2.83 archive.
+Review the current holds and missing rights evidence in the inventory. The
+following command stages the pinned LOINC archive for private terminology
+review and processes any valid textbook manifests in the owner inbox.
+
+```powershell
+& '.\.venv\Scripts\python.exe' scripts/audit_product_manual.py --stage-loinc
+```
+
 Free access and reuse rights are separate. Download directly through the approved
 publisher interface only when the source permits the operation. Preserve the exact
 edition, rights notice and source URLs. Keep files in ignored local storage.

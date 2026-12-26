@@ -66,6 +66,7 @@ class Conversations:
         ):
             raise ServiceError(Failure.CHAT_CHANGED)
         turns = []
+        knowledge = getattr(getattr(self.chat, "_supervisor", None), "knowledge", None)
         for turn in current.turns[-32:]:
             safe = turn.reply.kind in {
                 "application_help",
@@ -74,16 +75,32 @@ class Conversations:
                 "capability_unavailable",
                 "emergency",
             }
+            public_summary = None
+            if (
+                getattr(knowledge, "public_education", False)
+                and turn.reply.knowledge is not None
+                and turn.reply.knowledge.answer is not None
+            ):
+                answer = turn.reply.knowledge
+                try:
+                    knowledge.retriever.validate_answer(answer)
+                    statement = answer.answer.statements[0]
+                    citation = next(ref.citation for ref in answer.citations if ref.id == statement.citation_id)
+                    text = f"Educational reference\n{statement.text}\n{citation.attribution}\n{citation.url}\n{citation.license_url}"
+                    if len(text.encode()) <= 800:
+                        public_summary = text
+                except (PermissionError, OSError, StopIteration, ValueError):
+                    pass
             turns.append(
                 {
                     "id": str(turn.turn_id),
                     "user": turn.message,
                     "assistant": turn.reply.message
                     if safe
-                    else "Source-bound content is not retained in chat history. Reopen the authorized source workflow to review current information.",
+                    else public_summary or "Source-bound content is not retained in chat history. Reopen the authorized source workflow to review current information.",
                     "kind": turn.reply.kind,
                     "origin": turn.reply.inference_origin,
-                    "source_content_retained": False,
+                    "source_content_retained": public_summary is not None,
                 }
             )
         return await self.call(

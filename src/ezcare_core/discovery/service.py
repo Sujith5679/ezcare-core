@@ -150,8 +150,10 @@ class DiscoveryAgent:
     enabled = True
     seconds = 27
 
-    def __init__(self, *, permit=None, transport=None, adapters=None):
+    def __init__(self, *, permit=None, transport=None, adapters=None, synthetic_allowed=True, snapshots=None):
         self.transport = PublicTransport(permit, transport=transport)
+        self.synthetic_allowed = synthetic_allowed
+        self.snapshots = snapshots
         self.adapters = (
             adapters
             if adapters is not None
@@ -213,13 +215,15 @@ class DiscoveryAgent:
         except ValueError:
             return Result(
                 status="clarification",
-                mode="offline_synthetic",
+                mode="offline_synthetic" if self.synthetic_allowed else "live_read_only",
                 search_id=uuid4(),
                 expires_at=now + 300,
                 preferences=Preferences(),
                 missing=("valid public location/radius/preferences",),
                 message="Choose a listed public area or valid India-region coordinates, a 0.5–20 km radius, and supported preferences. No external request was made.",
             )
+        if not self.synthetic_allowed:
+            prefs = prefs.model_copy(update={"live": True})
         missing = []
         if not prefs.coordinates():
             missing.append("public search location")
@@ -244,7 +248,11 @@ class DiscoveryAgent:
             )
         q = PublicQuery(*prefs.coordinates(), prefs.radius_km, tuple(sorted(set(prefs.kinds))))
         notices = []
-        if prefs.live:
+        saved = self.snapshots(q) if prefs.live and self.snapshots else []
+        if saved:
+            rows = saved
+            notices.append("Saved public map results. Check the source for current information.")
+        elif prefs.live:
             permit = getattr(self.transport, "permit", None)
             permitted = (
                 self.transport.execution_permitted(q)
@@ -253,8 +261,9 @@ class DiscoveryAgent:
             )
             if not permitted:
                 return Result(
-                    status="gated",
-                    message="Live discovery is closed for this search. Use offline synthetic fixtures or obtain a bounded operator authorization.",
+                    status="unavailable" if self.snapshots else "gated",
+                    message="Provider listings are unavailable for this search. Use the official directories below."
+                    if self.snapshots else "Live discovery is closed for this search. Use offline synthetic fixtures or obtain a bounded operator authorization.",
                     **base,
                 )
             async with self.lock:

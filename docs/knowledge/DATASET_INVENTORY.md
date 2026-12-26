@@ -1,5 +1,56 @@
 # EzCare dataset inventory
 
+## Product integration follow-up, 26 December 2026 IST
+
+**28,088 unique research publications** now reconcile across the current
+journals. The new PMC lease committed 300 pages, advanced the durable cursor
+from page 1,280 to page 1,580, and retained **26** new unique publications
+(20 research articles and six reviews). It closed at the page limit after
+301 requests and 397,153,912 response bytes. The separate Europe PMC batch
+retained **one** additional review. Five Europe PMC full-text requests timed
+out. The research count includes 221 journal guidelines. Textbook chapters,
+institutional guidance, Wikipedia articles, terminology and community records
+have separate counts. [PMC OAI-PMH reuse and access policy](https://pmc.ncbi.nlm.nih.gov/tools/oai/)
+
+The supplementary batch closed after **33 requests** and **1,216,404 bytes**.
+It staged **seven** community educational items across the three approved
+sites and **21** structured references (15 laboratory, four medication and
+two disease terminology). It retained **zero** textbook chapters. Publisher
+requests encountered HTTP 403, HTTP 504 and robots holds. Eighteen community
+questions or answers were held for unavailable exact revision licenses.
+Community items remain outside authoritative evidence and all supplementary
+collections remain outside the active chatbot index.
+
+The current reconciliation measured **36,932,210,793 logical bytes (36.93 GB)**
+across `data/datasets`, `data/corpus`, `data/registry`, `data/reports`, the
+manual inbox, the initial pre-V0.7 acquisition and two continuations, both
+new acquisition scopes, and the product index and terminology staging. The
+figure excludes model caches, database volumes and separate evaluation work.
+
+The owner inbox now contains **eight** non-Wikipedia files, seven books and
+one terminology ZIP. The audit found no exact textbook import manifests.
+The Springer handbook is readable (644 pages, 28,542,290 bytes). The LOINC
+archive is readable (92,815,327 bytes, 95 members, 1,063,582,650 bytes declared
+uncompressed). The two files add **121,357,617 raw bytes** to the December 25
+manual-inbox baseline. Their original paths and hashes are recorded in the
+ignored product manual inventory. Historical Wikipedia is still **55,245**
+unique entries with **82** manually linked exact revisions. It was reused
+without downloading or activating it.
+
+The LOINC 2.83 importer inspected **112,405** Group 1 rows and staged **62,138**
+distinct active laboratory code/name records. The importer held **7,355** rows
+with third-party notices or links and skipped **42,912** outside the chosen
+scope. Output preserves the exact official identifier/display name pairs,
+release, archive and license hashes. This is private terminology staging.
+Generative RAG, evaluation, fine-tuning, redistribution and external provider
+sharing are held separately. The source license requires attribution, identity
+preservation and attention to item-level third-party terms. [LOINC license](https://loinc.org/kb/license)
+
+The separately activated product index covers **70** previously acquired
+pharmacology chapters with **924** vectors. The index adds **4,337,664 bytes**.
+Its source and model authorization is educational and applies only to that
+generation. [Build and execution results](../PRODUCT_INTEGRATION.md)
+
 Read-only workspace snapshot, **25 December 2026, IST**. Core was at
 `7483b8f`. The Model workspace contains preparation code and documentation,
 with no initial Git revision. Paths in this report are relative to
@@ -184,8 +235,8 @@ inferred from normalized state, a license label, or the existence of an index.
 | TRU Human Anatomy and Physiology I | No owner catalogue or chapter files found. | Save the [edition catalogue](https://human-anatomy-i.pressbooks.tru.ca/) and [tissues](https://human-anatomy-i.pressbooks.tru.ca/chapter/unit-6-tissue-structure-and-functions/) or [homeostasis](https://human-anatomy-i.pressbooks.tru.ca/chapter/unit-8-homeostasis/) chapter HTML under `tru-ap-i/<chapter>/`, with a manifest per chapter. |
 | TRU Human Anatomy and Physiology II | No owner catalogue or chapter files found. | Save the [edition catalogue](https://human-anatomy-ii.pressbooks.tru.ca/) and [development](https://human-anatomy-ii.pressbooks.tru.ca/chapter/unit-3-reproduction-and-development/) or [blood](https://human-anatomy-ii.pressbooks.tru.ca/chapter/unit-7-blood/) chapter HTML under `tru-ap-ii/<chapter>/`, with a manifest per chapter. |
 | Introduction to Pathophysiology (Diehl-Jones) | No corresponding owner file found. | Save the [catalogue](https://pressbooks.pub/wdjones/) and [cell and tissue adaptation](https://pressbooks.pub/wdjones/chapter/chapter-two-cell-and-tissue-adaptation-injury-and-death/) or [cancer](https://pressbooks.pub/wdjones/chapter/chapter-four-cancer/) chapter HTML under `wdjones/<chapter>/`, with its manifest. |
-| Handbook of Children and Screens | No owner PDF or catalogue found. | Candidate `pediatrics/children-and-screens/book.pdf` from the [publisher PDF](https://link.springer.com/content/pdf/10.1007/978-3-031-69362-5.pdf) and `catalogue.html` from the [edition page](https://link.springer.com/book/10.1007/978-3-031-69362-5). Requires chapter-level review and a supported PDF import scope. |
-| LOINC release | No release ZIP or code-pilot receipt found. | Optional `terminology/loinc-2.83/Loinc_2.83.zip` and exact license record, subject to owner acceptance and edition confirmation. [Publisher download page](https://loinc.org/downloads) |
+| Handbook of Children and Screens | `9783031693625.pdf` is present at the inbox root. | Save the [edition catalogue](https://link.springer.com/book/10.1007/978-3-031-69362-5) and a manifest linking the existing source file. Chapter-level rights and PDF import review remain required. |
+| LOINC release | `Loinc_2.83.zip` and its embedded license are present at the inbox root. Exact Group 1 pairs were staged locally. | Further application or model use requires operation-specific review. [Publisher download page](https://loinc.org/downloads) |
 | India NLEM and guideline targets | Older retained NHM, NCVBDC and WHO items are already inventoried. No new manual NLEM or ICMR workflow PDF found. | For permitted use, pin `india/nlem-2022/reportnlem2022.pdf` and exact rights evidence. Keep the ICMR paediatric and extrapulmonary TB workflow and other NHM proposals link-only until current item rights are reviewed. [NLEM PDF](https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadPublic_NoticesFiles/reportnlem2022.pdf) · [ICMR workflows](https://www.icmr.gov.in/downloadable-books) · [NHM](https://nhm.gov.in/) |
 | OpenStax Anatomy and Physiology 2e | No exact current publisher edition pinned in the owner inbox. | Exact current edition and written downstream AI permission where required. Earlier edition labels and related adaptations do not resolve the current OpenStax terms. [Publisher edition](https://openstax.org/books/anatomy-and-physiology-2e/pages/index) |
 | PMC cloud and Europe PMC bulk | Historical and checkpoint holdings above. No new cloud inventory or approved separate bulk mirror found in this scope. | Select and approve exact release inventory and per-article metadata/JATS bodies, or continue the checkpoint path if authorized and accepted. Preserve version, license and source hashes. No fixed new object keys are specified in the manual plan. [PMC cloud](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/) · [Europe PMC exports](https://europepmc.org/downloads) |

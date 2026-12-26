@@ -31,6 +31,12 @@ role. Change an existing password under **Account security**. Clinical services
 and real patient records are disabled.
 [Setup, existing passwordless accounts and role approval](docs/CLEAN_APPLICATION_SETUP.md).
 
+The activated local education index supports cited questions such as “What is
+drug absorption?” in the same Chat. Index preparation is an owner operation
+that runs independently of application startup. Clinical workflows use the
+isolated sample-data profile with the same frontend, backend and login page.
+[Knowledge preparation and verification](docs/PRODUCT_INTEGRATION.md).
+
 ### Doctor review and demo accounts
 
 The clean application uses administrator-assisted registry and identity review

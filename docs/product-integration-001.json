@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "product-integration-001",
+  "cost_inr": 0,
+  "core_revision": "830c5275ae87d7ccbf335a03bcddd050ff36a4b0",
+  "acquisition": {
+    "pmc_checkpoint": "1a95814754b2f1fbb33eea0a98da9ff6c3adde8fd213ef1c5d1a9dc1322219d6",
+    "supplementary_manifest": "docs/knowledge/data-expansion-001.json",
+    "supplementary_file_sha256": "83ac9caad270ecfba07658b85e487be56a448c61b1bd2ef252516c66b0b694b2",
+    "no_wikipedia_download": true
+  },
+  "knowledge": {
+    "staging_generation": "4975a4fe5cd94a2b06191cd7cd24936ae776c14b17fde5d115bd8fb70dbe29b5",
+    "index_sha256": "b2576ae532c20b4935d9708ab76b0158372c84f58816f54903c966cc045e8171",
+    "book": "bc-pharmacology-ca-2023",
+    "max_passage_embeddings": 957,
+    "max_seconds": 3600,
+    "max_output_bytes": 33554432,
+    "batch_size": 8,
+    "cpu_threads": 4,
+    "max_local_queries": 80,
+    "max_query_embeddings": 40,
+    "model": "bge_small",
+    "historical_mutations": false,
+    "activation": "local authenticated educational pharmacology only; no clinical decision-making or source promotion"
+  },
+  "live": {
+    "model": "openai/gpt-oss-20b",
+    "max_calls": 12,
+    "input_reservation_units": 98304,
+    "output_reservation_tokens": 12288,
+    "max_input_per_call": 16384,
+    "max_output_per_call": 1024,
+    "min_interval_seconds": 7,
+    "timeout_seconds": 10,
+    "duration_seconds": 1800,
+    "tasks": [
+      "grounded_explain",
+      "grounded_verify"
+    ],
+    "source_sharing": "Only the pinned CC BY edition and server-defined educational topic labels. No user text, patient data, history, or identifiers.",
+    "free_only": true,
+    "retries": 0
+  },
+  "discovery": {
+    "requests": [
+      "https://health.delhi.gov.in/robots.txt",
+      "https://health.delhi.gov.in/health/delhi-govt-hospital-0",
+      "https://overpass.private.coffee/api/status",
+      "https://overpass.private.coffee/api/interpreter"
+    ],
+    "max_requests": 4,
+    "max_bytes": 8388608,
+    "duration_seconds": 120,
+    "scope": "Only hospitals within 3 km of 28.6315,77.2167; no medical or user information.",
+    "retries": 0,
+    "redirects": false
+  }
+}

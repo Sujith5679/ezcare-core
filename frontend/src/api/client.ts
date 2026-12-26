@@ -404,6 +404,8 @@ export async function memoryHistory(session: Session, fact: string, profile: Mem
 async function chatRequest(path: string, options: RequestOptions): Promise<ChatHistory> {
   const history = await request<ChatHistory>(path, { ...options, timeoutMs: 70_000 })
   const medicalPermitted = sessionIsStaff(options.session) && history?.medical_tools_enabled !== false
+  const educationalPermitted = (options.session?.account.role === 'patient' || sessionIsStaff(options.session)) && options.session?.education_enabled === true && history?.knowledge_origin === 'permitted_sources'
+  const patientSample = options.session?.account.role === 'patient' && options.session.test_workflows === true && history?.synthetic_intake_enabled === true
   const intakePermitted = medicalPermitted || options.session?.account.role === 'patient' && history?.synthetic_intake_enabled === true
   if (!history || typeof history.conversation_id !== 'string' || !Number.isSafeInteger(history.revision) ||
       (history.drafts_enabled === true && !sessionIsDoctor(options.session)) ||
@@ -417,8 +419,8 @@ async function chatRequest(path: string, options: RequestOptions): Promise<ChatH
         (turn.reply.kind === 'clinical_draft' ? sessionIsDoctor(options.session) && validDraftOutcome(turn.reply.draft!) : !turn.reply.draft) &&
         (turn.reply.kind === 'triage' ? medicalPermitted && validTriage(turn.reply.triage!) : !turn.reply.triage) &&
         (turn.reply.kind === 'intake' ? intakePermitted && validIntake(turn.reply.intake!) : !turn.reply.intake) &&
-        (turn.reply.kind === 'medical_knowledge' ? medicalPermitted && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge) &&
-        (turn.reply.kind === 'medication' ? medicalPermitted && validMedication(turn.reply.medication!) : !turn.reply.medication) &&
+        (turn.reply.kind === 'medical_knowledge' ? (medicalPermitted || educationalPermitted) && validKnowledge(turn.reply.knowledge!) : !turn.reply.knowledge) &&
+        (turn.reply.kind === 'medication' ? (medicalPermitted || patientSample) && validMedication(turn.reply.medication!) : !turn.reply.medication) &&
         (turn.reply.kind === 'report' ? medicalPermitted && validReport(turn.reply.report!) : !turn.reply.report))) {
     throw new ApiError(502)
   }

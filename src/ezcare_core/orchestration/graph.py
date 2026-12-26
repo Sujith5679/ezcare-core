@@ -143,7 +143,7 @@ def build_graph(self, ai):
                 kind="medical_knowledge",
                 intent=ChatIntent.MEDICAL_KNOWLEDGE,
                 message=(
-                    "Source-attributed experimental evidence."
+                    "General medical education with source citations."
                     if result.answer
                     else result.emergency_message
                     or (

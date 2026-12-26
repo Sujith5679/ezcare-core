@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import os
 import random
 import statistics
 import subprocess
@@ -100,9 +101,14 @@ def main():
     p.add_argument("--label", default="baseline")
     p.add_argument("--repeats", type=int, default=2, choices=(1, 2, 3))
     p.add_argument("--baseline-revision", action="store_true")
+    p.add_argument("--windows", action="store_true", help="Compare the existing Windows extraction adapter")
     args = p.parse_args()
     if not args.label.replace("-", "").isalnum():
         p.error("Simple report label required")
+    if args.windows and (os.name != "nt" or args.baseline_revision):
+        p.error("The current Windows adapter is available only on Windows.")
+    if args.windows:
+        os.environ["EZCARE_OCR_ENGINE"] = "windows"
     engine = TesseractOCR
     if args.baseline_revision:
         baseline = subprocess.run(
@@ -128,8 +134,13 @@ def main():
         for repeat in range(args.repeats):
             tick = time.perf_counter()
             try:
-                with Image.open(path) as image:
-                    page = Page.model_validate(engine(language).image(image, 1, temp_parent=HOME))
+                if args.windows:
+                    from ezcare_core.documents.worker import native
+
+                    page = Page.model_validate(native(path, "image")[0])
+                else:
+                    with Image.open(path) as image:
+                        page = Page.model_validate(engine(language).image(image, 1, temp_parent=HOME))
                 text = normalized("\n".join(line.text for line in page.lines))
                 target = normalized(truth)
                 findings = fields(Extraction(sha256="synthetic:phase-f", pages=(page,)))[0]
@@ -182,7 +193,7 @@ def main():
     completed = [r for r in rows if r["status"] == "completed"]
     result = {
         "synthetic_original_fixtures": True,
-        "engine": "local_tesseract",
+        "engine": "windows_ocr" if args.windows else "local_tesseract",
         "conditions": "Windows CPU, one OCR thread, serial calls; two-column truth follows column order",
         "latency": measurements([r["latency_ms"] for r in completed]),
         "failures": len(rows) - len(completed),
@@ -190,7 +201,7 @@ def main():
         "rows": rows,
         "confidence_calibrated": False,
         "clinical_validation": False,
-        "implementation": "phase_e_42f12a7" if args.baseline_revision else "phase_f_current",
+        "implementation": "windows_current" if args.windows else "phase_e_42f12a7" if args.baseline_revision else "phase_f_current",
         "limits": "Small printed synthetic set; no representative handwritten prescription or independent clinical judgments. Paddle runtime is not installed.",
     }
     (HOME / (args.label + ".json")).write_text(

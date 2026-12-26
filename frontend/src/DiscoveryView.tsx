@@ -5,14 +5,14 @@ const places = [['connaught_place', 'Connaught Place, New Delhi'], ['delhi', 'Ne
 const specialties = ['general_medicine', 'cardiology', 'dermatology', 'paediatrics', 'orthopaedics', 'ophthalmology', 'dentistry']
 const languages = ['en', 'hi', 'ta', 'te', 'bn', 'mr', 'kn', 'ml', 'gu', 'pa']
 
-export function DiscoveryControls({ previous, disabled, send }: { previous?: DiscoveryResult | null; disabled: boolean; send: (command: DiscoveryCommand) => void }) {
+export function DiscoveryControls({ previous, disabled, send, sampleSearch = true, preferPublic = false }: { previous?: DiscoveryResult | null; disabled: boolean; send: (command: DiscoveryCommand) => void; sampleSearch?: boolean; preferPublic?: boolean }) {
   const initial = previous?.preferences
   const [place, setPlace] = useState(initial?.place ?? (initial?.latitude != null ? 'coordinates' : ''))
   const [latitude, setLatitude] = useState(String(initial?.latitude ?? '')), [longitude, setLongitude] = useState(String(initial?.longitude ?? ''))
   const [kinds, setKinds] = useState<DiscoveryPreferences['kinds']>(initial?.kinds ?? ['hospital'])
   const [radius, setRadius] = useState(initial?.radius_km ?? 3), [specialty, setSpecialty] = useState(initial?.specialty ?? ''), [language, setLanguage] = useState(initial?.language ?? '')
   const [budget, setBudget] = useState(initial?.budget_inr == null ? '' : String(initial.budget_inr)), [access, setAccess] = useState(initial?.wheelchair === true)
-  const [live, setLive] = useState(initial?.live ?? false), [preferred, setPreferred] = useState(initial?.preferred_id ?? '')
+  const [live, setLive] = useState(initial?.live ?? (preferPublic || !sampleSearch)), [preferred, setPreferred] = useState(initial?.preferred_id ?? '')
   return <section className="discovery-controls" aria-label="Public healthcare discovery preferences"><h2>Find hospitals, clinics or doctor/practice listings</h2>
     <p>Read-only discovery. Choose a public search area; no automatic location access. Keep medical information and personal addresses out of search. Optional preferences are matched locally. Fees, credentials and availability may be unknown.</p>
     <form onSubmit={e => { e.preventDefault(); send({ action: 'search', preferences: { place: place === 'coordinates' ? null : place, latitude: place === 'coordinates' ? Number(latitude) : null, longitude: place === 'coordinates' ? Number(longitude) : null, kinds, radius_km: radius, specialty: specialty || null, language: language || null, budget_inr: budget === '' ? null : Number(budget), wheelchair: access ? true : null, preferred_id: preferred || null, live } }) }}>
@@ -26,7 +26,7 @@ export function DiscoveryControls({ previous, disabled, send }: { previous?: Dis
         <label>Maximum consultation fee (INR)<input aria-label="Discovery budget INR" type="number" min="0" max="100000" value={budget} onChange={e => setBudget(e.target.value)} /></label>
         <label><input type="checkbox" checked={access} onChange={e => setAccess(e.target.checked)} />Prefer reported wheelchair access</label>
         {!!previous?.cards.some(c => c.listing.kind === 'doctor') && <label>Preferred doctor/practice<select aria-label="Preferred discovery doctor" value={preferred} onChange={e => setPreferred(e.target.value)}><option value="">No preference</option>{previous.cards.filter(c => c.listing.kind === 'doctor').map(c => <option key={c.listing.id} value={c.listing.id}>{c.listing.name}</option>)}</select></label>}
-        <label><input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} />Request live read-only discovery (requires separate bounded operator authorization)</label>
+        {sampleSearch && <label><input type="checkbox" checked={!live} onChange={e => setLive(!e.target.checked)} />Use simulated listings</label>}
         <button type="submit" className="button secondary" disabled={!kinds.length}>Search with these preferences</button>
       </fieldset>
     </form>
@@ -37,7 +37,7 @@ export function DiscoveryAnswer({ value, disabled, select }: { value: DiscoveryR
   const [expired, setExpired] = useState(() => value.expires_at * 1000 <= Date.now())
   useEffect(() => { const t = setTimeout(() => setExpired(true), Math.max(0, value.expires_at * 1000 - Date.now())); return () => clearTimeout(t) }, [value.expires_at])
   return <section className="discovery-answer" aria-label="Sourced healthcare discovery results">
-    <h3>{value.mode === 'offline_synthetic' ? 'OFFLINE SYNTHETIC RESULTS — not real providers' : 'Live read-only public listings — confirm current details'}</h3>
+    <h3>{value.mode === 'offline_synthetic' ? 'Simulated listings' : 'Public directory search'}</h3>
     {value.notices.map((n, i) => <p key={i}>{n}</p>)}
     {value.missing.length > 0 && <p>Missing: {value.missing.join(', ')}</p>}
     {expired && <p role="status">Search expired. Search again before selecting an option.</p>}

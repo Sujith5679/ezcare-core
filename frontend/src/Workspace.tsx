@@ -10,6 +10,8 @@ import { MonitoringPanel } from './Monitoring'
 import { AdminOperations } from './features/admin/Operations'
 import { SourcePackets } from './features/care/SourcePackets'
 import { CredentialQueue, DoctorCredential } from './features/auth/DoctorCredentials'
+import { ClinicalMemory } from './ClinicalMemory'
+import { DocumentAttachment } from './DocumentAttachment'
 
 const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin', caregiver: 'Caregiver' }
 
@@ -19,6 +21,7 @@ const patientSections = {
   '/appointments': ['Appointments', 'Appointment booking and scheduling are unavailable.'],
   '/assigned-doctor': ['Assigned doctor', 'Doctor assignment is unavailable.'],
   '/care-plans': ['Care plans and reminders', 'Care plans and reminders are unavailable.'],
+  '/notifications': ['Notifications', 'There are no available care notifications.'],
 } as const
 const doctorSections = {
   '/assignments': ['Patient assignments', 'Patient assignment is unavailable.'],
@@ -65,14 +68,18 @@ export function PrivilegedWorkspace({ role, go, path, session, end }: { role: 'd
   const doctor = role === 'doctor'
   if (session.product_mode) {
     const selected = doctorSections[path as keyof typeof doctorSections]
+    const cases = doctor && session.care_enabled && (!selected || ['/assignments', '/consultations', '/patient-records', '/review', '/professional-profile'].includes(path))
+    const monitoring = doctor && session.monitoring_enabled && (!selected || path === '/alerts')
     return <WorkspaceLayout role={role} path={path} go={go} product passwordAuth={session.password_auth}>
       <section className="workspace-welcome">
         <h1>{doctor && selected ? selected[0] : `${roleLabels[role]} dashboard`}</h1>
-        <p>{doctor && selected ? selected[1] : 'Your approved role and authenticator are active for this session.'}</p>
+        <p>{cases ? 'Review the cases shared with you and manage consultations.' : monitoring ? 'Review authorized follow-ups and progress alerts.' : doctor && selected ? selected[1] : 'Your approved role and authenticator are active for this session.'}</p>
       </section>
       {doctor && !selected && <section className="panel workspace-panel"><h2>Professional profile</h2><p>Check your application access and credential-verification status.</p><Link to="/professional-profile" go={go} className="button secondary">View status</Link></section>}
-      {doctor && path === '/professional-profile' && <DoctorCredential session={session} />}
-      {!doctor && session.operational_admin_enabled && <><CredentialQueue session={session} /><AdminOperations session={session} end={end} /></>}
+      {doctor && path === '/professional-profile' && !session.test_workflows && <DoctorCredential session={session} />}
+      {cases && <>{session.retained_sources_enabled && <SourcePackets session={session} end={end} />}<CarePanel session={session} end={end} /></>}
+      {monitoring && <MonitoringPanel session={session} end={end} />}
+      {!doctor && session.operational_admin_enabled && <>{session.test_workflows && session.care_enabled ? <CarePanel session={session} end={end} /> : <CredentialQueue session={session} />}<AdminOperations session={session} end={end} /></>}
     </WorkspaceLayout>
   }
   return <WorkspaceLayout role={role} path="/workspace" go={go} passwordAuth={session.password_auth}>
@@ -119,9 +126,15 @@ export function PatientWorkspace({ session, path, go, end, family }: {
   let view: ReactNode
   const selected = patientSections[path as keyof typeof patientSections]
   if (session.product_mode && selected) {
-    view = <section className="panel workspace-panel"><h1>{selected[0]}</h1><p>{selected[1]}</p></section>
+    const content = path === '/assigned-doctor' && session.care_enabled ? <CarePanel session={session} end={end} />
+      : path === '/appointments' && session.appointments_enabled ? <Appointments session={session} end={end} disabled={false} />
+      : ['/care-plans', '/notifications'].includes(path) && session.monitoring_enabled ? <MonitoringPanel session={session} end={end} />
+      : path === '/medical-history' && session.test_workflows ? <ClinicalMemory session={session} end={end} disabled={false} />
+      : path === '/reports' && session.test_workflows ? <><DocumentAttachment session={session} end={end} ready={() => {}} removed={() => {}} disabled={false} transcriptionOnly /><p>Open your assigned case to see any released simulated prescription.</p><Link to="/assigned-doctor" go={go} className="text-link">Open assigned case <Arrow /></Link></>
+      : <p>{selected[1]}</p>
+    view = <section className="panel workspace-panel"><h1>{selected[0]}</h1>{content}</section>
   } else if (session.product_mode && path === '/family') {
-    view = family
+    view = session.test_workflows ? <><h1>Family profiles</h1>{family}</> : family
   } else if (session.product_mode && path === '/consent') {
     view = <section className="panel workspace-panel">
       <h1>Privacy and consent</h1>
@@ -144,7 +157,8 @@ export function PatientWorkspace({ session, path, go, end, family }: {
       <section className="workspace-welcome">
         <p className="eyebrow">Patient workspace</p>
         <h1>{profile ? `Welcome, ${profile.display_name}` : 'Your health workspace'}</h1>
-        <p>Manage your profile and privacy settings, or open Chat for account help.</p>
+        <p>{profile ? 'Manage your appointments, conversations and privacy settings.' : 'Set up your profile and choose how your information is stored.'}</p>
+        {!profile && <Link to="/profile" go={go} className="button secondary">Set up profile <Arrow /></Link>}
         <Link to="/chat" go={go} className="button primary"><Icon shape="chat" />Open EzCare chat</Link>
       </section>
       <div className="workspace-cards">
@@ -160,7 +174,7 @@ export function PatientWorkspace({ session, path, go, end, family }: {
         </section>
       </div>
       {session.care_enabled && <WorkflowSection title="My care team" description="Doctor selection, case status and consultation"><CarePanel session={session} end={end} /></WorkflowSection>}
-      {session.appointments_enabled && <WorkflowSection title="My appointments" description="Upcoming and past sandbox bookings"><Appointments session={session} end={end} disabled={false} /></WorkflowSection>}
+      {session.appointments_enabled && <WorkflowSection title="My appointments" description="Upcoming and past simulated bookings"><Appointments session={session} end={end} disabled={false} /></WorkflowSection>}
       {session.monitoring_enabled && <WorkflowSection title="Recovery & follow-ups" description="Your plans, reminders and reported progress"><MonitoringPanel session={session} end={end} /></WorkflowSection>}
       {session.product_preview && <WorkflowSection title="Medical reports and records" description="No reports or records yet"><p>Report uploads and clinical record entry are currently unavailable in this preview.</p></WorkflowSection>}
     </>

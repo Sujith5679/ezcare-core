@@ -56,7 +56,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
   const [path, setPath] = useState(() => window.location.pathname)
   const [rawSession, setSession] = useState<Session | null>(null)
   const session = useMemo(() => {
-    if (!rawSession || development || rawSession.test_workflows) return rawSession
+    if (!rawSession || development || rawSession.product_mode || rawSession.test_workflows) return rawSession
     return { ...rawSession, product_mode: true, care_enabled: false, appointments_enabled: false, monitoring_enabled: false, retained_sources_enabled: false }
   }, [rawSession, development])
   const [challengeEmail, setChallengeEmail] = useState('')
@@ -166,7 +166,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
     : view === '/chat'
     ? <PatientChat key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} go={navigate} end={end} />
     : session.account.role === 'patient'
-      ? <PatientWorkspace key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} family={<FamilyProfiles session={session} changed={setSession} end={end} />} />
+      ? <PatientWorkspace key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} family={session.test_workflows ? <Family session={session} changed={setSession}><></></Family> : <FamilyProfiles session={session} changed={setSession} end={end} />} />
       : session.account.role === 'caregiver'
         ? <div className="page-width"><h2>Application tools</h2><p>Only explicitly granted patient-safe information is shown above.</p><Link to="/chat" go={navigate} className="button secondary">Open application chat</Link></div>
         : <PrivilegedWorkspace role={session.account.role} path={view} go={navigate} session={session} end={end} />)
@@ -176,7 +176,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
     <header className="site-header">
       <div className="page-width header-inner">
         <Link to={session ? '/workspace' : '/'} go={navigate} className="brand"><Icon shape="mark" />EzCare<span className="sr-only"> home</span></Link>
-        {(development || session?.test_workflows) && <span className="sandbox"><span aria-hidden="true" />{development ? 'Sandbox mode' : 'Simulated workflows'}</span>}
+        {development && <span className="sandbox"><span aria-hidden="true" />Sandbox mode</span>}
         <nav aria-label="Main navigation" className="header-nav">
           <EmergencyHelp development={development} />
           {session ? <button className="button secondary" onClick={() => void logout()}>Sign out</button> : <>
@@ -188,7 +188,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
     </header>
     <main id="main" tabIndex={-1} ref={main} className="main-content">
       {view === '/privacy' ? <Privacy go={navigate} />
-        : session ? session.family_enabled && !session.product_mode ? <Family session={session} changed={setSession}>{workspace}</Family> : workspace
+        : session ? session.family_enabled && (!session.product_mode || session.account.role === 'caregiver' || session.test_workflows && session.account.role === 'patient' && view === '/chat') ? <Family session={session} changed={setSession} visible={!session.product_mode || session.account.role === 'caregiver'}>{workspace}</Family> : workspace
         : view === '/' ? <Landing go={navigate} development={development} />
         : development && view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />
         : localAuth || !development ? <LocalAuth key={`${view}:${otpAuth}`} notice={notice} complete={startSession} doctorRegistration={view === '/register/doctor'} register={view === '/register'} recovery={view === '/recover'} otp={otpAuth} go={navigate} /> : <SignIn notice={notice} onSent={startVerification} onStaff={startSession} />}

@@ -105,14 +105,27 @@ $env:VITE_API_BASE_URL = 'http://127.0.0.1:8001'
 npm.cmd run dev -- --port 5174 --bypass-lock
 ```
 
-Open **http://127.0.0.1:5174**. Use separate browser contexts for patient and doctor sign-in.
+Open **http://127.0.0.1:5174** if running both environments concurrently. For
+one local application URL, stop the clean API and use port **8000** with
+`EZCARE_LOCAL_ENVIRONMENT=test`. Use the standard frontend command and open
+**http://127.0.0.1:5173**. Both accounts use that same sign-in page. Use
+separate browser contexts when exploring both roles at once.
 
 For a temporary password-only walkthrough, set `$env:EZCARE_TEST_DOCTOR_SKIP_CODE = '1'` in the **test API** terminal before starting Uvicorn. On port 5174, the server uses the existing demo authenticator after the correct Demo Doctor password. Supabase still checks the factor. This option affects only that pre-provisioned fictional account and ends when the test API restarts without the variable. Remove it with `Remove-Item Env:EZCARE_TEST_DOCTOR_SKIP_CODE` before restarting to require manual codes again.
 
-1. As patient, open **Family profiles**, select your own profile and permit storage. In **Chat**, try account help, enable conversation history or ask about the fictional medication `DEMO-Luma`. Use only the generated sample files for report upload. Image OCR needs the existing local OCR dependencies.
+1. As patient, open **Family profiles**, select your own profile and permit storage. In **Chat**, ask “What is drug absorption?” when the knowledge index is prepared, enable conversation history, or ask about the fictional medication `DEMO-Luma`. Open **Reports and prescriptions** to use the generated sample files. Image OCR needs the existing local OCR dependencies.
 2. Open the offered case in **Overview**, choose **Demo Doctor** and confirm sharing. After a fresh login or API restart, the doctor opens the retained intake in **Chat** and the patient reconfirms the exact assignment in **Overview**. The case can expire and be regenerated with the setup command.
 3. As doctor, open the assigned synthetic case. Review evidence and uncertainty, modify or reject the draft, or request clarification. Simulated approval remains bound to the exact revision. The patient can reply in their workspace or enter the consultation when offered.
 4. Explore fictional appointment availability and the monitoring tools. Follow-ups and alerts require a valid simulated care target and consent. Every clinical action is simulated. The demo doctor has no NMC verification.
+
+## Local knowledge and inference
+
+The API opens the verified active generation when present. It starts normally
+when that resource is missing or invalid. Use the independent preparation
+command in the [product integration runbook](PRODUCT_INTEGRATION.md). Genuine
+Groq requests require a current bounded authorization and a free-only account.
+The existing ignored Gateway `.env` supplies `GROQ_API_KEY`, or the backend can
+read that variable from its process environment.
 
 ## Optional email-code mode
 

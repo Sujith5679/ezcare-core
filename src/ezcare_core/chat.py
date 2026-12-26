@@ -124,7 +124,11 @@ class Supervisor:
             and not wants_monitoring
             and self.discovery is not None
             and self.discovery.enabled
-            and (discovery_command is not None or self.discovery.routes(text, discovery_state))
+            and (
+                discovery_command is not None
+                or ChatIntent.APPLICATION_ASSISTANCE not in state["cues"]
+                and self.discovery.routes(text, discovery_state)
+            )
             and intake_action is None
             and document_id is None
         )
@@ -246,10 +250,12 @@ class Supervisor:
             and not wants_discovery
             and not wants_intake
             and intake_action not in {"triage", "draft"}
-            and medical_allowed
+            and caller is not None
+            and (medical_allowed or getattr(self.knowledge, "public_education", False))
             and self.knowledge is not None
             and self.knowledge.settings.enabled
         ):
+            education = getattr(self.knowledge, "public_education", False)
             normalized = unicodedata.normalize("NFKC", text).casefold()
             matches = [
                 t
@@ -282,7 +288,11 @@ class Supervisor:
                     break
                 if topic is not None:
                     text = f"About {topic.aliases[0]}: {text}"
-            if topic is not None:
+            if education:
+                query = self.knowledge.educational_question(text)
+                if query:
+                    state.update(medical_question=query, medical_topic=topic.id if topic else None)
+            elif topic is not None:
                 state.update(medical_question=text, medical_topic=topic.id)
         try:
             with tracing_context(enabled=False, parent=False):
@@ -359,11 +369,16 @@ class ChatService:
         documents = getattr(self._supervisor, "documents", None)
         intake = getattr(self._supervisor, "intake", None)
         return bool(
-            (agent is not None and agent.settings.enabled)
+            (agent is not None and agent.settings.enabled and not getattr(agent, "public_education", False))
             or (medication is not None and medication.enabled)
             or (documents is not None and documents.enabled)
             or (intake is not None and intake.enabled)
         )
+
+    @property
+    def education_enabled(self) -> bool:
+        agent = self._supervisor.knowledge
+        return bool(agent and getattr(agent, "public_education", False))
 
     @staticmethod
     def _key(caller: Caller) -> SessionKey:
@@ -692,8 +707,9 @@ class ChatService:
                 if reply.knowledge and reply.knowledge.answer
                 else None
             )
-            if reference_permit is not None:
-                lease = int(reference_permit.check()["expires"])
+            reference_expiry = reference_permit.check().get("expires") if reference_permit is not None else None
+            if reference_expiry is not None:
+                lease = int(reference_expiry)
                 if lease < conversation.expires_at:
                     conversation.expires_at = lease
                     conversation.timer.cancel()

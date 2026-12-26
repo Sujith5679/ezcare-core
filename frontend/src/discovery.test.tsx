@@ -22,7 +22,7 @@ it('submits explicit public search preferences with live access off by default',
 it('shows synthetic sources and unknowns and binds explicit selection to the result hash', () => {
   const select = vi.fn()
   render(<DiscoveryAnswer value={result} disabled={false} select={select} />)
-  expect(screen.getByText(/not real providers/)).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Simulated listings' })).toBeTruthy()
   expect(screen.getByText(/Consultation fee: Unknown/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'EzCare synthetic fixture' }).getAttribute('referrerpolicy')).toBe('no-referrer')
   fireEvent.click(screen.getByRole('button', { name: 'Select preferred option 1' }))

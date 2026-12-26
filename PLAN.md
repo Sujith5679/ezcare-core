@@ -1,5 +1,18 @@
 # Core development plan
 
+## Unified local product integration
+
+Use the ordinary FastAPI and React launch for clean and isolated sample stores.
+Keep simulated case review, OCR, scheduling and monitoring within the sample
+profile. Verify Supabase sign-in, consented chat persistence, doctor TOTP and
+emergency interruption. Build a separate resumable BGE-small generation from
+the owner-approved pharmacology subset of the Phase A lexical index. Use the
+existing E5 protocol and Gateway with fixed educational topics, exact citations,
+provider sharing limits and an offline path. Reconcile committed acquisition
+counts and keep other source families outside application retrieval pending
+approval. Preserve the Constitution, history and all deferred improvements.
+[Runbook and evaluation](docs/PRODUCT_INTEGRATION.md)
+
 ## Doctor credential review and isolated demo
 
 Use the published NMC registry pages for administrator-assisted matching and

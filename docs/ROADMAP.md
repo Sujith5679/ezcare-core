@@ -1,6 +1,14 @@
 # EzCare — Development Roadmap
 **Version:** 1.1 draft | **Updated:** 2026-12-22
 
+## Unified local product integration
+
+Clean and sample accounts use the same role-based interface and Uvicorn entry
+point. The first approved product index covers educational pharmacology.
+Broader authority coverage, provider permissions, clinical evaluation and
+deployment remain separate gates. Existing milestone numbering still applies.
+[Scope, results and remaining work](PRODUCT_INTEGRATION.md)
+
 ## Pre-V0.7 data completion and product cleanup
 
 This work follows Phase F. The clean and separate test installations, genuine

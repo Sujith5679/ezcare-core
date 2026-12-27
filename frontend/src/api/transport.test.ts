@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { caseReviewRequest } from './client'
 import { request } from './transport'
 import type { Session } from './session'
 
@@ -9,6 +10,18 @@ const session: Session = {
 }
 const response = () => new Response('{"synthetic":true}', { status: 200 })
 afterEach(() => vi.unstubAllGlobals())
+
+it('accepts server case notes only in the isolated test workflow', async () => {
+  const note = { role: 'doctor', kind: 'consultation', code: 'case_note', text: 'I received your sample note.' }
+  const state = { contract: 'ezcare.case-review.0.4.2.1', case_id: 'case', fictional: true, release_enabled: false,
+    prescription_enabled: false, sequence: 1, review_state: 'pending', consultation: 'active', messages: [note] }
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(Response.json(state))))
+  const signal = new AbortController().signal
+  await expect(caseReviewRequest({ ...session, test_workflows: true }, 'case', signal)).resolves.toMatchObject({ messages: [note] })
+  await expect(caseReviewRequest(session, 'case', signal)).rejects.toMatchObject({ status: 502 })
+  note.text = 'Contact person@example.test'
+  await expect(caseReviewRequest({ ...session, test_workflows: true }, 'case', signal)).rejects.toMatchObject({ status: 502 })
+})
 
 it('serializes genuine patient requests without caching their responses', async () => {
   let finish!: (r: Response) => void

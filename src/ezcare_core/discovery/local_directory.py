@@ -53,7 +53,9 @@ def install(authorization, rows):
 
 def lookup(preferences):
     if preferences.place not in {"delhi", "connaught_place"} or "hospital" not in preferences.kinds:
-        return None
+        from .regional_directory import lookup as regional_lookup
+
+        return regional_lookup(preferences)
     try:
         if SNAPSHOT.stat().st_size > 65536:
             return None

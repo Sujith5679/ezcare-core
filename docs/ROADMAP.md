@@ -9,6 +9,15 @@ Broader authority coverage, provider permissions, clinical evaluation and
 deployment remain separate gates. Existing milestone numbering still applies.
 [Scope, results and remaining work](PRODUCT_INTEGRATION.md)
 
+## Integrated local application acceptance
+
+The guest entry, device storage, consented patient archive, broadened local
+educational retrieval and regional directory are integrated with the existing
+patient and doctor application. The fictional care walkthrough retains
+existing exact-version approval and session gates. Regional coverage, source
+adjudication and deployment review remain distinct from local acceptance.
+[Screen mapping, setup and verification](INTEGRATED_APPLICATION.md)
+
 ## Workspace acceptance after local product integration
 
 The unified application now has separate patient and clinician dashboards with

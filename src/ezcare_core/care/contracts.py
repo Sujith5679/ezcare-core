@@ -74,6 +74,12 @@ class Assignment(MatchCase):
     consent_scope: Literal["synthetic_case_assignment"]
 
 
+class ReconfirmCase(Input):
+    operation_id: UUID
+    expected_revision: int = Field(strict=True, ge=1)
+    confirmed: Literal[True]
+
+
 class EndAssignment(Input):
     operation_id: UUID
     profile_id: UUID

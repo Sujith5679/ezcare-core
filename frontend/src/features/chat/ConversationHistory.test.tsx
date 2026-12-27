@@ -71,7 +71,7 @@ it('keeps an authorized visible archive open on focus changes and erases it when
   fireEvent.click(await screen.findByText(item.title))
   await screen.findByText('SYNTHETIC private history')
   const dialog = document.querySelector<HTMLDialogElement>('.archive-dialog')!
-  expect(dialog.open).toBe(true)
+  await waitFor(() => expect(dialog.open).toBe(true))
   fireEvent.blur(window)
   expect(dialog.open).toBe(true)
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')

@@ -5,7 +5,7 @@ import { emergencyGuidance } from './safety'
 import { CaseReviewView } from './CaseReviewView'
 import { DoctorMonitoring } from './Monitoring'
 
-export function CarePanel({ session, end }: { session: Session; end: SessionDenied }) {
+export function CarePanel({ session, end, messages = false }: { session: Session; end: SessionDenied; messages?: boolean }) {
   const requested = useRef(new URLSearchParams(window.location.search).get('case'))
   const [data, setData] = useState<CareState | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState(''), [open, setOpen] = useState<CareCase | null>(null)
@@ -25,9 +25,14 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
   },[data,session.account.role,urgent])
   useEffect(() => {
     const controller = new AbortController()
+    let sourcesReady = !messages || session.account.role !== 'doctor' || !session.retained_sources_enabled
     async function refresh() {
       if (document.visibilityState === 'hidden') return
       try {
+        if (!sourcesReady) {
+          await careRequest(session, '/sources', controller.signal)
+          sourcesReady = true
+        }
         const value = await getCareState(session, controller.signal)
         if (controller.signal.aborted) return
         const linked = requested.current
@@ -46,7 +51,7 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
     void refresh(); const timer = setInterval(() => void refresh(), 10_000)
     window.addEventListener('focus', refresh)
     return () => { controller.abort(); active.current?.abort(); clearInterval(timer); window.removeEventListener('focus', refresh) }
-  }, [session, end])
+  }, [session, end, messages])
   useEffect(() => {
     function interrupted(event: Event) {
       const text = (event as CustomEvent<string>).detail
@@ -65,19 +70,24 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
       await careRequest(session, path, controller.signal, body)
       const next = await getCareState(session, controller.signal)
       if (!controller.signal.aborted) setData(next)
-    } catch (failure) { if (!controller.signal.aborted && !sessionDenied(failure, end)) setError('The outcome was not confirmed. Refresh current state before another action; no automatic retry.') }
+    } catch (failure) {
+      if (!controller.signal.aborted && !(failure instanceof ApiError && failure.status === 401 && sessionDenied(failure, end))) {
+        setError(path.endsWith('/reconfirm') ? 'Sharing could not be confirmed. The assigned doctor must have an active session, and the case and its sources must still be available.' : 'The outcome was not confirmed. Refresh current state before another action.')
+      }
+    }
     finally { if (active.current === controller) { active.current = null; setBusy(false) } }
   }
   if (urgent) return <section className="chat-urgent" aria-label="Case emergency interruption"><h2>Urgent help</h2><p>{emergencyGuidance}</p><p>Review and consultation are interrupted. No approval or release is available in this view.</p></section>
   if (!data) return <section aria-label="Synthetic care coordination"><p>{emergencyGuidance}</p><p>{error || 'Loading synthetic onboarding and cases…'}</p></section>
   const own = data.doctors.find(d => d.id === data.actor_id)
-  const chosen = data.cases.find(c => c.id === selected)
-  return <section className="panel workspace-panel care-panel" aria-label="Synthetic care coordination">
-    <h2>{session.account.role === 'admin' ? 'Fictional doctor verification' : session.account.role === 'doctor' ? 'Doctor onboarding and assigned synthetic cases' : 'Choose a fictional doctor'}</h2>
-    <p>Private synthetic cases only. Verification is fictional, not actual medical registration. Review decisions and demo delivery are fictional. Actual prescriptions, clinical execution, payments and bookings remain disabled.</p>
+  const conversationCases = messages ? data.cases.filter(c => c.state === 'assigned' && c.consent) : data.cases
+  const chosen = conversationCases.find(c => c.id === selected) ?? (messages && conversationCases.length === 1 ? conversationCases[0] : undefined)
+  return <section className={`panel workspace-panel care-panel${messages ? ' care-messaging' : ''}`} aria-label={messages ? 'Sample case conversations' : 'Synthetic care coordination'}>
+    <h2>{messages ? 'Case conversations' : session.account.role === 'admin' ? 'Sample doctor verification' : session.account.role === 'doctor' ? 'Doctor profile and assigned cases' : 'Choose a doctor'}</h2>
+    <p>{messages ? 'Sample messages are available to the assigned patient and doctor. Use this conversation for non-urgent practice.' : 'Private synthetic cases only. Verification is fictional, not actual medical registration. Review decisions and demo delivery are fictional. Actual prescriptions, clinical execution, payments and bookings remain disabled.'}</p>
     <p>{emergencyGuidance}</p>
     {error && <p role="alert">{error}</p>}
-    {session.account.role === 'doctor' && <details className="workflow-details" open={!own || own.status !== 'simulated_verified'}><summary>My fictional doctor profile · {own?.status.replaceAll('_', ' ') ?? 'Not submitted'}</summary><DoctorForm key={own?.revision ?? 0} doctor={own} busy={busy} save={body => void perform('/doctors/profile', body)} /></details>}
+    {session.account.role === 'doctor' && !messages && <details className="workflow-details" open={!own || own.status !== 'simulated_verified'}><summary>My doctor profile · {own?.status.replaceAll('_', ' ') ?? 'Not submitted'}</summary><DoctorForm key={own?.revision ?? 0} doctor={own} busy={busy} save={body => void perform('/doctors/profile', body)} /></details>}
     {session.account.role === 'admin' && <label>Simulated verification decision reason<input aria-label="Simulated verification decision reason" maxLength={200} value={adminReason} onChange={e => setAdminReason(e.target.value)} /></label>}
     {session.account.role === 'admin' && data.doctors.map(d => <article key={d.id}>
       <h3>{d.profile.display_name}</h3><p>{d.profile.qualifications} · {d.profile.registration} · {d.profile.specialties.join(', ')} · {d.profile.languages.join(', ')} · {d.status.replaceAll('_', ' ')}</p>
@@ -86,21 +96,24 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
     </article>)}
     {session.account.role === 'patient' && <>
       {!data.doctors.some(d => d.status === 'simulated_verified') && <p>No doctors available yet.</p>}
-      {session.retained_sources_enabled ? <p>Share a consented intake packet in Chat. Choose and explicitly confirm your fictional doctor for the exact offered case. A fresh login requires reconfirmation before review or delivery.</p> : <><p>Your synthetic receiving ID: <code>{data.actor_id}</code></p><p>Application profile: {data.profile_id}. Share the receiving ID only with the fictional submitting doctor.</p></>}
-      <label>Offered synthetic case<select aria-label="Offered synthetic case" value={selected} onChange={e => { setSelected(e.target.value); setOpen(null) }}><option value="">Choose a case</option>{data.cases.map(c => <option key={c.id} value={c.id}>{c.id.slice(0, 8)} · {c.state} · revision {c.revision}</option>)}</select></label>
-      {chosen && <PatientChoice key={`${chosen.id}:${chosen.revision}:${data.doctors.map(d => d.verification_revision).join(',')}`} value={chosen} state={data} session={session} busy={busy} perform={perform} />}
-      {chosen?.state === 'assigned' && <CaseReviewView key={`${chosen.id}:${chosen.revision}`} value={chosen} session={session} emergency={() => { setOpen(null); setUrgent(true) }} />}
+      {session.retained_sources_enabled ? <p>{messages ? 'Reconfirm sharing after sign-in while your assigned doctor is signed in.' : 'Share a consented intake packet in Chat. Choose and explicitly confirm your fictional doctor for the exact offered case. A fresh login requires reconfirmation before review or delivery.'}</p> : <><p>Your synthetic receiving ID: <code>{data.actor_id}</code></p><p>Application profile: {data.profile_id}. Share the receiving ID only with the fictional submitting doctor.</p></>}
+      <label>{messages ? 'Conversation' : 'Offered case'}<select aria-label="Offered synthetic case" value={chosen?.id ?? selected} onChange={e => { setSelected(e.target.value); setOpen(null) }}><option value="">Choose a case</option>{conversationCases.map(c => <option key={c.id} value={c.id}>{c.id.slice(0, 8)} · {messages ? data.doctors.find(doctor => doctor.id === c.doctor_id)?.profile.display_name ?? 'Assigned doctor' : c.state}</option>)}</select></label>
+      {messages && chosen && <button className="button secondary" type="button" disabled={busy} onClick={() => void perform(`/cases/${chosen.id}/reconfirm`, {
+        operation_id: crypto.randomUUID(), expected_revision: chosen.revision, confirmed: true,
+      })}>Reconfirm sharing for this conversation</button>}
+      {chosen && !messages && <PatientChoice key={`${chosen.id}:${chosen.revision}:${data.doctors.map(d => d.verification_revision).join(',')}`} value={chosen} state={data} session={session} busy={busy} perform={perform} />}
+      {chosen?.state === 'assigned' && <CaseReviewView key={`${chosen.id}:${chosen.revision}`} value={chosen} session={session} messages={messages} emergency={() => { setOpen(null); setUrgent(true) }} />}
       {!data.cases.length && <p>No case offered yet. The submitting doctor must offer an exact awaiting-review synthetic draft to your receiving ID.</p>}
     </>}
-    {session.account.role === 'doctor' && <section aria-label="Assigned synthetic cases"><h3>Case queue</h3>
+    {session.account.role === 'doctor' && <section className={messages ? 'case-conversation-list' : undefined} aria-label="Assigned synthetic cases"><h3>{messages ? 'Assigned conversations' : 'Case queue'}</h3>
       {!data.cases.length && <p>No assigned cases or source offers.</p>}
-      {data.cases.map(c => <article key={c.id}><p>Case {c.id} · {c.state} · assignment revision {c.revision} · draft version {c.target.version}</p>
-        {c.doctor_id === data.actor_id && c.state === 'assigned' ? <button type="button" className="button secondary" onClick={() => setOpen(c)}>Open assigned synthetic case {c.id.slice(0, 8)}</button> : <p>Source-offer metadata only. Clinical case access requires explicit assignment to you.</p>}
-        {session.monitoring_enabled && c.doctor_id === data.actor_id && c.state === 'assigned' && <DoctorMonitoring session={session} value={c} />}
+      {data.cases.map(c => <article key={c.id}>{!messages && <p>Case {c.id} · {c.state} · assignment revision {c.revision} · draft version {c.target.version}</p>}
+        {c.doctor_id === data.actor_id && c.state === 'assigned' ? <button type="button" aria-pressed={messages ? open?.id === c.id : undefined} className="button secondary" onClick={() => setOpen(c)}>{messages ? 'Case' : 'Open assigned synthetic case'} {c.id.slice(0, 8)}</button> : <p>Source-offer metadata only. Clinical case access requires explicit assignment to you.</p>}
+        {!messages && session.monitoring_enabled && c.doctor_id === data.actor_id && c.state === 'assigned' && <DoctorMonitoring session={session} value={c} />}
       </article>)}
     </section>}
     {open && <button type="button" className="button secondary" onClick={() => setOpen(null)}>Close assigned case review</button>}
-    {open && <CaseReviewView key={`review-${open.id}:${open.revision}`} value={open} session={session} emergency={() => { setOpen(null); setUrgent(true) }} />}
+    {open && <CaseReviewView key={`review-${open.id}:${open.revision}`} value={open} session={session} messages={messages} emergency={() => { setOpen(null); setUrgent(true) }} />}
   </section>
 }
 

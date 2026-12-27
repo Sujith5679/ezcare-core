@@ -15,12 +15,16 @@ import { DocumentAttachment } from './DocumentAttachment'
 import { DoctorOverview, PatientOverview } from './features/workspace/Overview'
 import { DedicatedAppointments, DedicatedDiscovery } from './features/workspace/DedicatedDiscovery'
 import { workspaceTitle } from './features/workspace/navigation'
+import { ImportedRecords } from './features/guest/ImportedRecords'
+import { GuestReport } from './features/guest/PublicTools'
 
 const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin', caregiver: 'Caregiver' }
 
 const patientSections = {
   '/medical-history': ['Medical history', 'Medical record entry is unavailable.'],
   '/reports': ['Reports and prescriptions', 'Report uploads and prescription delivery are unavailable.'],
+  '/report-viewer': ['Report viewer', 'Review the source and transcribed fields of an approved sample.'],
+  '/health-tracker': ['Health tracker', 'Record and view health measurements.'],
   '/appointments': ['Appointments', 'Appointment booking and scheduling are unavailable.'],
   '/assigned-doctor': ['Assigned doctor', 'Doctor assignment is unavailable.'],
   '/care-plans': ['Care plans and reminders', 'Care plans and reminders are unavailable.'],
@@ -86,7 +90,7 @@ export function PrivilegedWorkspace({ role, go, path, session, end, start }: { r
       </section>
       {doctor && !selected && <section className="panel workspace-panel"><h2>Professional profile</h2><p>Check your application access and credential-verification status.</p><Link to="/professional-profile" go={go} className="button secondary">View status</Link></section>}
       {doctor && path === '/professional-profile' && !session.test_workflows && <DoctorCredential session={session} />}
-      {cases && <>{session.retained_sources_enabled && <SourcePackets session={session} end={end} />}<CarePanel session={session} end={end} /></>}
+      {cases && <>{session.retained_sources_enabled && path !== '/consultations' && <SourcePackets session={session} end={end} />}<CarePanel session={session} end={end} messages={path === '/consultations'} /></>}
       {monitoring && <MonitoringPanel session={session} end={end} />}
       {!doctor && session.operational_admin_enabled && <>{path !== '/operations' && (session.test_workflows && session.care_enabled ? <CarePanel session={session} end={end} /> : <CredentialQueue session={session} />)}{path !== '/credentials' && <AdminOperations session={session} end={end} />}</>}
     </WorkspaceLayout>
@@ -137,12 +141,15 @@ export function PatientWorkspace({ session, path, go, end, family, start }: {
   if (session.product_mode && path === '/workspace') {
     return <PatientOverview session={session} end={end} profile={profile} profileError={error} go={go} start={start} />
   } else if (session.product_mode && selected) {
-    const content = ['/assigned-doctor', '/consultations'].includes(path) && session.care_enabled ? <CarePanel session={session} end={end} />
+    const content = ['/assigned-doctor', '/consultations'].includes(path) && session.care_enabled ? <CarePanel session={session} end={end} messages={path === '/consultations'} />
       : path === '/discovery' ? <><DedicatedDiscovery session={session} end={end} go={go} />{session.care_enabled && <div className="portal-route-actions"><Link to="/assigned-doctor" className="portal-action" go={go}>Manage my care team</Link></div>}</>
       : path === '/appointments' && session.appointments_enabled ? <DedicatedAppointments session={session} end={end} go={go} />
       : ['/care-plans', '/notifications'].includes(path) && session.monitoring_enabled ? <>{path === '/care-plans' && session.test_workflows && <details className="portal-card portal-collapsible"><summary>Record a health measurement</summary><ClinicalMemory session={session} end={end} disabled={false} initialCategory="observation" /></details>}<MonitoringPanel session={session} end={end} /></>
-      : ['/medical-history', '/medications'].includes(path) && session.test_workflows ? <ClinicalMemory session={session} end={end} disabled={false} initialCategory={path === '/medications' ? 'current_medications' : 'medical_history'} />
-      : path === '/reports' && session.test_workflows ? <><section className="portal-card portal-document"><DocumentAttachment session={session} end={end} ready={() => {}} removed={() => {}} disabled={false} transcriptionOnly /></section><p><Link to="/medical-history" go={go} className="portal-action">View saved history</Link> <Link to="/assigned-doctor" go={go} className="portal-action">View simulated releases</Link></p></>
+      : path === '/medical-history' ? <>{session.test_workflows && session.family_storage_allowed && <ClinicalMemory session={session} end={end} disabled={false} initialCategory="medical_history" />}<ImportedRecords session={session} end={end} /><Link to="/guest/transfer" go={go} className="portal-action">Transfer guest records</Link></>
+      : path === '/health-tracker' ? <>{session.test_workflows && session.family_storage_allowed && <ClinicalMemory session={session} end={end} disabled={false} initialCategory="observation" />}<ImportedRecords session={session} end={end} /></>
+      : path === '/medications' && session.test_workflows ? <ClinicalMemory session={session} end={end} disabled={false} initialCategory="current_medications" />
+      : path === '/report-viewer' ? <GuestReport go={go} />
+      : path === '/reports' ? <>{session.test_workflows ? <section className="portal-card portal-document"><DocumentAttachment session={session} end={end} ready={() => {}} removed={() => {}} disabled={false} transcriptionOnly /></section> : <p>Account report storage is unavailable. The viewer can review approved samples.</p>}<p><Link to="/report-viewer" go={go} className="portal-action">Open report viewer</Link> <Link to="/medical-history" go={go} className="portal-action">View saved history</Link> {session.care_enabled && <Link to="/assigned-doctor" go={go} className="portal-action">View simulated releases</Link>}</p></>
       : <p>{selected[1]}</p>
     view = <><section className="portal-page-heading"><h1>{selected[0]}</h1></section>{content}</>
   } else if (session.product_mode && path === '/family') {
@@ -188,7 +195,7 @@ export function PatientWorkspace({ session, path, go, end, family, start }: {
       {session.care_enabled && <WorkflowSection title="My care team" description="Doctor selection, case status and consultation"><CarePanel session={session} end={end} /></WorkflowSection>}
       {session.appointments_enabled && <WorkflowSection title="My appointments" description="Upcoming and past simulated bookings"><Appointments session={session} end={end} disabled={false} /></WorkflowSection>}
       {session.monitoring_enabled && <WorkflowSection title="Recovery & follow-ups" description="Your plans, reminders and reported progress"><MonitoringPanel session={session} end={end} /></WorkflowSection>}
-      {session.product_preview && <WorkflowSection title="Medical reports and records" description="No reports or records yet"><p>Report uploads and clinical record entry are currently unavailable in this preview.</p></WorkflowSection>}
+      {session.product_preview && <WorkflowSection title="Medical reports and records" description="No reports or records yet"><p>Report uploads and clinical record entry are currently unavailable for this account.</p></WorkflowSection>}
     </>
   }
   return <WorkspaceLayout role="patient" path={path} go={go} profileReady={Boolean(profile)} product={session.product_mode} passwordAuth={session.password_auth}>{view}</WorkspaceLayout>

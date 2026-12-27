@@ -8,6 +8,7 @@ from ..care.contracts import (
     EndAssignment,
     MatchCase,
     OfferCase,
+    ReconfirmCase,
     VerifyDoctor,
 )
 from ..care.delivery_contracts import ApprovalSelection, ArtifactSelection, ReleaseConfirmation
@@ -74,6 +75,11 @@ async def assign(case_id: UUID, request: Request, caller: Verified):
     return await care(request).assign(caller, case_id, await _read(request, Assignment))
 
 
+@router.post("/cases/{case_id}/reconfirm")
+async def reconfirm(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).reconfirm(caller, case_id, await _read(request, ReconfirmCase))
+
+
 @router.post("/cases/{case_id}/end")
 async def end(case_id: UUID, request: Request, caller: Verified):
     return await care(request).end(caller, case_id, await _read(request, EndAssignment))
@@ -107,7 +113,7 @@ async def patient_response(case_id: UUID, request: Request, caller: Verified):
 async def consultation_message(case_id: UUID, request: Request, caller: Verified):
     body = await _read(request, ConsultationMessage)
     service = care(request).review
-    urgent = service.interrupt(caller, case_id, body.text)
+    urgent = service.interrupt(caller, case_id, body.note or body.text)
     return urgent or await service.action(caller, case_id, body, "message")
 
 

@@ -1,5 +1,10 @@
 # EzCare Core
 
+The normal local site now offers guest tools, patient accounts and doctor
+accounts. See the [integrated application guide](docs/INTEGRATED_APPLICATION.md)
+for Docker preparation, separate Uvicorn and Vite commands, the second sample
+pair, source scopes and verification.
+
 The patient and clinical workspaces use a shared responsive layout with separate
 pages for Chat, records, appointments, discovery and case workflows. Windows
 startup, the isolated walkthrough, knowledge and directory preparation, and

@@ -14,7 +14,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--authorization", required=True)
     parser.add_argument("--activate", action="store_true")
-    parser.add_argument("--expanded", action="store_true", help="Build the separately approved audited reference cohort")
+    generation = parser.add_mutually_exclusive_group()
+    generation.add_argument("--expanded", action="store_true", help="Build the separately approved audited reference cohort")
+    generation.add_argument("--integrated", action="store_true", help="Index the approved broader acquired reference cohort")
     args = parser.parse_args()
     sys.path.append(str(ROOT / "src"))
     site.addsitedir(str(ROOT / ".venv/Lib/site-packages"))
@@ -24,7 +26,9 @@ def main():
         os.environ["EZCARE_B1_DLL_DIRECTORY"] = str(native)
     sys.addaudithook(deny_network)
     try:
-        if args.expanded:
+        if args.integrated:
+            from ezcare_core.knowledge.integrated_index import prepare
+        elif args.expanded:
             from ezcare_core.knowledge.workspace_index import prepare
         else:
             from ezcare_core.knowledge.product_index import prepare

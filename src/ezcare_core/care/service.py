@@ -7,6 +7,8 @@ from ..api.errors import Failure, ServiceError
 from ..api.schemas import PatientProfile
 from ..drafts.contracts import ClinicalDraft
 from ..knowledge.answers.authorization import ApplicationAuthorization, Denied
+from ..local_environment import environment
+from .store import PostgresCaseConsent
 
 
 class Care:
@@ -16,6 +18,7 @@ class Care:
         self.origins = {}  # Ephemeral capabilities: never store bearer tokens in PostgreSQL.
         self.consenters = {}
         self.retained_sources = None
+        self.case_consent = PostgresCaseConsent() if environment().name == "test" else None
         self.lock = asyncio.Lock()
         from .review import Review
 
@@ -162,6 +165,36 @@ class Care:
             "specialty_basis": "Patient-selected preference only; no model-inferred specialty requirement.",
             "confirmation_required": True,
         }
+
+    async def reconfirm(self, caller, case_id, body):
+        if self.case_consent is None or self.retained_sources is None:
+            raise ServiceError(Failure.DENIED)
+        async with self.lock:
+            identity, case = await self.meta(caller, case_id, patient=True)
+            if (
+                case["state"] != "assigned"
+                or not case["consent"]
+                or case["patient_id"] != identity.actor
+                or case["revision"] != body.expected_revision
+                or case["id"] in self.review.emergency_cases
+                or (case["id"], case["revision"]) in self.review.emergencies
+            ):
+                raise ServiceError(Failure.CONFLICT)
+            await self.source(case)
+            if await self.identity(caller) != identity:
+                raise ServiceError(Failure.DENIED)
+            updated = await self.case_consent.dispatch(
+                identity,
+                "reconfirm",
+                {"case_id": case["id"], **body.model_dump(mode="json")},
+            )
+            await self.source(updated)
+            if await self.identity(caller) != identity:
+                raise ServiceError(Failure.DENIED)
+            if case["patient_session"] != identity.session:
+                self.review.approvers.pop((case["id"], case["revision"]), None)
+            self.consenters[case["id"]] = caller
+            return {"confirmed": True, "assignment_revision": updated["revision"]}
 
     @staticmethod
     def rank(doctors, preferences, *, now=None):

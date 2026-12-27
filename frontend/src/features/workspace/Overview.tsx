@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { caseReviewRequest, getCareState, memoryRequest, monitoringRequest, sessionDenied } from '../../api/client'
+import { ApiError, caseReviewRequest, getCareState, memoryRequest, monitoringRequest, sessionDenied } from '../../api/client'
 import type { CareCase, CareState, ClinicalRecord, MemoryView, Profile, ReviewState, Session, SessionDenied } from '../../api/client'
 import { appointmentRequest } from '../../api/appointments'
 import type { AppointmentWorkspace } from '../../api/appointments'
@@ -28,13 +28,13 @@ function useOverview(session: Session, end: SessionDenied) {
     async function read<T>(enabled: boolean, fetchValue: () => Promise<T>): Promise<Data<T>> {
       if (!enabled) return unavailable
       try { return { status: 'ready', value: await fetchValue() } }
-      catch (failure) { if (!signal.aborted) sessionDenied(failure, end); return { status: 'error' } }
+      catch (failure) { if (!signal.aborted && failure instanceof ApiError && failure.status === 401) sessionDenied(failure, end); return { status: 'error' } }
     }
     function set<K extends keyof OverviewData>(key: K, value: OverviewData[K]) {
       if (!signal.aborted) setSnapshot(previous => ({ session, data: { ...(previous?.session === session ? previous.data : initial), [key]: value } }))
     }
     void read(Boolean(patient && session.appointments_enabled), () => appointmentRequest(session, signal)).then(value => set('appointments', value))
-    void read(Boolean(patient && session.retained_sources_enabled), () => memoryRequest(session, '', undefined, signal)).then(value => set('memory', value))
+    void read(Boolean(patient && session.retained_sources_enabled && session.family_storage_allowed), () => memoryRequest(session, '', undefined, signal)).then(value => set('memory', value))
     void read(Boolean(session.care_enabled), () => getCareState(session, signal)).then(async care => {
       set('care', care)
       if (care.status !== 'ready') { set('reviews', care); return }
@@ -118,7 +118,8 @@ export function PatientOverview({ session, end, profile, profileError, go, start
         const active = value.plans.find(item => item.plan.state === 'active' && item.plan.consented)
         if (!active) return <span>{value.authorization_unavailable ? 'Plan authorization unavailable.' : 'No active care plan.'}</span>
         const complete = active.jobs.filter(job => job.state === 'completed').length
-        return <div className="portal-plan-progress"><span>{complete} of {active.jobs.length} scheduled check-ins completed</span>{active.jobs.length > 0 && <progress aria-label="Completed care plan check-ins" max={active.jobs.length} value={complete} />}</div>
+        const upcoming = active.jobs.filter(job => ['pending', 'delivered'].includes(job.state)).sort((a,b) => a.due_at - b.due_at)[0]
+        return <div className="portal-plan-progress"><span>{complete} of {active.jobs.length} scheduled check-ins completed</span>{active.jobs.length > 0 && <progress aria-label="Completed care plan check-ins" max={active.jobs.length} value={complete} />}<small>{upcoming ? `Next follow-up · ${formatDate(upcoming.due_at * 1000)}` : 'No remaining check-ins scheduled.'}</small></div>
       }}</DataView></div>
     </section>
     <div className="portal-grid">
@@ -142,7 +143,7 @@ export function PatientOverview({ session, end, profile, profileError, go, start
         <AssistantCard go={go} start={start} />
       </div>
       <div className="portal-column">
-        <Card title="Health overview" icon="activity" action={link('/care-plans', 'Health tracker')}><DataView state={data.memory} retry={retry}>{value => {
+        <Card title="Health overview" icon="activity" action={link('/health-tracker', 'Health tracker')}><DataView state={data.memory} retry={retry}>{value => {
           const entries = recordsOf(value, 'observation')
           const symptoms = recordsOf(value, 'symptom_assessment')[0]
           return <><dl className="portal-vitals">{vitalLabels.map(([key, label]) => { const entry = entries.find(row => row.key === key); return <div key={key}><dt>{label}</dt><dd>{entry ? entry.value : '—'}</dd><small>{entry ? formatDate(entry.observed_at) : 'No reading'}</small></div> })}</dl><div className="portal-symptoms"><strong>Symptom progress</strong><p>{symptoms ? symptoms.value : 'No symptom progress recorded.'}</p></div></>

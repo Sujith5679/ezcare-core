@@ -88,15 +88,20 @@ class Supervisor:
         draft_run=None,
         discovery_command=None,
         discovery_state=None,
+        education_topic=None,
+        public_only=False,
     ):
         state = _signals(text, recent)
         # Emergency interruption precedes every agent, consent question and model call.
         if state["urgent"]:
             return _expected_reply(state)
+        if self.application_help and re.fullmatch(r"(?:hi|hello|hey|good (?:morning|afternoon|evening))[!. ]*", text.strip(), re.I):
+            return ChatReply(kind="conversation", message="Hello. What health topic or medication term would you like to explore?")
         if self.live and (medical_allowed or intake_allowed):
             state.update(routing_text=text, recent=tuple(recent[-3:]), live_authorized=True)
         wants_monitoring = (
-            self.monitoring is not None
+            not public_only
+            and self.monitoring is not None
             and re.search(_INTENT_CUES[ChatIntent.MONITORING], text, re.I) is not None
             and discovery_command is None
             and intake_action is None
@@ -105,7 +110,8 @@ class Supervisor:
         if wants_monitoring:
             state["monitoring_requested"] = True
         wants_appointment = (
-            not wants_monitoring
+            not public_only
+            and not wants_monitoring
             and self.appointments is not None
             and re.search(
                 r"\b(?:appointments?|book(?:ing)?|reschedul\w*|cancel (?:my |the )?booking)\b",
@@ -286,6 +292,8 @@ class Supervisor:
                         break
                     # A topic change, failed answer or app-help turn ends implicit carryover.
                     break
+                if topic is None and education_topic:
+                    topic = next((t for t in self.knowledge.topics if t.id == education_topic), None)
                 if topic is not None:
                     text = f"About {topic.aliases[0]}: {text}"
             if education:

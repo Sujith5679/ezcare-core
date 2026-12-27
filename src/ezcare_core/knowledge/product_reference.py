@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import re
+import time
+from dataclasses import dataclass, field
 
 from ezcare_gateway import ErrorCode, ProviderFailure
 from filelock import FileLock
@@ -14,8 +16,13 @@ from ..phase_d.permit import IntelligenceRuntime as PhaseDRuntime
 from ..phase_d.retrieval import StagedEvidence
 from ..phase_d.synthesis import Explainer
 from .answers import MedicalKnowledgeAgent, Settings, Topic
-from .answers.authorization import ApplicationAuthorization, Denied
+from .answers.authorization import ApplicationAuthorization, Denied, Snapshot
+from .answers.grounding import question_block
 from .answers.retrieval import E5Adapter
+from .integrated_policy import HOME as INTEGRATED_HOME
+from .integrated_policy import PIN as INTEGRATED_PIN
+from .integrated_policy import authorized_local
+from .integrated_policy import policy as integrated_policy
 from .product_index import DATA, HOME, PIN, active, policy, write_atomic
 from .realtime.service import Worker
 from .registry import PROJECT_ROOT
@@ -36,10 +43,30 @@ TERMS = {
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class GuestClaims:
+    sub: str = ""
+    session_id: str = ""
+    email: str = ""
+
+
+@dataclass(frozen=True)
+class GuestCaller:
+    """Created inside the public education endpoint. Never a Supabase caller."""
+
+    expires: int = field(default_factory=lambda: int(time.time()) + 140)
+    claims: GuestClaims = field(default_factory=GuestClaims)
+    bearer: str = ""
+
+
 class EducationAuthorization(ApplicationAuthorization):
     async def snapshot(self, caller, profile, *, staff_only=False):
         if profile is not None:
             raise Denied
+        if isinstance(caller, GuestCaller):
+            if staff_only or caller.expires <= time.time() or not authorized_local():
+                raise Denied
+            return Snapshot("", "", "guest", "", caller.expires)
         result = await super().snapshot(caller, None, staff_only=False)
         if result.role not in {"patient", "doctor", "admin"}:
             raise Denied
@@ -126,9 +153,12 @@ class EducationalReference(MedicalKnowledgeAgent):
 
     @staticmethod
     def educational_question(text):
+        clean = " ".join(text.casefold().split())
+        if question_block(clean):
+            return None
         match = re.fullmatch(
             r"(?:(?:what is|what does|explain|define|tell me about) )?([a-z -]{2,42}?)(?: mean)?[?.!]?",
-            " ".join(text.casefold().split()),
+            clean,
         )
         if match and (term := TERMS.get(match[1])):
             # The pipeline receives a fixed label, never the user's text or conversation.
@@ -195,6 +225,13 @@ def configured_groq():
             load_policy = staticmethod(lambda: scoped_live_policy(workspace_policy()["groq"]))
 
         return WorkspaceGroq()
+    if os.getenv("EZCARE_PRODUCT_LIVE_AUTHORIZATION") == INTEGRATED_PIN:
+        class IntegratedGroq(ProductGroq):
+            pin = INTEGRATED_PIN
+            default_home = INTEGRATED_HOME / "groq"
+            load_policy = staticmethod(lambda: scoped_live_policy(integrated_policy()["groq"]))
+
+        return IntegratedGroq()
     return ProductGroq()
 
 
@@ -244,6 +281,7 @@ def configured():
         agent.reference_warnings = (
             "General nursing education. Personal medical advice is unavailable.",
         )
+        agent.answer_limitations = ("Medication education from the cited sources.",)
         if runtime:
             agent.explainer = Explainer(runtime, retriever)
         return agent

@@ -1,0 +1,49 @@
+{
+  "id": "integrated-execution-001",
+  "cost_inr": 0,
+  "core_revision": "a0cdcce158ae5e296c57241267ba8b4b3ced75e9",
+  "knowledge": {
+    "registry": "data/registry/corpus.sqlite3",
+    "publication_types": ["guidelines", "review_articles", "systematic_reviews", "meta_analyses", "nursing_textbook"],
+    "licenses": ["cc_by_4_0", "cc0_1_0"],
+    "min_publication_date": "2019-01-01",
+    "max_records_inspected": 3600,
+    "max_documents": 600,
+    "max_passages": 2400,
+    "max_output_bytes": 134217728,
+    "max_seconds": 2700,
+    "model": "bge_small",
+    "activation": "loopback public and signed-in educational reference only; no personal context, instructions, non-text elements, unresolved corrections, research promotion, provider sharing or model training",
+    "existing_active_indexes_preserved": true,
+    "extend_existing_education_to_guests": true,
+    "local_rate_limits": "8 guest text searches per minute per browser host, four globally concurrent education requests; no provider budget change",
+    "terminology": "Exact medication concept and lab test name resolution over already retained RxNorm name responses and LOINC 2.83 permitted staged metadata, with source attribution and no provider sharing"
+  },
+  "discovery": {
+    "max_new_hospitals": 8,
+    "mode": "public facility facts from reviewed pages only, no acquisition job or external searches at runtime",
+    "pages": [
+      "https://bengaluruurban.nic.in/en/public-utility-category/hospitals/",
+      "https://mmc.tn.gov.in/en/aboutus/citizen-charter/",
+      "https://chennai.nic.in/public-utility-category/hospitals/",
+      "https://vellore.nic.in/public-utility/government-hospital-vellore/",
+      "https://vellore.nic.in/public-utility/government-vellore-medical-college/",
+      "https://vellore.nic.in/health/"
+    ]
+  },
+  "groq": {
+    "model": "openai/gpt-oss-20b",
+    "max_calls": 16,
+    "input_reservation_units": 98304,
+    "output_reservation_tokens": 16384,
+    "max_input_per_call": 16384,
+    "max_output_per_call": 1024,
+    "minimum_interval_seconds": 7,
+    "timeout_seconds": 10,
+    "duration_seconds": 2400,
+    "free_only": true,
+    "retries": 0,
+    "tasks": ["grounded_explain", "grounded_verify"],
+    "source_sharing": "Original fictional education fixtures or previously approved exact-version attributed pharmacology only. Only server-defined topic labels. No identifiers, raw user text, conversations, uploads, newly activated source excerpts or patient data. No 120B or fallback."
+  }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { DiscoveryCommand, DiscoveryPreferences, DiscoveryResult } from './api/client'
 
-const places = [['connaught_place', 'Connaught Place, New Delhi'], ['delhi', 'New Delhi public centre'], ['mumbai', 'Mumbai'], ['bengaluru', 'Bengaluru'], ['chennai', 'Chennai'], ['kolkata', 'Kolkata'], ['hyderabad', 'Hyderabad'], ['pune', 'Pune']]
+const places = [['connaught_place', 'Connaught Place, New Delhi'], ['delhi', 'New Delhi'], ['mumbai', 'Mumbai'], ['bengaluru', 'Bengaluru'], ['chennai', 'Chennai'], ['vellore', 'Vellore'], ['kolkata', 'Kolkata'], ['hyderabad', 'Hyderabad'], ['pune', 'Pune']]
 const specialties = ['general_medicine', 'cardiology', 'dermatology', 'paediatrics', 'orthopaedics', 'ophthalmology', 'dentistry']
 const languages = ['en', 'hi', 'ta', 'te', 'bn', 'mr', 'kn', 'ml', 'gu', 'pa']
 
@@ -35,7 +35,7 @@ export function DiscoveryControls({ previous, disabled, send, sampleSearch = tru
   </section>
 }
 
-export function DiscoveryAnswer({ value, disabled, select }: { value: DiscoveryResult; disabled: boolean; select: (command: DiscoveryCommand) => void }) {
+export function DiscoveryAnswer({ value, disabled, select }: { value: DiscoveryResult; disabled: boolean; select?: (command: DiscoveryCommand) => void }) {
   const [expired, setExpired] = useState(() => value.expires_at * 1000 <= Date.now())
   useEffect(() => { const t = setTimeout(() => setExpired(true), Math.max(0, value.expires_at * 1000 - Date.now())); return () => clearTimeout(t) }, [value.expires_at])
   return <section className="discovery-answer" aria-label="Sourced healthcare discovery results">
@@ -55,7 +55,7 @@ export function DiscoveryAnswer({ value, disabled, select }: { value: DiscoveryR
       {c.listing.website && <a href={c.listing.website} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Source-reported website</a>}{c.directions_url && <> · <a href={c.directions_url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open directions; enter your origin yourself</a></>}
       {c.listing.sources.map(s => <p key={s.id}><a href={s.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{s.attribution}</a> · {s.origin === 'official' ? 'Official source-reported listing; not clinical verification' : s.origin === 'synthetic' ? 'Synthetic fixture' : 'Unconfirmed community mapping'} · Retrieved {new Date(s.retrieved_at * 1000).toLocaleString()} · <a href={s.license_url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{s.license}</a></p>)}
       <details><summary>Field provenance</summary><pre>{JSON.stringify(c.listing.field_sources, null, 2)}</pre></details>
-      <button type="button" className="button secondary" disabled={disabled || expired} onClick={() => select({ action: 'select', search_id: value.search_id, listing_id: c.listing.id, result_sha256: value.result_sha256, confirmed: true })}>Select preferred option {i + 1}</button>
+      {select && <button type="button" className="button secondary" disabled={disabled || expired} onClick={() => select({ action: 'select', search_id: value.search_id, listing_id: c.listing.id, result_sha256: value.result_sha256, confirmed: true })}>Select preferred option {i + 1}</button>}
     </article>)}
     {value.handoff && <p role="status">Preferred option selected. Appointment handoff is prepared until {new Date(value.handoff.expires_at * 1000).toLocaleTimeString()}. No appointment is booked or confirmed.</p>}
     <details><summary>Official manual directories</summary>{value.manual_sources.map(u => <p key={u}><a href={u} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{u}</a></p>)}</details>

@@ -4,10 +4,11 @@ import type { CareCase, ReviewSelection, ReviewState, Session } from './api/clie
 import { emergencyGuidance, localEmergency } from './safety'
 import { DemoPrescriptionView } from './DemoPrescriptionView'
 
-export function CaseReviewView({ value: caseValue, session, emergency }: { value: CareCase; session: Session; emergency: () => void }) {
+export function CaseReviewView({ value: caseValue, session, emergency, messages = false }: { value: CareCase; session: Session; emergency: () => void; messages?: boolean }) {
   const [state, setState] = useState<ReviewState | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [ack, setAck] = useState(false), [question, setQuestion] = useState('duration'), [chat, setChat] = useState(session.account.role === 'doctor' ? 'doctor_hello' : 'patient_hello'), [warning, setWarning] = useState('')
   const [releaseAck, setReleaseAck] = useState(false)
+  const [note, setNote] = useState(''), [search, setSearch] = useState('')
   const [selection, setSelection] = useState<ReviewSelection>({ differentials: ['pattern_alpha', 'pattern_beta'], include_investigation: true, include_mock_treatment: true, note: 'fixture_reviewed' })
   const active = useRef<AbortController | null>(null), latest = useRef('')
   const doctor = session.account.role === 'doctor'
@@ -23,7 +24,6 @@ export function CaseReviewView({ value: caseValue, session, emergency }: { value
     async function refresh() {
       if (active.current || closed || !visible) return
       const controller = new AbortController(); active.current = controller
-      setState(null)
       try {
         const next = await caseReviewRequest(session, caseValue.id, controller.signal)
         if (!closed && !controller.signal.aborted) accept(next)
@@ -33,13 +33,14 @@ export function CaseReviewView({ value: caseValue, session, emergency }: { value
     function hide() { visible = false; active.current?.abort(); active.current = null; setState(null); setBusy(false); setAck(false); setReleaseAck(false) }
     function focus() { visible = true; void refresh() }
     function visibility() { if (document.visibilityState === 'hidden') hide(); else focus() }
-    void refresh(); const timer = setInterval(() => void refresh(), 10000)
+    function blur() { if (!messages) hide() }
+    visibility(); const timer = setInterval(() => void refresh(), messages ? 3500 : 10000)
     const expiry = setTimeout(hide, Math.max(0, new Date(caseValue.access_expires).getTime() - Date.now()))
-    window.addEventListener('focus', focus); window.addEventListener('blur', hide); window.addEventListener('pagehide', hide); document.addEventListener('visibilitychange', visibility)
-    return () => { closed = true; active.current?.abort(); active.current = null; clearInterval(timer); clearTimeout(expiry); window.removeEventListener('focus', focus); window.removeEventListener('blur', hide); window.removeEventListener('pagehide', hide); document.removeEventListener('visibilitychange', visibility) }
+    window.addEventListener('focus', focus); window.addEventListener('blur', blur); window.addEventListener('pagehide', hide); document.addEventListener('visibilitychange', visibility)
+    return () => { closed = true; active.current?.abort(); active.current = null; clearInterval(timer); clearTimeout(expiry); window.removeEventListener('focus', focus); window.removeEventListener('blur', blur); window.removeEventListener('pagehide', hide); document.removeEventListener('visibilitychange', visibility) }
     // The case/identity define this scoped view; poll responses update the local revision.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [caseValue.id, caseValue.revision, session])
+  }, [caseValue.id, caseValue.revision, session, messages])
   async function act(action: string, extra: object = {}) {
     if (!state || active.current || state.emergency) return
     const controller = new AbortController(); active.current = controller; setBusy(true); setError('')
@@ -51,14 +52,15 @@ export function CaseReviewView({ value: caseValue, session, emergency }: { value
     finally { if (active.current === controller) { active.current = null; setBusy(false) } }
   }
   async function send() {
-    if (!state || active.current) return
-    const body = { assignment_revision: caseValue.revision, expected_sequence: state.sequence, operation_id: crypto.randomUUID(), synthetic: true, code: chat }
+    if (!state || busy || state.emergency || state.consultation !== 'active') return
+    active.current?.abort()
+    const body = { assignment_revision: caseValue.revision, expected_sequence: state.sequence, operation_id: crypto.randomUUID(), synthetic: true, ...(session.test_workflows ? { note: note.trim() } : { code: chat }) }
     const controller = new AbortController(); active.current = controller; setBusy(true)
     try {
       await careRequest(session, `/cases/${caseValue.id}/consultation/messages`, controller.signal, body)
       const next = await caseReviewRequest(session, caseValue.id, controller.signal)
-      if (!controller.signal.aborted) accept(next)
-    } catch { if (!controller.signal.aborted) { setState(null); setError('Consultation access or state changed. Reopen the case.') } }
+      if (!controller.signal.aborted) { accept(next); setNote('') }
+    } catch { if (!controller.signal.aborted) { setError('Message was not confirmed. Wait for the current conversation to refresh before retrying.') } }
     finally { if (active.current === controller) { active.current = null; setBusy(false) } }
   }
   async function deliver(action: 'prepare' | 'release' | 'acknowledge') {
@@ -82,14 +84,14 @@ export function CaseReviewView({ value: caseValue, session, emergency }: { value
   const source = revision?.content.source_draft
   const safe = !!state && !busy && !state.emergency && state.review_state !== 'rejected'
   return <section className={doctor ? 'case-review clinical-draft' : 'case-review'} aria-label="Fictional case review and consultation">
-    <h3>{doctor ? 'Fictional doctor review' : 'Fictional case status and consultation'}</h3>
+    <h3>{messages ? 'Private case conversation' : doctor ? 'Fictional doctor review' : 'Fictional case status and consultation'}</h3>
     <p>All decisions and messages are synthetic. Actual prescriptions and clinical execution remain disabled.</p>
     {error && <p role="alert">{error}</p>}
     {!state && !error && <p>Checking current assignment, source and consent…</p>}
     {state && <>
       <p>Fictional review status: {state.review_state.replaceAll('_', ' ')} · Consultation: {state.consultation} · Context revision {state.context_revision} · Event {state.sequence}</p>
-      {state.demo_delivery && <DemoPrescriptionView value={state.demo_delivery} doctor={doctor} eligible={state.review_state === 'simulated_approved' && !!state.current_revision?.content.selection.include_mock_treatment} busy={busy} confirmed={releaseAck} setConfirmed={setReleaseAck} act={action => void deliver(action)} />}
-      {doctor && revision && source && <>
+      {!messages && state.demo_delivery && <DemoPrescriptionView value={state.demo_delivery} doctor={doctor} eligible={state.review_state === 'simulated_approved' && !!state.current_revision?.content.selection.include_mock_treatment} busy={busy} confirmed={releaseAck} setConfirmed={setReleaseAck} act={action => void deliver(action)} />}
+      {!messages && doctor && revision && source && <>
         <h4>Immutable review content revision {revision.revision}</h4><p>Content SHA-256: {revision.content_sha256}</p>
         <details><summary>Authorized source case context and provenance</summary><dl>{source.clinical_case_summary?.map((f, i) => <div key={i}><dt>{f.label.replaceAll('_', ' ')}</dt><dd>{f.value ?? 'Unknown'} · {f.origin} · {f.verification}. {f.uncertainty.join(' ')} <small>{f.source_ref}</small></dd></div>)}</dl>
           <h4>Allergies and medication considerations</h4>{source.allergies_and_medications?.map((f, i) => <p key={i}>{f.label}: {f.value ?? 'Unknown'} · {f.origin} · {f.verification}. {f.uncertainty.join(' ')}</p>)}
@@ -123,13 +125,15 @@ export function CaseReviewView({ value: caseValue, session, emergency }: { value
         <p>{state.approval ? 'Current exact-version fictional approval recorded. Clinical release remains disabled.' : 'No current approval. Modification or new information requires a fresh decision.'}</p>
         <details><summary>Private revision and decision audit</summary><pre>{JSON.stringify({ revisions: state.revision_history, audit: state.audit, approval_interface: state.approval }, null, 2)}</pre></details>
       </>}
-      <section aria-label="Private synthetic case messages"><h4>Case messages — fictional participants only</h4>
-        {state.messages.map(m => <article key={m.id}><p>{m.text}</p><small>{m.role} · {new Date(m.recorded_at).toLocaleString()} · {m.kind.replaceAll('_', ' ')} · Unverified synthetic wording</small>
+      <section aria-label="Private synthetic case messages"><h4>Case messages</h4>
+        {messages && <label>Search messages<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>}
+        {!state.messages.length && <p>No case messages yet.</p>}
+        <div className={messages ? 'case-transcript' : undefined} tabIndex={messages && state.messages.length ? 0 : undefined} role={messages ? 'log' : undefined} aria-label={messages ? 'Conversation transcript' : undefined}>{state.messages.filter(message => message.text.toLowerCase().includes(search.toLowerCase())).map(m => <article key={m.id} className={messages ? 'guest-answer' : undefined}><p>{m.text}</p><small>{m.role} · {new Date(m.recorded_at).toLocaleString()} · {m.kind.replaceAll('_', ' ')} · Sample case</small>
           {!doctor && m.kind === 'info_request' && !state.messages.some(reply => reply.reply_to === m.id) && <div>{(m.code === 'duration' ? ['two_days', 'three_days', 'unknown'] : m.code === 'onset' ? ['yesterday', 'unknown'] : ['unchanged', 'unknown']).map(answer => <button key={answer} type="button" disabled={!safe} onClick={() => void act('answer_information', { request_id: m.id, answer })}>Respond: {answer.replaceAll('_', ' ')}</button>)}</div>}
-        </article>)}
+        </article>)}</div>
       </section>
       {!doctor && state.consultation === 'requested' && <button type="button" className="button secondary" disabled={!safe} onClick={() => void act('accept_consultation')}>Accept fictional consultation</button>}
-      {state.consultation === 'active' && <><label>Fictional consultation message<select aria-label="Fictional consultation message" value={chat} onChange={e => setChat(e.target.value)}>{(doctor ? ['doctor_hello', 'doctor_marker_question', 'doctor_ack'] : ['patient_hello', 'patient_no_change', 'patient_changed']).map(code => <option key={code} value={code}>{code.replaceAll('_', ' ')}</option>)}</select></label><button type="button" className="button secondary" disabled={!safe} onClick={() => void send()}>Send fictional consultation message</button></>}
+      {state.consultation === 'active' && (session.test_workflows ? <form className="form-stack" onSubmit={event => { event.preventDefault(); void send() }}><label>Message<textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={3} required placeholder="Write a non-urgent message for this sample case…" /></label><button className="button primary" disabled={!safe || !note.trim()}>Send message</button></form> : <><label>Fictional consultation message<select aria-label="Fictional consultation message" value={chat} onChange={e => setChat(e.target.value)}>{(doctor ? ['doctor_hello', 'doctor_marker_question', 'doctor_ack'] : ['patient_hello', 'patient_no_change', 'patient_changed']).map(code => <option key={code} value={code}>{code.replaceAll('_', ' ')}</option>)}</select></label><button type="button" className="button secondary" disabled={!safe} onClick={() => void send()}>Send fictional consultation message</button></>)}
       <label>Synthetic emergency report<textarea aria-label="Synthetic emergency report" maxLength={1000} value={warning} onChange={e => setWarning(e.target.value)} /></label><button type="button" className="button secondary" onClick={reportEmergency}>Report synthetic emergency now</button>
       <p>{emergencyGuidance}</p>
     </>}

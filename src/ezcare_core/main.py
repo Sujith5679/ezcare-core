@@ -184,6 +184,14 @@ def create_app(
     app.include_router(local_auth_router)
     app.include_router(profile_router)
     app.include_router(safety_router)
+    if product_presentation:
+        from .api.guest import GuestLimit
+        from .api.guest import router as guest_router
+        from .api.guest_import import router as guest_import_router
+
+        app.state.guest_limit = GuestLimit()
+        app.include_router(guest_router)
+        app.include_router(guest_import_router)
     if clinical_fixtures:
         for fixture_router in (
             care_router,

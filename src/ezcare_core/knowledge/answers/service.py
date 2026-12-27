@@ -89,7 +89,7 @@ class Run:
             request_id=self.request_id,
             status=status,
             safety_outcome=safety,
-            limitations=(*grounding.LIMITATIONS, *getattr(self.service, "reference_warnings", ())),
+            limitations=(*self.service.answer_limitations, *self.service.reference_warnings),
             uncertainty=grounding.UNCERTAINTY,
             **kwargs,
         )
@@ -105,6 +105,7 @@ class MedicalKnowledgeAgent:
         settings=None,
         mock_provider=None,
         provider_factory=None,
+        planner=None,
     ):
         self.authorization, self.retriever, self.topics = authorization, retriever, tuple(topics)
         self.settings = settings or Settings()
@@ -113,6 +114,8 @@ class MedicalKnowledgeAgent:
         )
         self.explainer = None
         self.reference_warnings = ()
+        self.answer_limitations = grounding.LIMITATIONS
+        self.planner = planner or grounding.plan
 
         def screen(state, runtime):
             run = runtime.context
@@ -156,7 +159,7 @@ class MedicalKnowledgeAgent:
         def plan(state, runtime):
             run = runtime.context
             run.alive()
-            planned = grounding.plan(
+            planned = self.planner(
                 state["question"], self.topics, self.settings, run.deadline - time.monotonic()
             )
             if planned is None:

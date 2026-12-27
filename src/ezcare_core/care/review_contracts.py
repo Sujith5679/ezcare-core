@@ -102,4 +102,5 @@ class ConsultationMessage(Scope):
         | None
     ) = None
     text: str = Field(default="", max_length=1000)
+    note: str | None = Field(default=None, max_length=500)
     synthetic: Literal[True]

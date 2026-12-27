@@ -6,6 +6,7 @@ from prepare_clinical_memory import run
 from prepare_family import main as family
 
 from ezcare_core.clinical_memory.postgres import CONTAINER, DATABASE, ROOT
+from ezcare_core.local_environment import environment
 
 
 def main():
@@ -25,6 +26,30 @@ def main():
         "-d",
         DATABASE,
     )
+    if environment().name == "test":
+        for filename, ledger in (
+            ("care_notes.sql", "note_schema_receipt"),
+            ("care_notes_actor.sql", "note_actor_receipt"),
+            ("care_reconfirm.sql", "reconfirm_schema_receipt"),
+        ):
+            case_source = (ROOT / "supabase/development" / filename).read_bytes()
+            case_sha = hashlib.sha256(case_source).hexdigest()
+            exists = run(
+                (*psql, "-c", f"select to_regclass('care_private.{ledger}') is not null")
+            ).strip()
+            if exists == b"f":
+                run(
+                    (*psql, "-1", "-f", "-"),
+                    case_source
+                    + (
+                        f"\ncreate table care_private.{ledger}(sha text); insert into care_private.{ledger} values('{case_sha}');"
+                    ).encode(),
+                )
+            if (
+                run((*psql, "-c", f"select sha from care_private.{ledger}")).strip().decode()
+                != case_sha
+            ):
+                raise RuntimeError("Case migration changed; retained records were not reset.")
     source = (
         (ROOT / "supabase/development/conversations_e.sql").read_text(encoding="utf-8").encode()
     )

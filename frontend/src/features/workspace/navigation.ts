@@ -11,7 +11,8 @@ const patient: WorkspaceRoute[] = [
   { path: '/appointments', label: 'My Appointments', icon: 'calendar' },
   { path: '/medications', label: 'My Medications', icon: 'pill' },
   { path: '/reports', label: 'Medical Records', icon: 'folder' },
-  { path: '/care-plans', label: 'Health Tracker', icon: 'activity' },
+  { path: '/health-tracker', label: 'Health Tracker', icon: 'activity' },
+  { path: '/care-plans', label: 'Care Plans & Follow-up', icon: 'calendar' },
   { path: '/discovery', label: 'Find Doctors & Hospitals', icon: 'pin' },
   { path: '/consultations', label: 'Messages', icon: 'message' },
   { path: '/family', label: 'Family Health', icon: 'users' },
@@ -41,7 +42,7 @@ const caregiver: WorkspaceRoute[] = [{ path: '/workspace', label: 'Authorized Pr
 export const workspaceNavigation: Record<Role, WorkspaceRoute[]> = { patient, doctor, admin, caregiver }
 
 const extra: Partial<Record<Role, Record<string, string>>> = {
-  patient: { '/medical-history': 'Medical history', '/assigned-doctor': 'My care team', '/consent': 'Privacy and consent', '/notifications': 'Notifications' },
+  patient: { '/medical-history': 'Medical history', '/report-viewer': 'Report viewer', '/assigned-doctor': 'My care team', '/consent': 'Privacy and consent', '/notifications': 'Notifications' },
   doctor: { '/notifications': 'Notifications' },
 }
 

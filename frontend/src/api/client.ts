@@ -89,6 +89,7 @@ export type ChatReply = { inference_origin?: 'deterministic' | 'live_groq';
   kind: 'conversation' | 'application_help' | 'capability_unavailable' | 'unsupported' | 'emergency' | 'medical_knowledge' | 'medication' | 'report' | 'intake' | 'triage' | 'clinical_draft' | 'discovery' | 'appointment' | 'monitoring'
   message: string
   knowledge?: GroundedAnswer | null
+  knowledge_topic?: string | null
   medication?: MedicationResult | null
   report?: ReportResult | null
   intake?: IntakeState | null
@@ -536,11 +537,21 @@ export type ReviewState = {
   audit?: { sequence: number; actor: string; role: string; action: string; recorded_at: string; content_sha256: string | null }[]
   demo_delivery?: DemoDelivery
 }
+
+function validReviewMessage(message: ReviewMessage, testWorkflows: boolean) {
+  if (!message || typeof message.text !== 'string' || !['doctor', 'patient'].includes(message.role)) return false
+  if (message.code === 'case_note') {
+    return testWorkflows && message.kind === 'consultation' && message.text.trim() === message.text &&
+      message.text.length > 0 && message.text.length <= 500 && !/[\p{Cc}@<>]|https?:\/\/|www\.|\b[0-9]{6,}\b/iu.test(message.text)
+  }
+  return message.text.startsWith('SYNTHETIC ')
+}
+
 export async function caseReviewRequest(session: Session, caseId: string, signal: AbortSignal, path = '', body?: object): Promise<ReviewState> {
   const value = await careRequest<ReviewState>(session, `/cases/${encodeURIComponent(caseId)}/review${path}`, signal, body)
   if (value.contract !== 'ezcare.case-review.0.4.2.1' || value.case_id !== caseId || value.fictional !== true || value.release_enabled !== false || value.prescription_enabled !== false || !Number.isInteger(value.sequence) || !Array.isArray(value.messages) || value.messages.length > 40 ||
       !['pending', 'modified', 'simulated_approved', 'rejected', 'needs_information', 'emergency_interrupted', 'invalidated'].includes(value.review_state) || !['none', 'requested', 'accepted', 'active', 'completed'].includes(value.consultation) ||
-      value.messages.some(m => typeof m.text !== 'string' || !m.text.startsWith('SYNTHETIC ') || !['doctor', 'patient'].includes(m.role)) ||
+      value.messages.some(m => !validReviewMessage(m, session.test_workflows === true)) ||
       (session.account.role === 'patient' && ['current_revision', 'approval', 'revision_history', 'audit'].some(key => key in value))) throw new ApiError(502)
   if (value.demo_delivery) validateDemoDelivery(value.demo_delivery, session, caseId)
   return value

@@ -13,6 +13,7 @@ import { FamilyProfiles } from './features/family/FamilyProfiles'
 import { PasswordSettings } from './features/auth/PasswordSettings'
 import { WorkspaceLayout } from './Workspace'
 import { ApplicationShell } from './features/workspace/ApplicationShell'
+import { AccountType, GuestWorkspace, guestPath } from './features/guest/GuestWorkspace'
 
 const backendStates = {
   checking: { label: 'Checking connection…', color: 'bg-slate-500' },
@@ -20,7 +21,7 @@ const backendStates = {
   unavailable: { label: 'Backend unavailable', color: 'bg-rose-700' },
 }
 
-function HealthStatus({ onMode }: { onMode: (mode: 'local_supabase' | undefined) => void }) {
+function HealthStatus({ onMode, hidden = false }: { onMode: (mode: 'local_supabase' | undefined) => void; hidden?: boolean }) {
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<keyof typeof backendStates>('checking')
 
@@ -46,6 +47,7 @@ function HealthStatus({ onMode }: { onMode: (mode: 'local_supabase' | undefined)
   }
 
   const current = backendStates[status]
+  if (hidden) return null
 
   return <div className="health">
     <p role="status"><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${current.color}`} />{current.label}</p>
@@ -74,7 +76,8 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
   }, [setLocalAuth, setSessionChecked])
   const generation = useRef(0)
   const main = useRef<HTMLElement>(null)
-  const view = path === '/privacy' ? path : session
+  const publicView = !development && (guestPath(path) || path === '/account-type')
+  const view = path === '/privacy' || publicView ? path : session
     ? (path === '/security' && session.password_auth || (session.product_mode ? productWorkspacePath(session.account.role, path) : path === '/chat' || session.account.role === 'patient' && ['/profile', '/consent'].includes(path))) ? path : '/workspace'
     : path === '/' || ['/register', '/register/doctor'].includes(path) || path === '/recover' && otpAuth || path === '/verify' && challengeEmail ? path : '/sign-in'
   const oldView = useRef(view)
@@ -158,7 +161,8 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
     setSession(value)
     setChallengeEmail('')
     setNotice('')
-    navigate('/workspace', true)
+    const fromGuest = new URLSearchParams(window.location.search).get('from') === 'guest'
+    navigate(fromGuest && value.account.role === 'patient' ? '/guest/transfer' : '/workspace', true)
   }
 
   const scope = session ? `${session.account.account_id}:${session.family_context}:${session.family_revision}` : ''
@@ -186,7 +190,11 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
         ? <div className="page-width"><h2>Application tools</h2><p>Only explicitly granted patient-safe information is shown above.</p><Link to="/chat" go={navigate} className="button secondary">Open application chat</Link></div>
         : <PrivilegedWorkspace role={session.account.role} path={view} go={navigate} session={session} end={end} start={startChat} />)
 
-  if (session?.product_mode && view !== '/privacy') {
+  if (!development && (view === '/' || guestPath(view))) {
+    return <><HealthStatus onMode={authMode} hidden /><GuestWorkspace path={view} go={navigate} session={session} /></>
+  }
+
+  if (session?.product_mode && view !== '/privacy' && view !== '/account-type') {
     return <ApplicationShell key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} logout={() => void logout()}>
       {session.family_enabled && (session.account.role === 'caregiver' || session.test_workflows && session.account.role === 'patient' && view === '/chat')
         ? <Family session={session} changed={setSession} visible={session.account.role === 'caregiver'}>{workspace}</Family> : workspace}
@@ -209,7 +217,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
       </div>
     </header>
     <main id="main" tabIndex={-1} ref={main} className="main-content">
-      {view === '/privacy' ? <Privacy go={navigate} />
+      {view === '/privacy' ? <Privacy go={navigate} /> : view === '/account-type' ? <AccountType go={navigate} />
         : session ? session.family_enabled && (!session.product_mode || session.account.role === 'caregiver' || session.test_workflows && session.account.role === 'patient' && view === '/chat') ? <Family session={session} changed={setSession} visible={!session.product_mode || session.account.role === 'caregiver'}>{workspace}</Family> : workspace
         : view === '/' ? <Landing go={navigate} development={development} />
         : development && view === '/verify' ? <VerifyCode email={challengeEmail} go={navigate} onVerified={startSession} />

@@ -1,5 +1,16 @@
 # Core development plan
 
+## Integrated application and guest experience
+
+Use the reference screen mapping to extend the existing application. Keep guest
+device records separate from authenticated clinical records. Exercise the real
+local launcher and shared supervisor, preserving existing database volumes.
+Gate external operations and new source activations by exact approved scopes.
+Remaining acceptance work includes the clean doctor credential walkthrough,
+authorized doctor schedules, durable message read state and attachments,
+broader corpus and directory coverage, and independent clinical and OCR review.
+[Screen mapping and acceptance](docs/INTEGRATED_APPLICATION.md)
+
 ## Workspace follow-through
 
 - Use the existing password application and the isolated test profile for

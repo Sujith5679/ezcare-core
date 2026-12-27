@@ -254,7 +254,7 @@ class DiscoveryAgent:
         saved = self.snapshots(q) if local is None and prefs.live and self.snapshots and not prefs.directory_query else []
         if local is not None:
             rows = local
-            notices.append("Official Delhi directory snapshot. Distance and current availability are unknown where the source supplies no coordinates or schedule.")
+            notices.append("Official local directory snapshot. Distance and current availability are unknown where the source supplies no coordinates or schedule.")
         elif saved:
             rows = saved
             notices.append("Saved public map results. Check the source for current information.")

@@ -41,6 +41,23 @@ def run(*args, data=None):
     return r.stdout
 
 
+def check_images(pins, keys):
+    try:
+        engine = subprocess.run((*DOCKER, "version", "--format", "{{.Server.Version}}"),
+                                capture_output=True, timeout=12)
+        if engine.returncode or not engine.stdout.strip():
+            raise RuntimeError("Docker Desktop's Linux engine is unavailable. Start Docker Desktop and retry.")
+        for key in keys:
+            image = subprocess.run((*DOCKER, "image", "inspect", "--format", "{{.Id}}", pins[key]),
+                                   capture_output=True, timeout=12)
+            if image.returncode:
+                raise RuntimeError(f"Pinned Supabase image unavailable in desktop-linux: {pins[key]}. Check the local image cache.")
+    except FileNotFoundError:
+        raise RuntimeError("The Docker CLI was not found. Make Docker Desktop available in this terminal.") from None
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Docker Desktop did not answer the image preflight within 12 seconds.") from None
+
+
 def sql(text):
     return run(
         "exec",
@@ -162,11 +179,10 @@ def main():
     test = PROFILE.name == "test" and not password_mode
     smtp = product_email() if PROFILE.name == "clean" and not password_mode else None
     live_mail = bool(smtp and smtp.enabled)
-    HOME.mkdir(parents=True, exist_ok=True)
     pins = json.loads((ROOT / "supabase/images.lock.json").read_text())
     # Inspect every required image first: no automatic pull or package download.
-    for key in ("db", "auth", "rest", "kong") + (("inbucket",) if test else ()):
-        run("image", "inspect", pins[key])
+    check_images(pins, ("db", "auth", "rest", "kong") + (("inbucket",) if test else ()))
+    HOME.mkdir(parents=True, exist_ok=True)
     path = HOME / "credentials.json"
     if not path.exists():
         jwk = json.loads(ECAlgorithm.to_jwk(ec.generate_private_key(ec.SECP256R1())))
@@ -350,6 +366,7 @@ def main():
     ]
     if PROFILE.name == "clean" or password_mode:
         migrations.append(ROOT / "supabase/development/accounts_password.sql")
+        migrations.append(ROOT / "supabase/development/guest_import.sql")
     if PROFILE.name == "clean":
         migrations.append(ROOT / "supabase/development/doctor_credentials.sql")
     for file in migrations:
@@ -405,7 +422,7 @@ def main():
         },
         ports=local_ports("127.0.0.1:55326:3000"),
     )
-    if PROFILE.name == "clean":
+    if PROFILE.name == "clean" or password_mode:
         sql("notify pgrst, 'reload schema';")
     delivery = (
         "password sign-in, no email"

@@ -14,5 +14,13 @@ class PostgresReviewStore(PostgresCareStore):
     dispatcher = "care_private.review_dispatch"
 
 
+class PostgresCaseNotes(PostgresCareStore):
+    dispatcher = "care_private.case_note"
+
+
+class PostgresCaseConsent(PostgresCareStore):
+    dispatcher = "care_private.reconfirm_case"
+
+
 class PostgresDeliveryStore(PostgresCareStore):
     dispatcher = "care_private.delivery_dispatch"

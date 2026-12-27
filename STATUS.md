@@ -1,5 +1,24 @@
 # Core status
 
+## Integrated local application, 2026-12-27
+
+The existing React app now has public, guest, patient and doctor routes.
+Guests can keep personal logs on-device, use the assistant and sample OCR,
+and explicitly copy selected records to a PostgreSQL patient archive. The test
+database has separate consultation-note migrations and a second MFA-enabled
+sample account pair. Docker readiness and independent Uvicorn and Vite startup
+were restored using the existing images and volumes.
+
+Activated a separate educational index with 517 local BGE-small vectors from
+437 permission-eligible documents. Verified current citations, a genuine
+Groq paraphrase and cited fallback when response validation blocked generation.
+The same directory returns 11 official-source hospital listings across Delhi,
+Bengaluru, Chennai and Vellore. Edge verified an idempotent guest import and
+a two-browser consultation that retained its transcript after a restart. The
+isolated walkthrough recorded a simulated reminder and completed check-in.
+See the [launch and verification record](docs/INTEGRATED_APPLICATION.md)
+for browser captures, source coverage, permitted execution and remaining work.
+
 ## Workspace redesign, 2026-12-27
 
 Added shared desktop and mobile patient and doctor layouts, compact associated

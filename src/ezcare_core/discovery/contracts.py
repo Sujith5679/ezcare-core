@@ -25,6 +25,7 @@ PLACES = {
     "mumbai": ("Mumbai public centre", 19.0760, 72.8777),
     "bengaluru": ("Bengaluru public centre", 12.9716, 77.5946),
     "chennai": ("Chennai public centre", 13.0827, 80.2707),
+    "vellore": ("Vellore public centre", 12.9165, 79.1325),
     "kolkata": ("Kolkata public centre", 22.5726, 88.3639),
     "hyderabad": ("Hyderabad public centre", 17.3850, 78.4867),
     "pune": ("Pune public centre", 18.5204, 73.8567),

@@ -1,5 +1,18 @@
 # EzCare dataset inventory
 
+## Integrated educational and terminology indexes, 27 December 2026 IST
+
+The separately versioned local education generation holds 517 passages and 517
+BGE-small vectors from 437 explicitly eligible acquired publications. It draws
+from 50 guidelines, 109 meta-analyses, 159 review articles and 119 systematic
+reviews. These records were already in the inventory. The screened paragraphs
+retain exact recorded rights and provenance. Their clinical review is pending,
+and the new generation is excluded from provider sharing and training.
+
+The local terminology index exposes exact-name lookup over 62,138 permitted
+LOINC names and 723 unique RxNorm IDs from three retained search responses.
+Historical fingerprints and source inventories remain separate. [Index generation and scopes](../INTEGRATED_APPLICATION.md#separate-data-preparation)
+
 ## Workspace educational index update, 27 December 2026 IST
 
 The workspace build examined 396 evidence spans from an existing 124-document

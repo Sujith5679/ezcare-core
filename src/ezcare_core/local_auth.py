@@ -662,6 +662,7 @@ def application(runtime=None, *, intelligence=None):
         from .discovery.service import DiscoveryAgent
         from .drafts.fixtures import demo_draft_agent
         from .family.service import Family
+        from .knowledge.integrated_reference import expand_integrated
         from .knowledge.product_reference import configured
         from .knowledge.registry import KnowledgeError
         from .knowledge.workspace_reference import expand_factory
@@ -673,7 +674,7 @@ def application(runtime=None, *, intelligence=None):
         knowledge, configured_runtime = configured() if product or test_walkthrough else (None, None)
         if product or test_walkthrough:
             try:
-                knowledge = expand_factory(knowledge)
+                knowledge = expand_integrated(expand_factory(knowledge))
             except (KnowledgeError, OSError, ValueError, KeyError):
                 # A changed reference snapshot must not disable core sign-in or the existing index.
                 pass

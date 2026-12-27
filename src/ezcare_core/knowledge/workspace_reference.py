@@ -7,6 +7,7 @@ import time
 from filelock import FileLock
 
 from .answers import MedicalKnowledgeAgent, Settings, Topic
+from .answers.grounding import question_block
 from .answers.retrieval import E5Adapter
 from .product_index import DATA, readonly, write_atomic
 from .realtime.contracts import Response
@@ -142,23 +143,25 @@ class WorkspaceEvidence:
 
 def education_question(text, topics):
     clean = " ".join(text.lower().split()).rstrip("?.!")
-    for topic in topics:
-        for alias in topic.aliases:
-            literal = re.escape(alias.casefold())
-            if re.fullmatch(
-                rf"(?:(?:what is|what are|explain|tell me about|define|help me understand|learn about) )?(?:the )?{literal}",
-                clean,
-            ):
-                return f"What is {topic.name}?"
-            for aspect in ("symptoms", "causes", "risk factors", "prevention"):
-                if (
-                    re.fullmatch(
-                        rf"(?:(?:what are|tell me about|explain) )?(?:the )?{aspect} (?:of|for) {literal}",
-                        clean,
-                    )
-                    or clean == f"{alias} {aspect}"
-                ):
-                    return f"What are the {aspect} of {topic.name}?"
+    if question_block(clean):
+        return None
+    matched = [topic for topic in topics if any(re.search(
+        rf"(?<!\w){re.escape(alias.casefold())}(?!\w)", clean
+    ) for alias in topic.aliases)]
+    if len(matched) != 1:
+        return None
+    topic = matched[0]
+    if any(clean == alias.casefold() for alias in topic.aliases):
+        return f"What is {topic.name}?"
+    aspect = next((label for cue, label in (
+        (r"\b(?:symptoms?|signs)\b", "symptoms"), (r"\b(?:causes?|risk factors?)\b", "causes"),
+        (r"\bprevent\w*\b", "prevention"), (r"\b(?:test|tests|testing)\b", "tests"),
+    ) if re.search(cue, clean)), None)
+    if aspect and (re.search(r"\b(?:what|which|explain|about|list|describe|common)\b", clean)
+                   or clean.endswith(aspect)):
+        return f"What are the {aspect} of {topic.name}?"
+    if re.search(r"\b(?:what is|what are|explain|tell me about|define|meaning of|understand|learn about)\b", clean):
+        return f"What is {topic.name}?"
     return None
 
 
@@ -228,6 +231,7 @@ def expand_factory(base):
         agent.reference_warnings = (
             "Educational source excerpts. Individual and India-specific clinical applicability are unassessed.",
         )
+        agent.answer_limitations = ("General health education. Source context and independent clinical review matter.",)
         return CombinedReference(base(owner) if base else None, agent)
 
     return factory

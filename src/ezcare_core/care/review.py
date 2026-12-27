@@ -1,14 +1,17 @@
 """Case-scoped fictional review and consultation. No model calls or clinical release."""
 
 import asyncio
+import re
 from uuid import uuid4
 
 from ..api.errors import Failure, ServiceError
 from ..drafts.contracts import ClinicalDraft
 from ..emergency import GUIDANCE, screen
+from ..knowledge.answers.grounding import TREATMENT
 from ..knowledge.documents import canonical, digest
+from ..local_environment import environment
 from .review_contracts import ANSWERS, CHAT, NOTES, QUESTIONS, ReviewSelection
-from .store import PostgresReviewStore
+from .store import PostgresCaseNotes, PostgresReviewStore
 
 
 def content_for(draft, selection):
@@ -39,6 +42,7 @@ class Review:
     def __init__(self, care):
         self.care = care
         self.store = PostgresReviewStore()
+        self.notes = PostgresCaseNotes() if environment().name == "test" else None
         self.known = {}
         self.emergencies = set()
         self.emergency_cases = set()
@@ -59,9 +63,12 @@ class Review:
             raise ServiceError(Failure.DENIED)
         draft = await self.care.source(case)
         patient = self.care.consenters.get(case["id"])
+        participant = await self.care.identity(patient, ("patient",)) if patient else None
         if (
-            patient is None
-            or (await self.care.identity(patient, ("patient",))).actor != case["patient_id"]
+            participant is None
+            or participant.actor != case["patient_id"]
+            or participant.session != case["patient_session"]
+            or (identity.role == "patient" and identity.session != participant.session)
             or str(await self.care.profile(patient)) != case["patient_profile"]
         ):
             raise ServiceError(Failure.DENIED)
@@ -167,11 +174,18 @@ class Review:
             if body.request_id is None or body.answer not in ANSWERS:
                 raise ServiceError(Failure.INVALID)
             data["safe_text"] = ANSWERS[body.answer]
+        elif kind == "message" and body.note is not None:
+            note = body.note.strip()
+            if (self.notes is None or body.text or body.code or not note or TREATMENT.search(note)
+                or re.search(r"https?://|www\.|\b\d{6,}\b|[@<>\x00-\x1f]", note, re.I)):
+                raise ServiceError(Failure.INVALID)
+            data["note"] = note
         elif kind == "message":
             if body.text or body.code not in CHAT or CHAT[body.code][0] != identity.role:
                 raise ServiceError(Failure.INVALID)
             data["safe_text"] = CHAT[body.code][1]
-        result = await self.store.dispatch(identity, kind, data)
+        store = self.notes if kind == "message" and body.note is not None else self.store
+        result = await store.dispatch(identity, kind, data)
         if kind == "doctor" and body.action == "approve":
             self.approvers[(case["id"], case["revision"])] = (caller, result["approval"])
         await self.recheck(caller, (identity, case))

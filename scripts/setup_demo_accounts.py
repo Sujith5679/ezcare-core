@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 from fastapi.testclient import TestClient
 
 EMAILS = {"patient": "patient@ezcare.test", "doctor": "doctor@ezcare.test"}
+JOURNEY_EMAILS = {"patient": "patient2@ezcare.test", "doctor": "doctor2@ezcare.test"}
 ORIGIN = {"Origin": "http://127.0.0.1:5173"}
 AUTH = "/auth/local"
 
@@ -52,8 +53,8 @@ def save_file(path, credentials):
     pending.replace(path)
 
 
-def show_credentials(credentials):
-    for role, email in EMAILS.items():
+def show_credentials(credentials, emails=EMAILS):
+    for role, email in emails.items():
         print(f"{email}  password {credentials[role]['password']}")
     print("Doctor TOTP setup key: " + credentials["doctor"]["totp_secret"])
 
@@ -69,11 +70,11 @@ def call(client, method, path, body=None, *, status=200):
     return response.json() if response.content else None
 
 
-def login(client, role, entry, persist):
+def login(client, role, entry, persist, emails=EMAILS):
     from operate_phase_e import provision
     from phase_e_staff_smoke import totp
 
-    body = {"email": EMAILS[role], "purpose": role, "password": entry["password"]}
+    body = {"email": emails[role], "purpose": role, "password": entry["password"]}
     response = client.post("/api/v1" + AUTH + "/login", json=body)
     if response.status_code == 401 and "account" not in entry:
         value = call(client, "POST", AUTH + "/register", body)
@@ -133,7 +134,7 @@ def approve_fixture(doctor, registration):
         raise RuntimeError("The fictional approval is restricted to test storage.")
     verify_container()
     target = str(UUID(doctor))
-    if registration != "SYNTHETIC-EZCARE-DEMO":
+    if registration not in {"SYNTHETIC-EZCARE-DEMO", "SYNTHETIC-EZCARE-JOURNEY"}:
         raise RuntimeError("Unexpected fictional registry reference.")
     sql = f"""
 update care_private.verifications v
@@ -142,7 +143,7 @@ update care_private.verifications v
        'reason','Fictional local demo only. No NMC registry review.', 'recorded_at',clock_timestamp()))
   from care_private.doctors d
  where v.doctor_id=d.id and v.doctor_id='{target}' and v.status='pending'
-   and d.data->>'registration'='SYNTHETIC-EZCARE-DEMO';
+   and d.data->>'registration'='{registration}';
 """
     subprocess.run(
         [
@@ -168,7 +169,8 @@ update care_private.verifications v
     )
 
 
-def prepare_demo_profiles(patient, doctor, doctor_id):
+def prepare_demo_profiles(patient, doctor, doctor_id, *, journey=False):
+    registration = "SYNTHETIC-EZCARE-JOURNEY" if journey else "SYNTHETIC-EZCARE-DEMO"
     profile = call(patient, "GET", "/patient/profile")
     if profile is None:
         call(
@@ -176,7 +178,7 @@ def prepare_demo_profiles(patient, doctor, doctor_id):
             "PUT",
             "/patient/profile",
             {
-                "display_name": "Demo Patient",
+                "display_name": "Journey Patient" if journey else "Demo Patient",
                 "date_of_birth": "1990-01-01",
                 "preferred_language": "en",
             },
@@ -198,9 +200,9 @@ def prepare_demo_profiles(patient, doctor, doctor_id):
             {
                 "expected_revision": existing["revision"] if existing else 0,
                 "synthetic": True,
-                "display_name": "SYNTHETIC Demo Doctor",
+                "display_name": "SYNTHETIC Journey Doctor" if journey else "SYNTHETIC Demo Doctor",
                 "qualifications": "SYNTHETIC local demonstration",
-                "registration": "SYNTHETIC-EZCARE-DEMO",
+                "registration": registration,
                 "specialties": ["general_medicine"],
                 "languages": ["en"],
                 "location": "SYNTHETIC EzCare",
@@ -209,7 +211,7 @@ def prepare_demo_profiles(patient, doctor, doctor_id):
                 "available_until": (now + timedelta(days=6)).isoformat(),
             },
         )
-    approve_fixture(doctor_id, "SYNTHETIC-EZCARE-DEMO")
+    approve_fixture(doctor_id, registration)
     listing = call(doctor, "GET", "/care/state")
     entry = next(item for item in listing["doctors"] if item["id"] == doctor_id)
     if entry["status"] != "simulated_verified":
@@ -295,7 +297,7 @@ def prepare_overview_records(patient):
     print("Dashboard walkthrough record set is available in Medical Records.", flush=True)
 
 
-def create_case(patient, doctor, entry):
+def create_case(patient, doctor, entry, *, journey=False, followup=False):
     # Reuse actual V0.3 intake, consented memory, retained handoff and exact-version assignment.
     family = call(patient, "GET", "/family/state")
     active = next(
@@ -315,25 +317,39 @@ def create_case(patient, doctor, entry):
             },
         )
         patient.headers["X-EzCare-Profile-Context"] = family["active"]["context"]
+    memory = call(patient, "GET", "/chat/memory")
+    label = "SYNTHETIC Journey follow-up case" if followup else "SYNTHETIC EzCare demo case"
+    existing = next((item for item in memory["profiles"] if item["label"] == label), None)
     directory = call(patient, "GET", "/care/state")
     packets = call(doctor, "GET", "/care/sources")["packets"]
     for case in directory["cases"]:
         if (
             case["state"] in {"offered", "assigned"}
             and case["creator"] == entry["id"]
+            and (not journey or (existing and case["source_profile"] == existing["id"]))
             and any(
                 packet["case_id"] == case["id"] and packet["source_current"] for packet in packets
             )
         ):
-            assign_case(patient, doctor, entry, directory, case)
+            if journey and case["state"] == "assigned":
+                call(
+                    patient,
+                    "POST",
+                    f"/care/cases/{case['id']}/reconfirm",
+                    {
+                        "operation_id": str(uuid4()),
+                        "expected_revision": case["revision"],
+                        "confirmed": True,
+                    },
+                )
+                call(doctor, "GET", f"/care/cases/{case['id']}/review")
+            else:
+                assign_case(patient, doctor, entry, directory, case)
             print(
                 "Existing fictional assignment reconfirmed without recreating the case.", flush=True
             )
-            return
-    memory = call(patient, "GET", "/chat/memory")
+            return case["id"]
     # Existing owned records remain intact. Select the walkthrough's own record.
-    label = "SYNTHETIC EzCare demo case"
-    existing = next((item for item in memory["profiles"] if item["label"] == label), None)
     created = existing or call(
         patient,
         "POST",
@@ -356,6 +372,8 @@ def create_case(patient, doctor, entry):
             },
         )
     chat = call(patient, "GET", "/chat")
+    if chat.get("intake") is not None:
+        chat = call(patient, "POST", "/chat/reset", {"conversation_id": chat["conversation_id"]})
     for message, extra in (
         ("Start synthetic intake", {"intake_action": "start", "synthetic_consent": True}),
         (
@@ -375,12 +393,14 @@ def create_case(patient, doctor, entry):
                 **extra,
             },
         )
-    fixture = (
-        Path(__file__).resolve().parents[1] / "local-data/document-fixtures/synthetic-report.txt"
-    )
+    filename = "synthetic-table-v033.png" if journey else "synthetic-report.txt"
+    fixture = Path(__file__).resolve().parents[1] / "local-data/document-fixtures" / filename
     upload = patient.post(
         "/api/v1/documents",
-        headers={"Content-Type": "text/plain", "X-EzCare-Synthetic": "true"},
+        headers={
+            "Content-Type": "image/png" if journey else "text/plain",
+            "X-EzCare-Synthetic": "true",
+        },
         content=fixture.read_bytes(),
     )
     if upload.status_code != 202:
@@ -431,6 +451,7 @@ def create_case(patient, doctor, entry):
     )
     assign_case(patient, doctor, entry, directory, case)
     print("Fictional intake, retained draft and consented assignment verified.", flush=True)
+    return case["id"]
 
 
 def assign_case(patient, doctor, entry, directory, case):
@@ -459,6 +480,283 @@ def assign_case(patient, doctor, entry, directory, case):
     call(doctor, "GET", f"/care/cases/{case['id']}/review")
 
 
+def prepare_journey_conversation(patient, doctor, case_id):
+    path = f"/care/cases/{case_id}"
+    review = call(doctor, "GET", f"{path}/review")
+
+    def decision(who, action):
+        nonlocal review
+        packet = {
+            "assignment_revision": review["assignment_revision"],
+            "expected_sequence": review["sequence"],
+            "operation_id": str(uuid4()),
+            "action": action,
+        }
+        if who is doctor:
+            revision = review["current_revision"]
+            packet.update(
+                revision_id=revision["id"],
+                content_sha256=revision["content_sha256"],
+                context_reviewed=True,
+            )
+        call(who, "POST", f"{path}/review/{'doctor' if who is doctor else 'patient'}", packet)
+        review = call(doctor, "GET", f"{path}/review")
+
+    if review["consultation"] == "none":
+        decision(doctor, "request_consultation")
+    if review["consultation"] == "requested":
+        decision(patient, "accept_consultation")
+    if review["consultation"] == "accepted":
+        decision(doctor, "start_consultation")
+    if review["consultation"] == "active":
+        for who, note in (
+            (
+                doctor,
+                "I have reviewed the sample transcription. Has the blue marker changed since yesterday?",
+            ),
+            (patient, "Thank you. The blue marker is unchanged in this practice case."),
+        ):
+            if any(item["text"] == note for item in review["messages"]):
+                continue
+            call(
+                who,
+                "POST",
+                f"{path}/consultation/messages",
+                {
+                    "assignment_revision": review["assignment_revision"],
+                    "expected_sequence": review["sequence"],
+                    "operation_id": str(uuid4()),
+                    "synthetic": True,
+                    "note": note,
+                },
+            )
+            review = call(doctor, "GET", f"{path}/review")
+    print("Journey consultation and two persisted sample messages verified.", flush=True)
+
+
+def prepare_journey_appointment(patient):
+    current = call(patient, "GET", "/appointments")
+    if current["upcoming"] or current["past"] or current["proposals"]:
+        return
+    preview = call(patient, "GET", "/appointments/resume")
+    if preview["count"]:
+        print(
+            "Existing journey appointment requires explicit resumption in the browser.", flush=True
+        )
+        return
+    if not current["consented"]:
+        current = call(
+            patient,
+            "POST",
+            "/appointments/consent",
+            {
+                "profile_id": current["profile_id"],
+                "expected_revision": current["consent_revision"],
+                "operation_id": str(uuid4()),
+                "granted": True,
+                "confirmed": True,
+                "synthetic": True,
+            },
+        )
+    chat = call(patient, "GET", "/chat")
+
+    def discover(value):
+        nonlocal chat
+        chat = call(
+            patient,
+            "POST",
+            "/chat/messages",
+            {
+                "conversation_id": chat["conversation_id"],
+                "revision": chat["revision"],
+                "turn_id": str(uuid4()),
+                "message": "Search sample appointment locations",
+                "discovery_command": value,
+            },
+        )
+        return chat["discovery"]
+
+    found = discover(
+        {
+            "action": "search",
+            "preferences": {"place": "delhi", "radius_km": 3, "kinds": ["clinic"], "live": False},
+        }
+    )
+    selected = discover(
+        {
+            "action": "select",
+            "search_id": found["search_id"],
+            "listing_id": found["cards"][0]["listing"]["id"],
+            "result_sha256": found["result_sha256"],
+            "confirmed": True,
+        }
+    )
+    proposed = call(
+        patient,
+        "POST",
+        "/appointments/proposals",
+        {
+            "profile_id": current["profile_id"],
+            "consent_revision": current["consent_revision"],
+            "operation_id": str(uuid4()),
+            "action": "book",
+            "target": selected["handoff"],
+            "slot": current["slots"][-1],
+        },
+    )
+    item = proposed["proposals"][0]
+    booked = call(
+        patient,
+        "POST",
+        "/appointments/confirm",
+        {
+            "profile_id": current["profile_id"],
+            "consent_revision": proposed["consent_revision"],
+            "operation_id": str(uuid4()),
+            "proposal_id": item["id"],
+            "details_sha256": item["details_sha256"],
+            "confirmed": True,
+        },
+    )
+    if not booked["upcoming"]:
+        raise RuntimeError("Journey booking was not confirmed.")
+    print("Persistent simulated journey appointment confirmed.", flush=True)
+
+
+def prepare_journey_followup(patient, doctor, case_id, client, *, replace_paused=False):
+    history = call(patient, "GET", "/monitoring/history")
+    plans = [plan for plan in history["plans"] if plan["case_id"] == case_id]
+    plan_ids = {plan["id"] for plan in plans}
+    if any(row["plan_id"] in plan_ids for row in history["observations"]):
+        print("Retained journey follow-up observations already exist.", flush=True)
+        return
+    if plans and not (
+        replace_paused and len(plans) == 1 and plans[0]["state"] in {"paused", "expired"}
+    ):
+        print(
+            "Retained journey follow-up plan found. Its state is " + plans[0]["state"], flush=True
+        )
+        return
+    case_path = f"/care/cases/{case_id}"
+    current = call(doctor, "GET", case_path + "/review")
+    revision = current["current_revision"]
+    assignment = current["assignment_revision"]
+    if current["review_state"] == "pending":
+        current = call(
+            doctor,
+            "POST",
+            case_path + "/review/doctor",
+            {
+                "assignment_revision": assignment,
+                "expected_sequence": current["sequence"],
+                "operation_id": str(uuid4()),
+                "action": "approve",
+                "revision_id": revision["id"],
+                "content_sha256": revision["content_sha256"],
+                "context_reviewed": True,
+            },
+        )
+    delivery = current["demo_delivery"]
+    if delivery["status"] != "released":
+        if delivery["status"] != "prepared":
+            delivery = call(
+                doctor,
+                "POST",
+                case_path + "/demo-prescription/prepare",
+                {
+                    "assignment_revision": assignment,
+                    "expected_review_sequence": current["sequence"],
+                    "review_revision_id": revision["id"],
+                    "review_content_sha256": revision["content_sha256"],
+                    "operation_id": str(uuid4()),
+                },
+            )
+        call(
+            doctor,
+            "POST",
+            case_path + "/demo-prescription/release",
+            {
+                "assignment_revision": assignment,
+                "prescription_id": delivery["prescription"]["prescription_id"],
+                "artifact_sha256": delivery["artifact_sha256"],
+                "expected_revision": delivery["revision"],
+                "operation_id": str(uuid4()),
+                "confirmed": True,
+                "approval_sha256": delivery["approval_sha256"],
+            },
+        )
+    target = call(doctor, "GET", case_path + "/demo-prescription/monitoring-target")
+    view = call(
+        doctor,
+        "POST",
+        "/monitoring",
+        {
+            "operation_id": str(uuid4()),
+            "case_id": case_id,
+            "target": target,
+            "confirmed": True,
+            "schedule": {
+                "starts_at": (datetime.now(UTC) - timedelta(seconds=1)).isoformat(),
+                "timezone": "Asia/Kolkata",
+                "frequency_minutes": 5,
+                "duration_minutes": 10,
+                "response_window_minutes": 10,
+                "questions": ["progress", "symptoms"],
+                "reminder_kinds": ["followup"],
+            },
+        },
+    )
+    plan = view["plan"]
+    path = f"/monitoring/{plan['id']}"
+    call(
+        patient,
+        "POST",
+        path + "/decision",
+        {
+            "operation_id": str(uuid4()),
+            "expected_revision": plan["revision"],
+            "plan_sha256": plan["plan_sha256"],
+            "action": "consent",
+            "confirmed": True,
+            "in_app_reminders": True,
+        },
+    )
+    client.portal.call(client.app.state.monitoring.worker.tick)
+    deadline = time.monotonic() + 55
+    job = None
+    while time.monotonic() < deadline:
+        view = call(patient, "GET", path)
+        job = next((row for row in view["jobs"] if row["state"] == "delivered"), None)
+        if job or view["plan"]["state"] not in {"scheduled", "active"}:
+            break
+        time.sleep(1)
+    if job is None:
+        raise RuntimeError(
+            "The authorized simulated follow-up did not deliver in the worker window."
+        )
+    call(
+        patient,
+        "POST",
+        path + "/checkins",
+        {
+            "operation_id": str(uuid4()),
+            "expected_revision": view["plan"]["revision"],
+            "job_id": job["id"],
+            "status": "completed",
+            "synthetic": True,
+            "answers": {
+                "progress": "Reported improvement in this fictional follow-up.",
+                "symptoms": "The fictional blue marker is less noticeable.",
+            },
+        },
+    )
+    call(doctor, "GET", path + "/review")
+    print(
+        "Persistent simulated care plan, reminder, check-in and progress review verified.",
+        flush=True,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -472,9 +770,21 @@ def main():
         help="Display secrets only in your interactive terminal",
     )
     parser.add_argument(
+        "--journey",
+        action="store_true",
+        help="Use only patient2 and doctor2 in isolated test storage",
+    )
+    parser.add_argument(
         "--overview", action="store_true", help="Opt in to separate fictional dashboard readings"
     )
+    parser.add_argument(
+        "--replace-paused-followup",
+        action="store_true",
+        help="Create one replacement for a paused or expired sample plan without observations",
+    )
     args = parser.parse_args()
+    if args.replace_paused_followup and not args.journey:
+        parser.error("A sample follow-up replacement requires --journey.")
     if args.show_private and not sys.stdout.isatty():
         parser.error(
             "Display credentials only in your interactive owner terminal. Do not redirect output."
@@ -483,15 +793,17 @@ def main():
     from ezcare_core.local_auth import application
     from ezcare_core.local_environment import environment
 
-    path = environment().home / "demo-accounts.json"
+    emails = JOURNEY_EMAILS if args.journey else EMAILS
+    path = environment().home / ("journey-accounts.json" if args.journey else "demo-accounts.json")
     credentials = load_secret_file(path)
     if (
         args.show_private
         and not args.case
         and not args.overview
+        and not args.replace_paused_followup
         and all(credentials[role].get("account") for role in EMAILS)
     ):
-        show_credentials(credentials)
+        show_credentials(credentials, emails)
         return
 
     def persist():
@@ -500,21 +812,43 @@ def main():
     app = application()
     with TestClient(app, headers=ORIGIN) as client:
         patient, doctor = RoleClient(client), RoleClient(client)
-        login(patient, "patient", credentials["patient"], persist)
-        doctor_id = login(doctor, "doctor", credentials["doctor"], persist)
-        entry = prepare_demo_profiles(patient, doctor, doctor_id)
+        login(patient, "patient", credentials["patient"], persist, emails)
+        doctor_id = login(doctor, "doctor", credentials["doctor"], persist, emails)
+        entry = prepare_demo_profiles(patient, doctor, doctor_id, journey=args.journey)
         call(doctor, "GET", "/patient/profile", status=403)
         call(patient, "GET", "/admin/operations", status=403)
         print(
             "Persistent test patient and doctor logins, doctor MFA, and role isolation verified.",
             flush=True,
         )
-        if args.case:
-            create_case(patient, doctor, entry)
-        if args.overview:
+        if args.case or args.journey:
+            case_id = create_case(patient, doctor, entry, journey=args.journey)
+            if args.journey:
+                prepare_journey_conversation(patient, doctor, case_id)
+                prepare_journey_appointment(patient)
+                followup_id = create_case(patient, doctor, entry, journey=True, followup=True)
+                (path.parent / "journey-references.json").write_text(
+                    json.dumps(
+                        {
+                            "case": case_id,
+                            "followup_case": followup_id,
+                        },
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
+                prepare_overview_records(patient)
+                prepare_journey_followup(
+                    patient,
+                    doctor,
+                    followup_id,
+                    client,
+                    replace_paused=args.replace_paused_followup,
+                )
+        if args.overview and not args.journey:
             prepare_overview_records(patient)
     if args.show_private:
-        show_credentials(credentials)
+        show_credentials(credentials, emails)
 
 
 if __name__ == "__main__":

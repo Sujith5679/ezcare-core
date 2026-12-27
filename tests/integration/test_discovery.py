@@ -24,13 +24,34 @@ from ezcare_core.discovery.adapters import (
     pdf_layout,
 )
 from ezcare_core.discovery.contracts import Command, Preferences, public_url
+from ezcare_core.discovery.local_map import LocalMap
 from ezcare_core.discovery.ranking import deduplicate, rank
 from ezcare_core.discovery.service import DiscoveryAgent, fixtures, parsed_preferences
+from ezcare_core.knowledge.documents import digest
 from ezcare_core.private_chat_demo import demo_app
 
 
 def run(awaitable):
     return asyncio.run(awaitable)
+
+
+def test_pinned_local_osm_snapshot_has_radius_and_provenance(tmp_path, monkeypatch):
+    monkeypatch.setattr("ezcare_core.discovery.local_map.PROJECT_ROOT", tmp_path)
+    path = tmp_path / "local-data" / "fixture.json"
+    path.parent.mkdir()
+    raw = json.dumps(payload()).encode()
+    path.write_bytes(raw)
+    stamp = int(time.time())
+    with pytest.raises(ValueError):
+        LocalMap(path, "0" * 64, stamp)
+    index = LocalMap(path, digest(raw), stamp)
+    agent = DiscoveryAgent(synthetic_allowed=False, local_map=index, adapters=())
+    result = run(agent.handle("Find hospitals near Connaught Place within 2 km"))
+    assert result.status == "completed"
+    listing = result.cards[0].listing
+    assert listing.sources[0].origin == "openstreetmap"
+    assert listing.sources[0].license == "ODbL-1.0"
+    assert not index.lookup(Preferences(place="pune", radius_km=2, kinds=("hospital",)))
 
 
 def test_natural_preferences_clarification_and_explicit_refinement():

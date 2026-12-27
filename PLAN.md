@@ -1,5 +1,14 @@
 # Core development plan
 
+## Final application completion and pre-training preparation
+
+Use the existing product entry points and role boundaries. Separate ordinary
+configured inference from historical research execution. Validate complete
+model outputs, recheck source and access rights, and keep clinical actions
+simulated. Prioritize appointments, case communication and clean onboarding.
+Inventory the actual data and prepare a reproducible training handoff while
+holding unclear rights and keeping evaluation families separate.
+
 ## Integrated application and guest experience
 
 Use the reference screen mapping to extend the existing application. Keep guest

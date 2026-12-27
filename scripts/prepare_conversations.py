@@ -31,6 +31,7 @@ def main():
             ("care_notes.sql", "note_schema_receipt"),
             ("care_notes_actor.sql", "note_actor_receipt"),
             ("care_reconfirm.sql", "reconfirm_schema_receipt"),
+            ("care_message_delivery.sql", "message_delivery_schema_receipt"),
         ):
             case_source = (ROOT / "supabase/development" / filename).read_bytes()
             case_sha = hashlib.sha256(case_source).hexdigest()

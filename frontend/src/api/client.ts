@@ -536,6 +536,9 @@ export type ReviewState = {
   revision_history?: { id: string; revision: number; content_sha256: string; parent_sha256: string | null; created_at: string }[]
   audit?: { sequence: number; actor: string; role: string; action: string; recorded_at: string; content_sha256: string | null }[]
   demo_delivery?: DemoDelivery
+  unread_messages?: number
+  attachments?: Record<string, { report_index: number; review_revision: number }>
+  shareable_reports?: { index: number; review_revision: number }[]
 }
 
 function validReviewMessage(message: ReviewMessage, testWorkflows: boolean) {
@@ -554,6 +557,7 @@ export async function caseReviewRequest(session: Session, caseId: string, signal
       value.messages.some(m => !validReviewMessage(m, session.test_workflows === true)) ||
       (session.account.role === 'patient' && ['current_revision', 'approval', 'revision_history', 'audit'].some(key => key in value))) throw new ApiError(502)
   if (value.demo_delivery) validateDemoDelivery(value.demo_delivery, session, caseId)
+  if (value.unread_messages !== undefined && (!session.test_workflows || !Number.isInteger(value.unread_messages) || value.unread_messages < 0 || value.unread_messages > 40)) throw new ApiError(502)
   return value
 }
 

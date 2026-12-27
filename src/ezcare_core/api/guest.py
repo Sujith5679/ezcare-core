@@ -31,6 +31,7 @@ router = APIRouter(prefix="/api/v1/guest", tags=["guest"])
 class Question(Input):
     message: str = Field(min_length=1, max_length=400)
     topic: str | None = Field(default=None, pattern=r"^[a-z0-9-]{1,120}$")
+    previous_question: str | None = Field(default=None, max_length=300)
 
 
 class Term(Input):
@@ -110,6 +111,7 @@ async def chat(request: Request):
                 body.message,
                 public_only=True,
                 education_topic=body.topic,
+                previous_education=body.previous_question,
             )
         )
 

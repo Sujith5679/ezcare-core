@@ -25,6 +25,7 @@ from ezcare_core.api.errors import Failure, ServiceError
 from ezcare_core.api.schemas import Account, Assurance, is_synthetic_email
 
 RpcName = Literal[
+    "appointment_schedule",
     "guest_import",
     "initialize_patient_account",
     "initialize_caregiver_account",

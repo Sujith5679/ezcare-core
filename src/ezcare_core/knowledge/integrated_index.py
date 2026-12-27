@@ -52,7 +52,7 @@ def eligible(record, scope):
     )
 
 
-def choose(scope):
+def choose(scope, *, exclude=None, expiry=None):
     db = PROJECT_ROOT / scope["registry"]
     molds = ",".join("?" for _ in scope["publication_types"])
     terms = ",".join("?" for _ in scope["licenses"])
@@ -76,9 +76,12 @@ def choose(scope):
                 ),
             )
         )
-    seen, documents, chosen = set(), set(), []
+    known_documents, seen = exclude or (set(), set())
+    documents, chosen = set(), []
     dispositions = Counter()
     for relative, version in matches:
+        if expiry is not None and time.time() >= expiry:
+            raise TimeoutError("The staging lease elapsed during source selection.")
         dispositions["inspected"] += 1
         path = (DATA / relative).resolve()
         if (
@@ -90,6 +93,9 @@ def choose(scope):
             continue
         raw = path.read_bytes()
         record = json.loads(raw)
+        if record["document_id"] in known_documents:
+            dispositions["already_indexed"] += 1
+            continue
         if not eligible(record, scope) or record["document_id"] in documents:
             dispositions["held_record"] += 1
             continue
@@ -153,24 +159,68 @@ def choose(scope):
 
 
 def prepare(authorization, *, activate):
+    return _prepare(
+        authorization, activate=activate, pin=PIN, home=HOME, scope=policy()["knowledge"]
+    )
+
+
+def prepare_completion(authorization, *, activate):
+    pin = "b9e0c13b0d6308f219580e920912a3a9d41509a3c8e2f009ffd7fc21763603d4"
+    spec = json.loads((PROJECT_ROOT / "docs/application-knowledge-002.json").read_bytes())
+    if authorization != pin or digest(canonical(spec)) != pin or activate:
+        raise PermissionError("The approved expansion scope is for local staging only.")
+    scope = spec["knowledge"]
+    path = HOME / scope["excluded_generation"] / "education.sqlite3"
+    if file_hash(path) != scope["excluded_sha256"]:
+        raise PermissionError("The previous generation changed. No passages were processed.")
+    with readonly(path) as db:
+        excluded = (
+            {row[0] for row in db.execute("SELECT DISTINCT document FROM passages")},
+            {
+                row[0]
+                for row in db.execute("SELECT json_extract(record, '$.span_sha256') FROM passages")
+            },
+        )
+    return _prepare(
+        authorization,
+        activate=False,
+        pin=pin,
+        home=PROJECT_ROOT / "local-data/application-knowledge-002",
+        scope=scope,
+        exclude=excluded,
+    )
+
+
+def _prepare(authorization, *, activate, pin, home, scope, exclude=None):
     from .benchmark_dense import DenseEncoder
 
-    if authorization != PIN:
+    if authorization != pin:
         raise PermissionError("The exact authorized integrated index scope is required.")
-    scope = policy()["knowledge"]
-    HOME.mkdir(parents=True, exist_ok=True)
-    with FileLock(HOME / "build.lock", timeout=0):
-        plan_path = HOME / "build-plan.json"
-        if shutil.disk_usage(HOME).free < scope["max_output_bytes"] * 2:
+    home.mkdir(parents=True, exist_ok=True)
+    with FileLock(home / "build.lock", timeout=0):
+        expiry = None
+        if exclude:
+            lease_path = home / "lease.json"
+            if not lease_path.is_file():
+                write_atomic(
+                    lease_path,
+                    {"authorization": pin, "expires": time.time() + scope["max_seconds"]},
+                )
+            lease = json.loads(lease_path.read_bytes())
+            if lease["authorization"] != pin:
+                raise PermissionError("The existing staging lease is for another scope.")
+            expiry = lease["expires"]
+        plan_path = home / "build-plan.json"
+        if shutil.disk_usage(home).free < scope["max_output_bytes"] * 2:
             raise OSError("Insufficient disk space for the education index.")
         if not plan_path.is_file():
-            passages, dispositions = choose(scope)
+            passages, dispositions = choose(scope, exclude=exclude, expiry=expiry)
             if not passages:
                 raise ValueError("No acquired paragraphs passed the local eligibility check.")
             write_atomic(
                 plan_path,
                 {
-                    "authorization": PIN,
+                    "authorization": pin,
                     "version": RELEASE,
                     "records": passages,
                     "dispositions": dispositions,
@@ -178,13 +228,13 @@ def prepare(authorization, *, activate):
             )
         plan = json.loads(plan_path.read_bytes())
         passages = plan["records"]
-        if (plan["authorization"], plan["version"]) != (PIN, RELEASE) or not 0 < len(
+        if (plan["authorization"], plan["version"]) != (pin, RELEASE) or not 0 < len(
             passages
         ) <= scope["max_passages"]:
             raise ValueError("Invalid integrated index build plan.")
         encoder = DenseEncoder(DATA, scope["model"], 4)
-        identifier = digest(canonical([PIN, file_hash(plan_path), encoder.identity]))
-        folder = HOME / identifier
+        identifier = digest(canonical([pin, file_hash(plan_path), encoder.identity]))
+        folder = home / identifier
         folder.mkdir(exist_ok=True)
         db_path = folder / "education.sqlite3"
         receipt = folder / "result.json"
@@ -204,10 +254,13 @@ def prepare(authorization, *, activate):
                     """)
                     done = {key for (key,) in db.execute("SELECT id FROM passages")}
                     issued = {key for (key,) in db.execute("SELECT id FROM issued")}
-                    pending = [item for item in passages if item["id"] not in issued]
+                    pending = [
+                        item for item in passages if item["id"] not in (done if exclude else issued)
+                    ]
                     for offset in range(0, len(pending), 8):
                         if (
                             time.monotonic() - start >= scope["max_seconds"]
+                            or (expiry is not None and time.time() >= expiry)
                             or db_path.stat().st_size > scope["max_output_bytes"]
                         ):
                             raise TimeoutError(
@@ -236,7 +289,8 @@ def prepare(authorization, *, activate):
                             continue
                         with db:
                             db.executemany(
-                                "INSERT INTO issued VALUES (?)", [(item["id"],) for item in batch]
+                                "INSERT OR IGNORE INTO issued VALUES (?)",
+                                [(item["id"],) for item in batch],
                             )
                         vectors = encoder.encode([(item["text"], "") for item in batch], "passage")
                         if (
@@ -284,7 +338,7 @@ def prepare(authorization, *, activate):
             finally:
                 encoder.release()
             result = {
-                "authorization": PIN,
+                "authorization": pin,
                 "generation": identifier,
                 "sha256": file_hash(db_path),
                 "bytes": db_path.stat().st_size,
@@ -299,11 +353,11 @@ def prepare(authorization, *, activate):
             write_atomic(receipt, result)
         if activate:
             write_atomic(
-                HOME / "reference-active.json", {"authorization": PIN, "generation": identifier}
+                home / "reference-active.json", {"authorization": pin, "generation": identifier}
             )
             write_atomic(
-                HOME / "local-activation.json",
-                {"authorization": PIN, "local_educational_reference": True},
+                home / "local-activation.json",
+                {"authorization": pin, "local_educational_reference": True},
             )
         return result
 

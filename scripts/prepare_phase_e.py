@@ -43,19 +43,31 @@ def run(*args, data=None):
 
 def check_images(pins, keys):
     try:
-        engine = subprocess.run((*DOCKER, "version", "--format", "{{.Server.Version}}"),
-                                capture_output=True, timeout=12)
+        engine = subprocess.run(
+            (*DOCKER, "version", "--format", "{{.Server.Version}}"), capture_output=True, timeout=12
+        )
         if engine.returncode or not engine.stdout.strip():
-            raise RuntimeError("Docker Desktop's Linux engine is unavailable. Start Docker Desktop and retry.")
+            raise RuntimeError(
+                "Docker Desktop's Linux engine is unavailable. Start Docker Desktop and retry."
+            )
         for key in keys:
-            image = subprocess.run((*DOCKER, "image", "inspect", "--format", "{{.Id}}", pins[key]),
-                                   capture_output=True, timeout=12)
+            image = subprocess.run(
+                (*DOCKER, "image", "inspect", "--format", "{{.Id}}", pins[key]),
+                capture_output=True,
+                timeout=12,
+            )
             if image.returncode:
-                raise RuntimeError(f"Pinned Supabase image unavailable in desktop-linux: {pins[key]}. Check the local image cache.")
+                raise RuntimeError(
+                    f"Pinned Supabase image unavailable in desktop-linux: {pins[key]}. Check the local image cache."
+                )
     except FileNotFoundError:
-        raise RuntimeError("The Docker CLI was not found. Make Docker Desktop available in this terminal.") from None
+        raise RuntimeError(
+            "The Docker CLI was not found. Make Docker Desktop available in this terminal."
+        ) from None
     except subprocess.TimeoutExpired:
-        raise RuntimeError("Docker Desktop did not answer the image preflight within 12 seconds.") from None
+        raise RuntimeError(
+            "Docker Desktop did not answer the image preflight within 12 seconds."
+        ) from None
 
 
 def sql(text):
@@ -369,6 +381,8 @@ def main():
         migrations.append(ROOT / "supabase/development/guest_import.sql")
     if PROFILE.name == "clean":
         migrations.append(ROOT / "supabase/development/doctor_credentials.sql")
+        migrations.append(ROOT / "supabase/development/appointment_schedule.sql")
+        migrations.append(ROOT / "supabase/development/appointment_schedule_actor.sql")
     for file in migrations:
         source = file.read_text(encoding="utf-8")
         sha = hashlib.sha256(source.encode()).hexdigest()

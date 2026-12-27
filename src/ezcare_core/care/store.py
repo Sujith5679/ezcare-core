@@ -22,5 +22,9 @@ class PostgresCaseConsent(PostgresCareStore):
     dispatcher = "care_private.reconfirm_case"
 
 
+class PostgresCaseMessageDelivery(PostgresCareStore):
+    dispatcher = "care_private.case_message_delivery"
+
+
 class PostgresDeliveryStore(PostgresCareStore):
     dispatcher = "care_private.delivery_dispatch"

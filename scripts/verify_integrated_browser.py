@@ -282,6 +282,40 @@ def journey(browser, credentials, case):
             f"document.body.innerText.includes({json.dumps(second)})",
             "patient receives doctor reply without reload",
         )
+        browser.wait(
+            "[...document.querySelectorAll('button')].some(button => /Mark \\d+ unread/.test(button.textContent))",
+            "unread conversation count",
+        )
+        browser.evaluate(
+            "[...document.querySelectorAll('button')].find(button => /Mark \\d+ unread/.test(button.textContent)).click()"
+        )
+        browser.wait(
+            "![...document.querySelectorAll('button')].some(button => /Mark \\d+ unread/.test(button.textContent))",
+            "marked through persisted message cursor",
+        )
+        other.wait(
+            "document.body.innerText.includes('Share report transcription 1')",
+            "authorized report share",
+        )
+        assert other.evaluate("""(() => {
+          const original = window.confirm;
+          let confirmed = false;
+          window.confirm = () => { confirmed = true; return true; };
+          try { [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Share report transcription 1').click(); }
+          finally { window.confirm = original; }
+          return confirmed;
+        })()""")
+        browser.wait(
+            "document.body.innerText.includes('Open shared transcription')",
+            "unread attachment arrives",
+        )
+        browser.evaluate(
+            "[...document.querySelectorAll('button')].filter(button => button.textContent.trim() === 'Open shared transcription').at(-1).click()"
+        )
+        browser.wait(
+            browser.present('[aria-label="Shared sample report transcription"] li'),
+            "authorized transcription contents",
+        )
         shot(other, "doctor-case-conversation")
         shot(browser, "patient-case-conversation")
 

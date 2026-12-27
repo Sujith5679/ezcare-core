@@ -89,14 +89,20 @@ class Supervisor:
         discovery_command=None,
         discovery_state=None,
         education_topic=None,
+        previous_education=None,
         public_only=False,
     ):
         state = _signals(text, recent)
         # Emergency interruption precedes every agent, consent question and model call.
         if state["urgent"]:
             return _expected_reply(state)
-        if self.application_help and re.fullmatch(r"(?:hi|hello|hey|good (?:morning|afternoon|evening))[!. ]*", text.strip(), re.I):
-            return ChatReply(kind="conversation", message="Hello. What health topic or medication term would you like to explore?")
+        if self.application_help and re.fullmatch(
+            r"(?:hi|hello|hey|good (?:morning|afternoon|evening))[!. ]*", text.strip(), re.I
+        ):
+            return ChatReply(
+                kind="conversation",
+                message="Hello. What health topic or medication term would you like to explore?",
+            )
         if self.live and (medical_allowed or intake_allowed):
             state.update(routing_text=text, recent=tuple(recent[-3:]), live_authorized=True)
         wants_monitoring = (
@@ -216,7 +222,14 @@ class Supervisor:
         ):
             state["document_id"] = document_id
         if (
-            (medical_allowed or (self.test_patient_medication and intake_allowed and re.search(r"\bDEMO-[A-Za-z]+\b", text, re.I)))
+            (
+                medical_allowed
+                or (
+                    self.test_patient_medication
+                    and intake_allowed
+                    and re.search(r"\bDEMO-[A-Za-z]+\b", text, re.I)
+                )
+            )
             and not wants_discovery
             and not wants_intake
             and intake_action not in {"triage", "draft"}
@@ -277,10 +290,13 @@ class Supervisor:
                 r"(?:what about (?:that|precautions|causes|symptoms|prevention)|and then|what next)[?.! ]*",
                 normalized,
             ):
+                prior_question = previous_education if education else None
                 for turn in reversed(recent[-CONTEXT_TURNS:]):
                     if turn.reply.kind == "emergency":
                         break
                     if turn.reply.knowledge and turn.reply.knowledge.answer:
+                        if education:
+                            prior_question = turn.message
                         topic = next(
                             (
                                 t
@@ -293,9 +309,15 @@ class Supervisor:
                     # A topic change, failed answer or app-help turn ends implicit carryover.
                     break
                 if topic is None and education_topic:
-                    topic = next((t for t in self.knowledge.topics if t.id == education_topic), None)
+                    topic = next(
+                        (t for t in self.knowledge.topics if t.id == education_topic), None
+                    )
                 if topic is not None:
                     text = f"About {topic.aliases[0]}: {text}"
+                elif prior_question and getattr(self.knowledge, "archive", None):
+                    prior = self.knowledge.educational_question(prior_question)
+                    if prior and len(prior) <= 300:
+                        text = f"{text} In relation to this earlier educational question: {prior}"
             if education:
                 query = self.knowledge.educational_question(text)
                 if query:
@@ -377,7 +399,11 @@ class ChatService:
         documents = getattr(self._supervisor, "documents", None)
         intake = getattr(self._supervisor, "intake", None)
         return bool(
-            (agent is not None and agent.settings.enabled and not getattr(agent, "public_education", False))
+            (
+                agent is not None
+                and agent.settings.enabled
+                and not getattr(agent, "public_education", False)
+            )
             or (medication is not None and medication.enabled)
             or (documents is not None and documents.enabled)
             or (intake is not None and intake.enabled)
@@ -493,20 +519,27 @@ class ChatService:
         return ChatHistory(
             conversation_archive_enabled=getattr(self, "conversation_archive_enabled", False),
             synthetic_intake_enabled=conversation.intake_allowed,
-            synthetic_documents_enabled=conversation.intake_allowed and getattr(self, "synthetic_patient_documents", False),
+            synthetic_documents_enabled=conversation.intake_allowed
+            and getattr(self, "synthetic_patient_documents", False),
             medical_tools_enabled=conversation.medical_allowed,
             knowledge_origin="permitted_sources"
             if self._supervisor.knowledge is not None
             and not getattr(self._supervisor.knowledge.retriever, "synthetic", False)
             else "synthetic",
             inference_mode="live_groq"
-            if self._supervisor.live and (conversation.medical_allowed or conversation.intake_allowed)
+            if self._supervisor.live
+            and (conversation.medical_allowed or conversation.intake_allowed)
             else "offline",
             conversation_id=conversation.conversation_id,
             revision=conversation.revision,
             turns=list(conversation.turns),
             intake=conversation.intake,
-            memory_enabled=self.memory is not None and (conversation.medical_allowed or conversation.intake_allowed and getattr(self.memory, "patient_family", None) is not None),
+            memory_enabled=self.memory is not None
+            and (
+                conversation.medical_allowed
+                or conversation.intake_allowed
+                and getattr(self.memory, "patient_family", None) is not None
+            ),
             drafts_enabled=self.drafts is not None and conversation.clinician_allowed,
             care_enabled=getattr(self, "care_enabled", False),
             discovery_enabled=getattr(self._supervisor, "discovery", None) is not None,
@@ -516,7 +549,12 @@ class ChatService:
         )
 
     def history(
-        self, caller: Caller, *, medical_allowed=False, clinician_allowed=False, intake_allowed=False
+        self,
+        caller: Caller,
+        *,
+        medical_allowed=False,
+        clinician_allowed=False,
+        intake_allowed=False,
     ) -> ChatHistory:
         current = self._find(caller)
         if current is not None and (
@@ -533,14 +571,23 @@ class ChatService:
         return self._history(current)
 
     def reset(
-        self, caller: Caller, expected: UUID, *, medical_allowed=False, clinician_allowed=False, intake_allowed=False
+        self,
+        caller: Caller,
+        expected: UUID,
+        *,
+        medical_allowed=False,
+        clinician_allowed=False,
+        intake_allowed=False,
     ) -> ChatHistory:
         current = self._find(caller)
         if current is None or current.conversation_id != expected:
             raise ServiceError(Failure.CHAT_CHANGED)
         self.forget(caller)
         return self.history(
-            caller, medical_allowed=medical_allowed, clinician_allowed=clinician_allowed, intake_allowed=intake_allowed
+            caller,
+            medical_allowed=medical_allowed,
+            clinician_allowed=clinician_allowed,
+            intake_allowed=intake_allowed,
         )
 
     async def reply(
@@ -643,7 +690,9 @@ class ChatService:
             elif message.report_context:
                 raise ServiceError(Failure.INVALID)
             elif message.use_memory:
-                if self.memory is None or not (medical_allowed or intake_allowed and message.intake_action == 'start'):
+                if self.memory is None or not (
+                    medical_allowed or intake_allowed and message.intake_action == "start"
+                ):
                     raise ServiceError(Failure.DENIED)
                 seed = await self.memory.seed(
                     caller, message.memory_profile, message.memory_revision
@@ -715,7 +764,9 @@ class ChatService:
                 if reply.knowledge and reply.knowledge.answer
                 else None
             )
-            reference_expiry = reference_permit.check().get("expires") if reference_permit is not None else None
+            reference_expiry = (
+                reference_permit.check().get("expires") if reference_permit is not None else None
+            )
             if reference_expiry is not None:
                 lease = int(reference_expiry)
                 if lease < conversation.expires_at:

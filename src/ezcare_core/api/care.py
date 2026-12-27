@@ -12,7 +12,13 @@ from ..care.contracts import (
     VerifyDoctor,
 )
 from ..care.delivery_contracts import ApprovalSelection, ArtifactSelection, ReleaseConfirmation
-from ..care.review_contracts import ConsultationMessage, DoctorDecision, PatientDecision
+from ..care.review_contracts import (
+    ConsultationMessage,
+    ConversationReceipt,
+    DoctorDecision,
+    PatientDecision,
+    ReportShare,
+)
 from .dependencies import _read
 from .errors import Failure, ServiceError
 from .schemas import BrowserSession
@@ -115,6 +121,27 @@ async def consultation_message(case_id: UUID, request: Request, caller: Verified
     service = care(request).review
     urgent = service.interrupt(caller, case_id, body.note or body.text)
     return urgent or await service.action(caller, case_id, body, "message")
+
+
+@router.post("/cases/{case_id}/consultation/read")
+async def consultation_read(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).review.consultation_activity(
+        caller, case_id, "mark_read", await _read(request, ConversationReceipt)
+    )
+
+
+@router.post("/cases/{case_id}/consultation/reports")
+async def consultation_share(case_id: UUID, request: Request, caller: Verified):
+    return await care(request).review.consultation_activity(
+        caller, case_id, "share", await _read(request, ReportShare)
+    )
+
+
+@router.get("/cases/{case_id}/consultation/reports/{message_id}")
+async def consultation_report(case_id: UUID, message_id: UUID, request: Request, caller: Verified):
+    return await care(request).review.consultation_activity(
+        caller, case_id, "report", message_id=message_id
+    )
 
 
 @router.get("/cases/{case_id}/approval-target")

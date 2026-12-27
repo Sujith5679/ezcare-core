@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { careRequest, caseReviewRequest, demoDeliveryRequest } from './api/client'
 import type { CareCase, ReviewSelection, ReviewState, Session } from './api/client'
+import type { ReportReview } from './api/client'
 import { emergencyGuidance, localEmergency } from './safety'
 import { DemoPrescriptionView } from './DemoPrescriptionView'
 
@@ -9,11 +10,13 @@ export function CaseReviewView({ value: caseValue, session, emergency, messages 
   const [ack, setAck] = useState(false), [question, setQuestion] = useState('duration'), [chat, setChat] = useState(session.account.role === 'doctor' ? 'doctor_hello' : 'patient_hello'), [warning, setWarning] = useState('')
   const [releaseAck, setReleaseAck] = useState(false)
   const [note, setNote] = useState(''), [search, setSearch] = useState('')
+  const [report, setReport] = useState<{ message: string; value: ReportReview['confirmed_findings'] } | null>(null)
   const [selection, setSelection] = useState<ReviewSelection>({ differentials: ['pattern_alpha', 'pattern_beta'], include_investigation: true, include_mock_treatment: true, note: 'fixture_reviewed' })
   const active = useRef<AbortController | null>(null), latest = useRef('')
   const doctor = session.account.role === 'doctor'
   function accept(next: ReviewState) {
     setState(next); setError('')
+    if (next.emergency) setReport(null)
     const stamp = `${next.sequence}:${next.current_revision?.content_sha256}:${next.demo_delivery?.artifact_sha256}:${next.demo_delivery?.revision}`
     if (latest.current !== stamp) { setAck(false); setReleaseAck(false); if (next.current_revision) setSelection(next.current_revision.content.selection) }
     latest.current = stamp
@@ -30,7 +33,7 @@ export function CaseReviewView({ value: caseValue, session, emergency, messages 
       } catch { if (!closed && !controller.signal.aborted) { setState(null); setError('Review access or sources changed. Refresh the case before continuing.') } }
       finally { if (active.current === controller) active.current = null }
     }
-    function hide() { visible = false; active.current?.abort(); active.current = null; setState(null); setBusy(false); setAck(false); setReleaseAck(false) }
+    function hide() { visible = false; active.current?.abort(); active.current = null; setState(null); setReport(null); setBusy(false); setAck(false); setReleaseAck(false) }
     function focus() { visible = true; void refresh() }
     function visibility() { if (document.visibilityState === 'hidden') hide(); else focus() }
     function blur() { if (!messages) hide() }
@@ -61,6 +64,28 @@ export function CaseReviewView({ value: caseValue, session, emergency, messages 
       const next = await caseReviewRequest(session, caseValue.id, controller.signal)
       if (!controller.signal.aborted) { accept(next); setNote('') }
     } catch { if (!controller.signal.aborted) { setError('Message was not confirmed. Wait for the current conversation to refresh before retrying.') } }
+    finally { if (active.current === controller) { active.current = null; setBusy(false) } }
+  }
+  async function conversation(action: 'read' | 'share' | 'report', target: string | number) {
+    if (!state || busy || state.emergency || !session.test_workflows) return
+    active.current?.abort()
+    const controller = new AbortController(); active.current = controller; setBusy(true); setError('')
+    const path = `/cases/${caseValue.id}/consultation`
+    const scope = { assignment_revision: caseValue.revision }
+    try {
+      if (action === 'report') {
+        const value = await careRequest<{ synthetic: boolean; confirmed_findings: ReportReview['confirmed_findings'] }>(session, `${path}/reports/${encodeURIComponent(String(target))}`, controller.signal)
+        if (value.synthetic !== true || !Array.isArray(value.confirmed_findings)) throw new Error('Invalid report response')
+        if (!controller.signal.aborted) setReport({ message: String(target), value: value.confirmed_findings })
+      } else {
+        const body = action === 'read' ? { ...scope, sequence: target } : {
+          ...scope, report_index: target, confirmed: true, expected_sequence: state.sequence, operation_id: crypto.randomUUID(),
+        }
+        await careRequest(session, `${path}/${action === 'read' ? 'read' : 'reports'}`, controller.signal, body)
+        const next = await caseReviewRequest(session, caseValue.id, controller.signal)
+        if (!controller.signal.aborted) accept(next)
+      }
+    } catch { if (!controller.signal.aborted) { setReport(null); setError('Conversation access or report sharing could not be confirmed.') } }
     finally { if (active.current === controller) { active.current = null; setBusy(false) } }
   }
   async function deliver(action: 'prepare' | 'release' | 'acknowledge') {
@@ -126,12 +151,19 @@ export function CaseReviewView({ value: caseValue, session, emergency, messages 
         <details><summary>Private revision and decision audit</summary><pre>{JSON.stringify({ revisions: state.revision_history, audit: state.audit, approval_interface: state.approval }, null, 2)}</pre></details>
       </>}
       <section aria-label="Private synthetic case messages"><h4>Case messages</h4>
+        {messages && !!state.unread_messages && <button type="button" className="portal-action" disabled={busy} onClick={() => void conversation('read', Math.max(...state.messages.map(message => message.sequence)))}>Mark {state.unread_messages} unread {state.unread_messages === 1 ? 'message' : 'messages'} as read</button>}
         {messages && <label>Search messages<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>}
         {!state.messages.length && <p>No case messages yet.</p>}
         <div className={messages ? 'case-transcript' : undefined} tabIndex={messages && state.messages.length ? 0 : undefined} role={messages ? 'log' : undefined} aria-label={messages ? 'Conversation transcript' : undefined}>{state.messages.filter(message => message.text.toLowerCase().includes(search.toLowerCase())).map(m => <article key={m.id} className={messages ? 'guest-answer' : undefined}><p>{m.text}</p><small>{m.role} · {new Date(m.recorded_at).toLocaleString()} · {m.kind.replaceAll('_', ' ')} · Sample case</small>
+          {state.attachments?.[m.id] && <button className="portal-action" type="button" disabled={!safe} onClick={() => void conversation('report', m.id)}>Open shared transcription</button>}
           {!doctor && m.kind === 'info_request' && !state.messages.some(reply => reply.reply_to === m.id) && <div>{(m.code === 'duration' ? ['two_days', 'three_days', 'unknown'] : m.code === 'onset' ? ['yesterday', 'unknown'] : ['unchanged', 'unknown']).map(answer => <button key={answer} type="button" disabled={!safe} onClick={() => void act('answer_information', { request_id: m.id, answer })}>Respond: {answer.replaceAll('_', ' ')}</button>)}</div>}
         </article>)}</div>
       </section>
+      {messages && report && state.attachments?.[report.message] && <section className="portal-card" aria-label="Shared sample report transcription"><h4>Shared sample report transcription</h4><p>Source-confirmed transcription for this practice case. Clinical verification remains pending.</p>
+        <ul>{report.value.map(row => <li key={row.finding_index}>{row.test_name ?? 'Unknown test'} · {row.value ?? 'Unknown value'} {row.unit ?? ''}{row.reference_range ? ` · printed range ${row.reference_range}` : ''}</li>)}</ul>
+        <button className="portal-action" type="button" onClick={() => setReport(null)}>Close transcription</button></section>}
+      {messages && state.consultation === 'active' && state.shareable_reports?.map(item => <button className="portal-action" type="button" key={item.index} disabled={!safe}
+        onClick={() => { if (window.confirm('Share this confirmed sample transcription with the assigned participant?')) void conversation('share', item.index) }}>Share report transcription {item.index + 1}</button>)}
       {!doctor && state.consultation === 'requested' && <button type="button" className="button secondary" disabled={!safe} onClick={() => void act('accept_consultation')}>Accept fictional consultation</button>}
       {state.consultation === 'active' && (session.test_workflows ? <form className="form-stack" onSubmit={event => { event.preventDefault(); void send() }}><label>Message<textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={3} required placeholder="Write a non-urgent message for this sample case…" /></label><button className="button primary" disabled={!safe || !note.trim()}>Send message</button></form> : <><label>Fictional consultation message<select aria-label="Fictional consultation message" value={chat} onChange={e => setChat(e.target.value)}>{(doctor ? ['doctor_hello', 'doctor_marker_question', 'doctor_ack'] : ['patient_hello', 'patient_no_change', 'patient_changed']).map(code => <option key={code} value={code}>{code.replaceAll('_', ' ')}</option>)}</select></label><button type="button" className="button secondary" disabled={!safe} onClick={() => void send()}>Send fictional consultation message</button></>)}
       <label>Synthetic emergency report<textarea aria-label="Synthetic emergency report" maxLength={1000} value={warning} onChange={e => setWarning(e.target.value)} /></label><button type="button" className="button secondary" onClick={reportEmergency}>Report synthetic emergency now</button>

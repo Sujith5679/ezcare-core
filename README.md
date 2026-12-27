@@ -1,5 +1,8 @@
 # EzCare Core
 
+The [final application handoff](docs/FINAL_APPLICATION.md) covers local startup,
+provider configuration, practice scheduling, data staging and verification.
+
 The normal local site now offers guest tools, patient accounts and doctor
 accounts. See the [integrated application guide](docs/INTEGRATED_APPLICATION.md)
 for Docker preparation, separate Uvicorn and Vite commands, the second sample

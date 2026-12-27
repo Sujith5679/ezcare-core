@@ -1,5 +1,25 @@
 # Core status
 
+## Final application and pre-training preparation
+
+Started from `7a3286f`. The clean PostgreSQL workflow has operator-reviewed
+doctor credentials, doctor-published availability, and local practice booking,
+atomic rescheduling and cancellation. The isolated case conversation now has
+durable read cursors, authorized sample report references and in-app unread
+notifications. Test and ordinary accounts still use separate storage.
+
+The ordinary Gateway path supports offline, free-only configured Groq and
+local Ollama. GPT-OSS 20B returned a validated reply with two source pointers.
+Other calls preserved cited extract fallback. The owner-approved local cohort
+staged 2,033 vectors from 1,798 additional publications and left the active
+index unchanged. Training clearance remains at zero. [Runbook, evidence and
+outstanding acceptance](docs/FINAL_APPLICATION.md)
+
+Edge verified clean patient and pending doctor onboarding, role denial and
+two-session sample messaging with a shared transcription and read receipt.
+Rollback-only PostgreSQL checks exercised credential review and scheduling
+isolation. The final application runs on the clean loopback profile.
+
 ## Integrated local application, 2026-12-27
 
 The existing React app now has public, guest, patient and doctor routes.

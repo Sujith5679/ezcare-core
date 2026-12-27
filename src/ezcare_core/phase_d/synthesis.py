@@ -79,6 +79,9 @@ class Explainer:
         self.runtime, self.retriever = runtime, retriever
 
     def event(self, status):
+        if getattr(self.runtime, "ordinary", False):
+            self.runtime.event(status)
+            return
         with self.runtime.file_lock:
             data = self.runtime._read()
             data.setdefault("application_events", []).append(
@@ -144,15 +147,19 @@ class Explainer:
         self.retriever.validate_answer(original)
         await check()
         refs = {r.id: r for r in original.citations}
+        ordinary = getattr(self.runtime, "ordinary", False)
+        local = ordinary and self.runtime.name == "ollama"
         catalog, contexts, seen = {}, [], set()
         for statement in original.answer.statements[:2]:
             ref = refs[statement.citation_id]
             span = ref.citation.span
-            packet = self.retriever.documents.get(span.document)
+            archive = getattr(self.retriever, "local_generation_only", False)
+            packet = None if archive else self.retriever.documents.get(span.document)
             if (
-                not packet
-                or packet["version"] != span.version
-                or ref.citation.license != "cc_by_4_0"
+                (archive and not local)
+                or (not archive and (not packet or packet["version"] != span.version))
+                or ref.citation.license
+                not in ({"cc_by_4_0", "cc0_1_0"} if local else {"cc_by_4_0"})
             ):
                 return original
             context = next(c for c in statement.required_context if c.span.section == span.section)
@@ -193,7 +200,8 @@ class Explainer:
                 contexts.append(dict(id=digest(body.encode()), text=body))
         if not catalog or sum(len(c["text"]) for c in contexts) > 11000:
             return original
-        self.runtime.allow_context(contexts)
+        if not ordinary:
+            self.runtime.allow_context(contexts)
         schema = dict(
             type="object",
             properties={
@@ -235,8 +243,14 @@ class Explainer:
             generated = await self.task(
                 "grounded_explain",
                 dict(
-                    question=question,
-                    instruction="Explain the relevant source quotes in plain language. Return quote_id and a short text. One claim per quote. Use only that quote's content words, with simple connecting words. Keep all quantities, qualifiers and negation. Never invent a quotation or source ID. If rewording adds unsupported words, use 'The source explains:' followed by the supported wording. This is educational only, never advice.",
+                    question="Explain the selected public reference excerpts."
+                    if ordinary
+                    else question,
+                    instruction=(
+                        "Select at most two quote IDs relevant to this educational explanation. Preserve the original wording if it is clear. A short paraphrase is allowed only if every content word is already in that exact quote and all numbers, qualifiers and negation are preserved. When unsure, return the selected quote verbatim in the text field. Never add advice."
+                        if ordinary
+                        else "Explain the relevant source quotes in plain language. Return quote_id and a short text. One claim per quote. Use only that quote's content words, with simple connecting words. Keep all quantities, qualifiers and negation. Never invent a quotation or source ID. If rewording adds unsupported words, use 'The source explains:' followed by the supported wording. This is educational only, never advice."
+                    ),
                     allowed_connectors=sorted(COMMON),
                 ),
                 contexts,

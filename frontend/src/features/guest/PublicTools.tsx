@@ -39,9 +39,12 @@ export function GuestChat({ go, initial, entries, consent, save }: { go: Navigat
     setError(''); setText(''); setBusy(true)
     setTurns(previous => [...previous.slice(-19), { id, text: question }])
     try {
-      const previous = turns.at(-1)?.reply
+      const previous = turns.at(-1)
       const reply = localEmergency(question).urgent ? { kind: 'emergency', message: emergencyGuidance } as ChatReply
-        : await request<ChatReply>('/guest/chat', { method: 'POST', body: { message: question, topic: previous?.knowledge?.answer ? previous.knowledge_topic : undefined }, timeoutMs: 70_000, signal: controller.signal })
+        : await request<ChatReply>('/guest/chat', { method: 'POST', body: { message: question,
+          topic: previous?.reply?.knowledge?.answer ? previous.reply.knowledge_topic : undefined,
+          previous_question: previous?.reply?.knowledge?.answer && previous.text.length <= 300 ? previous.text : undefined,
+        }, timeoutMs: 70_000, signal: controller.signal })
       if (controller.signal.aborted) return
       setTurns(rows => rows.map(row => row.id === id ? { ...row, reply } : row))
       if (consent && remember) await save(entry('conversation', question, reply.knowledge?.answer?.statements.map(statement => statement.text).join('\n') || reply.message, new Date().toISOString(), reply.knowledge?.citations.map(item => item.citation.url).join('\n') || '', id))
@@ -131,7 +134,14 @@ export function GuestReport({ go }: { go: Navigate }) {
     {file && <button className="guest-tool-button" type="button" onClick={() => choose(null)}>Delete report and extracted fields</button>}
   </form>{error && <p role="alert" className="guest-error">{error}</p>}{preview && file && (file.type.startsWith('image/') ? <img className="guest-report-preview" src={preview} alt="Attached report preview" /> : <a href={preview} target="_blank" rel="noreferrer">Open original file preview</a>)}</Panel>
   <Panel title="Extracted fields and review"><p>Verify values against the source. The fields remain unverified medical information.</p>
-    {result ? <><div className="guest-table"><table><thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Printed range</th><th>Source</th></tr></thead><tbody>{result.findings.map((row, index) => <tr key={index}><td>{row.test_name.text}</td>{(['value', 'unit', 'reference_range'] as const).map(field => <td key={field}><input aria-label={`${row.test_name.text} ${field.replace('_',' ')}`} value={edits[`${index}-${field}`] ?? row[field]?.text ?? ''} placeholder="Unknown" maxLength={130} onChange={event => { setConfirmed(false); setEdits(previous => ({ ...previous, [`${index}-${field}`]: event.target.value })) }} /></td>)}<td>Page {row.test_name.page}, line {row.test_name.line + 1}{row.confidence != null ? ` · ${Math.round(row.confidence * 100)}% engine score` : ' · confidence unknown'}</td></tr>)}</tbody></table></div>
+    {result ? <><div className="guest-table"><table><thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Printed range</th></tr></thead><tbody>{result.findings.map((row, index) => <tr key={index}>
+      {(['test_name', 'value', 'unit', 'reference_range'] as const).map(field => {
+        const source = row[field]
+        const fieldId = `report-review-${index}-${field}`
+        const unsure = !source || /^\s*[?—–-]+\s*$/.test(source.text) || (source.confidence !== null && source.confidence !== undefined && source.confidence < 0.8)
+        return <td key={field}><input aria-describedby={fieldId} aria-label={`${row.test_name.text} ${field.replaceAll('_',' ')}`} value={edits[`${index}-${field}`] ?? source?.text ?? ''} placeholder="Unknown" maxLength={130} onChange={event => { setConfirmed(false); setEdits(previous => ({ ...previous, [`${index}-${field}`]: event.target.value })) }} />
+          <small id={fieldId}>{source ? `Page ${source.page}, line ${source.line + 1}${source.confidence == null ? '' : ` · ${Math.round(source.confidence * 100)}% OCR score`}` : 'Value absent from the source'}{unsure && ' · Review this field'}</small></td>
+      })}</tr>)}</tbody></table></div>
     {!result.findings.length && <p>No supported numeric fields were found.</p>}
     {result.findings.length > 0 && <><button className="button secondary" type="button" onClick={() => setConfirmed(true)}>Confirm displayed transcription</button>{confirmed && <p role="status">Confirmed for this browser view. Clinical verification remains pending.</p>}</>}
     <details><summary>Original extracted text</summary>{result.extraction?.pages.map(page => <section key={page.number}><h3>Page {page.number}</h3><pre>{page.lines.map(line => line.text).join('\n')}</pre></section>)}</details>

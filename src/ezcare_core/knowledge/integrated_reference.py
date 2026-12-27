@@ -164,6 +164,7 @@ class ArchiveIndex:
 
 class ArchiveEvidence:
     synthetic = False
+    local_generation_only = True
 
     def __init__(self):
         self.path, self.info = active()
@@ -292,11 +293,12 @@ class IntegratedReference:
             self.baseline.retriever.close()
 
 
-def expand_integrated(factory):
+def expand_integrated(factory, runtime=None):
     if not authorized_local():
         return factory
 
     from ..phase_d.knowledge import LocalSelection
+    from ..phase_d.synthesis import Explainer
     from .product_reference import EducationAuthorization
 
     archive = ArchiveEvidence()
@@ -322,6 +324,8 @@ def expand_integrated(factory):
         agent.answer_limitations = (
             "General education from acquired reference excerpts. Independent clinical review is pending.",
         )
+        if getattr(runtime, "ordinary", False) and runtime.name == "ollama":
+            agent.explainer = Explainer(runtime, archive)
         return IntegratedReference(factory(owner) if factory else None, agent)
 
     return make

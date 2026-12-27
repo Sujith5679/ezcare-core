@@ -64,7 +64,7 @@ export function DoctorApplication({ proof, subject }: { proof: string; subject: 
       <label>Professional experience in years<input name="experience_years" type="number" required min="0" max="80" defaultValue={details?.experience_years} /></label>
       <button className="button primary" disabled={busy}>Submit credentials</button>
     </form>}
-    {data && <details open={data.current}><summary>{data.current ? 'Account approval proof' : 'Owner-only administrator setup'}</summary>
+    {data && (data.current || import.meta.env.VITE_ENABLE_LOCAL_ADMIN_BOOTSTRAP === '1') && <details open={data.current}><summary>{data.current ? 'Account approval proof' : 'Owner-only administrator setup'}</summary>
       <p>{data.current ? 'Credential review passed. Share the short-lived proof privately with your administrator.' : 'The installation owner may use this proof to set up the first administrator. Doctor access requires approved credentials.'}</p>
       <p>Account reference <code>{subject}</code></p>
       <button className="button secondary" disabled={!proof} onClick={() => void navigator.clipboard.writeText(proof).then(() => setNotice('Approval proof copied.')).catch(() => setError('Clipboard unavailable.'))}>Copy approval proof</button></details>}

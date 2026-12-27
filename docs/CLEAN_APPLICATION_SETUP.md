@@ -72,7 +72,7 @@ $env:EZCARE_LOCAL_AUTH_MODE = 'password'
 & '.\.venv\Scripts\python.exe' scripts/operate_phase_e.py doctor
 ```
 
-The first administrator uses the separate owner-only `admin` command and the **Owner-only administrator setup** proof from their registration flow. Keep this bootstrap proof private. After role approval, the applicant signs in again with MFA. Verified credentials are due for review after 365 days. An expired or suspended review prevents current doctor access. The administrator can start a recheck and submit new evidence. Clinical use stays disabled for clean accounts.
+For first-time administrator setup only, launch Vite with `$env:VITE_ENABLE_LOCAL_ADMIN_BOOTSTRAP='1'` in its terminal. Use the separate owner-only `admin` command and the **Owner-only administrator setup** proof from that registration flow. Keep the proof private. Close that frontend session and remove the environment option before ordinary startup. After role approval, the applicant signs in again with MFA. Verified credentials are due for review after 365 days. An expired or suspended review prevents current doctor access. The administrator can start a recheck and submit new evidence. Clinical use stays disabled for clean accounts.
 
 ## Persistent demo accounts
 

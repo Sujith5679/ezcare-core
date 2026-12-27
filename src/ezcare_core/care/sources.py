@@ -336,6 +336,26 @@ class RetainedSources:
             raise ServiceError(Failure.CONFLICT)
         return draft
 
+    async def shared_report(self, case, draft, index):
+        if not 0 <= index < len(draft.sources.reports):
+            raise ServiceError(Failure.DENIED)
+        doctor = self.doctors.get(case["creator"])
+        if doctor is None:
+            raise ServiceError(Failure.DENIED)
+        _, packet = await self.read(doctor, case_id=case["id"])
+        if self.validate(packet) != draft or index >= len(packet["snapshot"]["reports"]):
+            raise ServiceError(Failure.CONFLICT)
+        review = ReportReview.model_validate(packet["snapshot"]["reports"][index])
+        if sha(review) != draft.sources.reports[index]["review_sha256"]:
+            raise ServiceError(Failure.CONFLICT)
+        return {
+            "synthetic": True,
+            "review_revision": review.revision,
+            "confirmed_findings": [
+                field.model_dump(mode="json") for field in review.confirmed_findings
+            ],
+        }
+
     async def delete(self, caller, packet_id):
         identity = await self.care.identity(caller, ("patient",))
         await self.store.dispatch(identity, "delete", {"id": str(packet_id)})

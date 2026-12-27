@@ -1,5 +1,17 @@
 # EzCare dataset inventory
 
+## Final application staging tranche
+
+The registry audit counted 30,982 normalized versions across the retained
+authority families. The newly approved local staging batch added a separate
+generation with 2,033 vectors from 1,798 publications. Its 18,340 inspected
+registry entries included 437 previously indexed documents, 263 held records,
+and 15,840 records without an eligible passage. Two selected passages exceeded
+the embedding token limit. The 13,385,728-byte staged SQLite index has SHA-256
+`625e8efce0657c6dcc1e225929bca37af4e37f86d95c5a558df23ee3abd1eaba`.
+The acquired count and existing active generation remain separate. Training
+clearance is zero. [Scope and measured results](../FINAL_APPLICATION.md)
+
 ## Integrated educational and terminology indexes, 27 December 2026 IST
 
 The separately versioned local education generation holds 517 passages and 517

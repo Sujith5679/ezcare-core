@@ -10,6 +10,7 @@ import { Link } from '../../ui'
 import type { Navigate } from '../../ui'
 import { WorkspaceIcon } from './WorkspaceIcon'
 import type { IconName } from './WorkspaceIcon'
+import { BookingPreview, scheduledBookings, useSchedule } from './Schedule'
 
 type Data<T> = { status: 'ready'; value: T } | { status: 'loading' | 'unavailable' | 'error' }
 type ReviewedCase = { entry: CareCase; review: ReviewState | null }
@@ -102,13 +103,23 @@ function LatestMessage({ reviews, role, go }: { reviews: ReviewedCase[]; role: '
   const recent = reviews.flatMap(({ entry, review }) => (review?.messages ?? []).filter(message => message.role !== role).map(message => ({ entry, message })))
     .sort((a, b) => Date.parse(b.message.recorded_at) - Date.parse(a.message.recorded_at))[0]
   if (!recent) return <p className="portal-empty">{reviews.some(item => !item.review) ? 'Some conversation access needs rechecking.' : 'No recent messages.'}</p>
-  return <><p className="portal-message-preview">{recent.message.text}</p><small className="portal-muted">{formatDate(recent.message.recorded_at)}</small><div><Link className="portal-action" to={`/consultations?case=${encodeURIComponent(recent.entry.id)}`} go={go}>Open conversation</Link></div></>
+  const unread = reviews.reduce((count, entry) => count + (entry.review?.unread_messages ?? 0), 0)
+  return <><p className="portal-message-preview">{recent.message.text}</p><small className="portal-muted">{formatDate(recent.message.recorded_at)}{unread > 0 && ` · ${unread} unread`}</small><div><Link className="portal-action" to={`/consultations?case=${encodeURIComponent(recent.entry.id)}`} go={go}>Open conversation</Link></div></>
+}
+
+export function ConversationNotifications({ session, end, go }: { session: Session; end: SessionDenied; go: Navigate }) {
+  const { data, retry } = useOverview(session, end)
+  return <Card title="Conversation notifications" icon="message"><DataView state={data.reviews} retry={retry}>{reviews => {
+    const unread = reviews.filter(item => item.review?.unread_messages)
+    return unread.length ? <ul className="portal-list">{unread.map(({ entry, review }) => <li key={entry.id}><span>{review?.unread_messages} unread in case {entry.id.slice(0, 8)}</span><Link className="portal-action" to={`/consultations?case=${encodeURIComponent(entry.id)}`} go={go}>Open conversation</Link></li>)}</ul> : <p className="portal-empty">{reviews.some(item => !item.review) ? 'Some conversation access needs rechecking.' : 'No unread case messages.'}</p>
+  }}</DataView></Card>
 }
 
 const vitalLabels = [ ['blood_pressure', 'Blood pressure'], ['heart_rate', 'Heart rate'], ['weight', 'Weight'], ['blood_oxygen', 'Blood oxygen'] ] as const
 
 export function PatientOverview({ session, end, profile, profileError, go, start }: { session: Session; end: SessionDenied; profile?: Profile | null; profileError: string; go: Navigate; start: (question: string) => void }) {
   const { data, retry } = useOverview(session, end)
+  const schedule = useSchedule(session, end)
   const link = (path: string, label: string) => <Link className="portal-card-link" to={path} go={go}>{label}<WorkspaceIcon name="chevron" /></Link>
   return <div className="portal-overview">
     <section className="portal-card portal-welcome"><h1>{profile ? `Welcome, ${profile.display_name}` : 'Your health workspace'}</h1>
@@ -124,11 +135,13 @@ export function PatientOverview({ session, end, profile, profileError, go, start
     </section>
     <div className="portal-grid">
       <div className="portal-column">
-        <Card title="Upcoming appointment" icon="calendar" action={link('/appointments', 'View appointments')}><DataView state={data.appointments} retry={retry}>{value => {
+        <Card title="Upcoming appointment" icon="calendar" action={link('/appointments', 'View appointments')}>{!session.test_workflows
+          ? schedule.error ? <p role="alert">{schedule.error}</p> : schedule.data ? <BookingPreview bookings={scheduledBookings(schedule.data).slice(0, 1)} empty="No upcoming practice bookings." /> : <p role="status">Loading schedule…</p>
+          : <DataView state={data.appointments} retry={retry}>{value => {
           const next = [...value.upcoming].sort((a, b) => Date.parse(a.slot) - Date.parse(b.slot))[0]
           if (!next) return <p className="portal-empty">{value.consented ? 'No upcoming appointments.' : 'Choose whether to keep appointment records in My Appointments.'}</p>
           return <div className="portal-feature-row"><span className="portal-tile"><WorkspaceIcon name="calendar" /></span><div><strong>{next.provider_name}</strong><p>{formatDate(next.slot)}</p><span className="portal-status">{human(next.state)} · simulated</span></div></div>
-        }}</DataView></Card>
+        }}</DataView>}</Card>
         <Card title="Today’s medications" icon="pill" action={link('/medications', 'Medication history')}><DataView state={data.memory} retry={retry}>{value => {
           const meds = recordsOf(value, 'current_medications').slice(0, 5)
           return meds.length ? <ul className="portal-list">{meds.map(record => <li key={record.fact_id}><div><strong>{human(record.key)}</strong><p>{record.value}</p></div><small>Recorded {formatDate(record.observed_at)}</small></li>)}</ul> : <p className="portal-empty">{value.active?.consent ? 'No medications recorded.' : 'Choose a consented record set to view medications.'}</p>
@@ -163,6 +176,8 @@ export function PatientOverview({ session, end, profile, profileError, go, start
 
 export function DoctorOverview({ session, end, go, start }: { session: Session; end: SessionDenied; go: Navigate; start: (question: string) => void }) {
   const { data, retry } = useOverview(session, end)
+  const schedule = useSchedule(session, end)
+  const today = scheduledBookings(schedule.data, true)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
   const care = data.care.status === 'ready' ? data.care.value : null
@@ -170,14 +185,16 @@ export function DoctorOverview({ session, end, go, start }: { session: Session; 
   const completed = data.reviews.status === 'ready' ? data.reviews.value.every(item => item.review) : false
   const pending = completed && data.reviews.status === 'ready' ? data.reviews.value.filter(r => r.review?.review_state === 'pending' || r.review?.review_state === 'modified').length : null
   const alerts = data.alerts.status === 'ready' ? data.alerts.value.flatMap(r => r.alerts.filter(a => a.state !== 'resolved')) : null
+  const unread = completed && data.reviews.status === 'ready' && data.reviews.value.every(item => item.review?.unread_messages !== undefined)
+    ? data.reviews.value.reduce((count, item) => count + (item.review?.unread_messages ?? 0), 0) : null
   const recent = data.reviews.status === 'ready' ? data.reviews.value.flatMap(({ entry, review }) => (review?.audit ?? []).map(event => ({ entry, event }))).sort((a,b) => Date.parse(b.event.recorded_at)-Date.parse(a.event.recorded_at)).slice(0,4) : []
   return <div className="portal-overview">
     <section className="portal-card portal-welcome"><h1>Doctor dashboard</h1><p>{doctor ? `${doctor.profile.display_name} · ${doctor.profile.specialties.map(human).join(', ')} · ${human(doctor.status)}` : 'Review assigned cases, consultations, and patient monitoring.'}</p>
       <div className="portal-stats">
-        <div><span><WorkspaceIcon name="calendar" />Today’s appointments</span><strong>—</strong><small>Doctor schedule unavailable</small></div>
+        <div><span><WorkspaceIcon name="calendar" />Today’s appointments</span><strong>{schedule.data ? today.length : '—'}</strong><small>{schedule.data ? 'Local practice bookings' : 'Schedule unavailable'}</small></div>
         <div><span><WorkspaceIcon name="clipboard" />Pending reviews</span><strong>{pending ?? '—'}</strong><small>{completed ? 'Recent authorized cases' : 'Review status unavailable'}</small></div>
         <div><span><WorkspaceIcon name="activity" />Monitoring alerts</span><strong>{alerts?.length ?? '—'}</strong><small>{alerts ? 'Active alerts' : 'Alert count unavailable'}</small></div>
-        <div><span><WorkspaceIcon name="message" />Unread messages</span><strong>—</strong><small>Read receipts unavailable</small></div>
+        <div><span><WorkspaceIcon name="message" />Unread messages</span><strong>{unread ?? '—'}</strong><small>{unread === null ? 'Read receipts unavailable' : 'Authorized case messages'}</small></div>
       </div>
     </section>
     <div className="portal-grid portal-grid-doctor"><div className="portal-column">
@@ -195,7 +212,7 @@ export function DoctorOverview({ session, end, go, start }: { session: Session; 
         return active.length ? <ul className="portal-list">{active.map(alert => <li key={alert.id}><div><strong>{human(alert.kind)}</strong><p>{alert.finding.reason}</p><small>{formatDate(alert.updated_at)}</small></div><span className="portal-status">{human(alert.state)}</span></li>)}</ul> : <p className="portal-empty">No active monitoring alerts.</p>
       }}</DataView></Card>
     </div><div className="portal-column">
-      <Card title="Today’s schedule" icon="calendar" action={<Link className="portal-card-link" to="/appointments" go={go}>Schedule<WorkspaceIcon name="chevron" /></Link>}><p className="portal-empty">An authorized doctor schedule is unavailable.</p></Card>
+      <Card title="Today’s schedule" icon="calendar" action={<Link className="portal-card-link" to="/appointments" go={go}>Schedule<WorkspaceIcon name="chevron" /></Link>}>{schedule.data ? <BookingPreview bookings={today} empty="No practice bookings today." /> : <p className="portal-empty">{schedule.error || (session.test_workflows ? 'Doctor scheduling is unavailable for these sample accounts.' : 'Loading schedule…')}</p>}</Card>
       <AssistantCard go={go} doctor start={start} />
       <Card title="Recent messages" icon="message"><DataView state={data.reviews} retry={retry}>{value => <LatestMessage reviews={value} go={go} role="doctor" />}</DataView></Card>
       <Card title="Recent activity" icon="clock"><DataView state={data.reviews} retry={retry}>{() => recent.length ? <ul className="portal-list">{recent.map(({ entry, event }) => <li key={`${entry.id}-${event.sequence}`}><div><strong>{human(event.action)}</strong><p>Case {entry.id.slice(0,8)} · {formatDate(event.recorded_at)}</p></div></li>)}</ul> : <p className="portal-empty">{completed ? 'No recent case activity.' : 'Case activity could not be checked.'}</p>}</DataView></Card>

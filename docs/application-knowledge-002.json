@@ -1,0 +1,31 @@
+{
+  "id": "application-knowledge-002",
+  "mode": "local staging only",
+  "cost_inr": 0,
+  "knowledge": {
+    "registry": "data/registry/corpus.sqlite3",
+    "publication_types": [
+      "guidelines",
+      "review_articles",
+      "systematic_reviews",
+      "meta_analyses"
+    ],
+    "licenses": [
+      "cc_by_4_0",
+      "cc0_1_0"
+    ],
+    "min_publication_date": "2019-01-01",
+    "max_records_inspected": 20000,
+    "max_documents": 1800,
+    "max_passages": 3600,
+    "max_output_bytes": 134217728,
+    "max_seconds": 2700,
+    "model": "bge_small",
+    "excluded_generation": "18ff7be80a240cfbdd8b33553d9994046c496c100b7cc8d81779085986d92d2e",
+    "excluded_sha256": "4e2b5866a304fe5960639b079027aedff50e0fac6ca99d11ea878458c1825922",
+    "activation": false,
+    "network": false,
+    "provider_sharing": false,
+    "training": false
+  }
+}

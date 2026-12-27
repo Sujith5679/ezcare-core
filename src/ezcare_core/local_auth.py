@@ -248,9 +248,12 @@ class BrowserAuth:
                 family_context=active.get("context"),
                 family_revision=active.get("revision"),
                 family_storage_allowed=consent,
-                care_enabled=self.app.state.care is not None and account.role in {"patient", "doctor", "admin"},
-                appointments_enabled=self.app.state.appointments is not None and account.role == "patient",
-                monitoring_enabled=self.app.state.monitoring is not None and account.role in {"patient", "doctor"},
+                care_enabled=self.app.state.care is not None
+                and account.role in {"patient", "doctor", "admin"},
+                appointments_enabled=self.app.state.appointments is not None
+                and account.role == "patient",
+                monitoring_enabled=self.app.state.monitoring is not None
+                and account.role in {"patient", "doctor"},
             )
         return result
 
@@ -658,6 +661,7 @@ def application(runtime=None, *, intelligence=None):
         from .clinical_memory.service import ClinicalMemory
         from .config import Settings
         from .discovery.local_directory import lookup as official_directory
+        from .discovery.local_map import LocalMap
         from .discovery.product import saved_listings
         from .discovery.service import DiscoveryAgent
         from .drafts.fixtures import demo_draft_agent
@@ -671,15 +675,25 @@ def application(runtime=None, *, intelligence=None):
         from .triage import TriageAgent
 
         fixtures = profile.name == "test"
-        knowledge, configured_runtime = configured() if product or test_walkthrough else (None, None)
+        knowledge, configured_runtime = (
+            configured() if product or test_walkthrough else (None, None)
+        )
         if product or test_walkthrough:
             try:
-                knowledge = expand_integrated(expand_factory(knowledge))
+                knowledge = expand_integrated(expand_factory(knowledge), configured_runtime)
             except (KnowledgeError, OSError, ValueError, KeyError):
                 # A changed reference snapshot must not disable core sign-in or the existing index.
                 pass
+        try:
+            local_map = LocalMap.from_env()
+        except (OSError, ValueError, TypeError, AttributeError):
+            local_map = None
         app = create_app(
-            Settings(cors_origins=DEFAULT_CORS_ORIGINS + (TEST_ORIGIN,) if fixtures else DEFAULT_CORS_ORIGINS),
+            Settings(
+                cors_origins=DEFAULT_CORS_ORIGINS + (TEST_ORIGIN,)
+                if fixtures
+                else DEFAULT_CORS_ORIGINS
+            ),
             supabase_service=service,
             browser_auth=True,
             clinical_fixtures=fixtures,
@@ -691,7 +705,12 @@ def application(runtime=None, *, intelligence=None):
             intake_factory=overrides["intake_factory"] if test_walkthrough else None,
             triage_factory=(lambda _: TriageAgent()) if test_walkthrough else None,
             draft_factory=demo_draft_agent if test_walkthrough else None,
-            discovery_factory=lambda _: DiscoveryAgent(synthetic_allowed=fixtures, snapshots=saved_listings, directory=official_directory),
+            discovery_factory=lambda _: DiscoveryAgent(
+                synthetic_allowed=fixtures,
+                snapshots=saved_listings,
+                directory=official_directory,
+                local_map=local_map,
+            ),
             memory_factory=(lambda service: ClinicalMemory(service, options["memory_store"]))
             if fixtures
             else None,
@@ -716,8 +735,10 @@ def application(runtime=None, *, intelligence=None):
         )
         if product:
             from .api.credentials import router as credential_router
+            from .api.scheduling import router as scheduling_router
 
             app.include_router(credential_router)
+            app.include_router(scheduling_router)
     elif runtime is None:
         app = demo_app(
             service,

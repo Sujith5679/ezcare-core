@@ -1,6 +1,14 @@
 # EzCare — Development Roadmap
 **Version:** 1.1 draft | **Updated:** 2026-12-22
 
+## Final application and pre-training preparation
+
+The integrated application adds real account scheduling infrastructure for
+practice reservations, consented case communication improvements and normal
+provider configuration. The next knowledge tranche is separately staged for
+review. Training, model replacement and clinical deployment retain their
+approval and validation gates. [Current results and open work](FINAL_APPLICATION.md)
+
 ## Unified local product integration
 
 Clean and sample accounts use the same role-based interface and Uvicorn entry

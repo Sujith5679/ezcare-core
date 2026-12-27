@@ -14,6 +14,13 @@ from .adapters import OfficialDGHSAdapter, OverpassAdapter, PublicQuery, PublicT
 from .contracts import PLACES, SPECIALTIES, AppointmentTarget, Listing, Preferences, Result, Source
 from .ranking import rank
 
+OFFICIAL_BY_CITY = {
+    "mumbai": "https://mumbaicity.gov.in/en/public-utility-category/hospitals/",
+    "pune": "https://pune.gov.in/en/public-utility-category/hospitals/",
+    "bengaluru": "https://bengaluruurban.nic.in/en/public-utility-category/hospitals/",
+    "chennai": "https://chennai.nic.in/public-utility-category/hospitals/",
+}
+
 
 def fixtures(query):
     source = Source(
@@ -151,11 +158,22 @@ class DiscoveryAgent:
     enabled = True
     seconds = 27
 
-    def __init__(self, *, permit=None, transport=None, adapters=None, synthetic_allowed=True, snapshots=None, directory=None):
+    def __init__(
+        self,
+        *,
+        permit=None,
+        transport=None,
+        adapters=None,
+        synthetic_allowed=True,
+        snapshots=None,
+        directory=None,
+        local_map=None,
+    ):
         self.transport = PublicTransport(permit, transport=transport)
         self.synthetic_allowed = synthetic_allowed
         self.snapshots = snapshots
         self.directory = directory
+        self.local_map = local_map
         self.adapters = (
             adapters
             if adapters is not None
@@ -239,6 +257,9 @@ class DiscoveryAgent:
             expires_at=now + 300,
             mode="live_read_only" if prefs.live else "offline_synthetic",
         )
+        if prefs.live and prefs.place in OFFICIAL_BY_CITY:
+            defaults = Result.model_fields["manual_sources"].default
+            base["manual_sources"] = (OFFICIAL_BY_CITY[prefs.place], *defaults)
         if missing:
             return Result(
                 status="clarification",
@@ -251,10 +272,26 @@ class DiscoveryAgent:
         q = PublicQuery(*prefs.coordinates(), prefs.radius_km, tuple(sorted(set(prefs.kinds))))
         notices = []
         local = self.directory(prefs) if prefs.live and self.directory else None
-        saved = self.snapshots(q) if local is None and prefs.live and self.snapshots and not prefs.directory_query else []
-        if local is not None:
-            rows = local
-            notices.append("Official local directory snapshot. Distance and current availability are unknown where the source supplies no coordinates or schedule.")
+        map_rows = self.local_map.lookup(prefs) if prefs.live and self.local_map else []
+        saved = (
+            self.snapshots(q)
+            if not local
+            and not map_rows
+            and prefs.live
+            and self.snapshots
+            and not prefs.directory_query
+            else []
+        )
+        if local or map_rows:
+            rows = [*(map_rows or []), *(local or [])]
+            if local:
+                notices.append(
+                    "Official local directory snapshot. Distance and current availability are unknown where the source supplies no coordinates or schedule."
+                )
+            if map_rows:
+                notices.append(
+                    "Local OpenStreetMap snapshot. Distances are straight-line estimates to mapped coordinates."
+                )
         elif saved:
             rows = saved
             notices.append("Saved public map results. Check the source for current information.")
@@ -269,7 +306,8 @@ class DiscoveryAgent:
                 return Result(
                     status="unavailable" if self.snapshots else "gated",
                     message="Provider listings are unavailable for this search. Use the official directories below."
-                    if self.snapshots else "Live discovery is closed for this search. Use offline synthetic fixtures or obtain a bounded operator authorization.",
+                    if self.snapshots
+                    else "Live discovery is closed for this search. Use offline synthetic fixtures or obtain a bounded operator authorization.",
                     **base,
                 )
             async with self.lock:
@@ -318,9 +356,19 @@ class DiscoveryAgent:
             )
         cards, excluded = rank(rows, prefs)
         if local is not None:
-            cards = tuple(card if card.directions_url else card.model_copy(update={
-                "directions_url": "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": f"{card.listing.name}, {card.listing.address}"}),
-            }) for card in cards)
+            cards = tuple(
+                card
+                if card.directions_url
+                else card.model_copy(
+                    update={
+                        "directions_url": "https://www.google.com/maps/search/?"
+                        + urlencode(
+                            {"api": 1, "query": f"{card.listing.name}, {card.listing.address}"}
+                        ),
+                    }
+                )
+                for card in cards
+            )
         if prefs.live and getattr(self.transport, "diagnostics", None):
             notices.extend(
                 f"Source diagnostic: {event.get('status', 'unknown')}; HTTP {event.get('http_status', 'unknown')}; {event.get('bytes', 0)} bytes; {event.get('latency_ms', 'unknown')} ms. {event.get('url', '')}"

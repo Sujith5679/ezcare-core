@@ -1,14 +1,13 @@
 """Authenticated educational reference wiring for the ordinary chatbot."""
 
-import json
 import logging
 import os
 import re
 import time
+from collections import deque
 from dataclasses import dataclass, field
 
-from ezcare_gateway import ErrorCode, ProviderFailure
-from filelock import FileLock
+from ezcare_gateway import ConfigurationError, ErrorCode, ProviderFailure
 
 from ..phase_c.runtime import LiveRuntime
 from ..phase_d.knowledge import LocalSelection
@@ -19,11 +18,12 @@ from .answers import MedicalKnowledgeAgent, Settings, Topic
 from .answers.authorization import ApplicationAuthorization, Denied, Snapshot
 from .answers.grounding import question_block
 from .answers.retrieval import E5Adapter
+from .application_inference import ApplicationInference
 from .integrated_policy import HOME as INTEGRATED_HOME
 from .integrated_policy import PIN as INTEGRATED_PIN
 from .integrated_policy import authorized_local
 from .integrated_policy import policy as integrated_policy
-from .product_index import DATA, HOME, PIN, active, policy, write_atomic
+from .product_index import DATA, HOME, PIN, active, policy
 from .realtime.service import Worker
 from .registry import PROJECT_ROOT
 from .selection.execution_manifest import python
@@ -73,16 +73,15 @@ class EducationAuthorization(ApplicationAuthorization):
         return result
 
 
-class ReferenceBudget:
+class ReferenceRate:
     root = DATA
 
     def __init__(self):
         _, result = active()
         self.generation = result["generation"]
-        self.path = HOME / "reference-usage.json"
-        self.lock = FileLock(HOME / "reference-usage.lock", timeout=1)
         scope = policy()["knowledge"]
-        self.limits = {"local": scope["max_local_queries"], "dense": scope["max_query_embeddings"]}
+        self.limits = {"local": 90, "dense": 16}
+        self.recent = {kind: deque() for kind in self.limits}
         self.policy = {
             "local_retrieval": {
                 "generation": scope["staging_generation"],
@@ -98,27 +97,19 @@ class ReferenceBudget:
         return {}
 
     def consume(self, kind):
-        with self.lock:
-            self.check()
-            value = (
-                json.loads(self.path.read_bytes()) if self.path.exists() else {"authorization": PIN}
-            )
-            if value["authorization"] != PIN or value.get(kind, 0) >= self.limits[kind]:
-                raise PermissionError("The approved educational retrieval budget is exhausted.")
-            value[kind] = value.get(kind, 0) + 1
-            write_atomic(self.path, value)
-
-    def outcome(self, result):
-        with self.lock:
-            data = json.loads(self.path.read_bytes())
-            metrics = data.setdefault("dense_outcomes", [])
-            metrics.append({"outcome": result.outcome, "timings_ms": result.timings_ms})
-            write_atomic(self.path, data)
+        self.check()
+        now = time.monotonic()
+        recent = self.recent[kind]
+        while recent and recent[0] <= now - 60:
+            recent.popleft()
+        if len(recent) >= self.limits[kind]:
+            raise PermissionError("The local retrieval rate limit was reached.")
+        recent.append(now)
 
 
 class ProductEvidence(StagedEvidence):
     def __init__(self):
-        super().__init__(ReferenceBudget())
+        super().__init__(ReferenceRate())
         self.dense = E5Adapter(
             DATA,
             worker_factory=lambda root: Worker(
@@ -140,9 +131,7 @@ class ProductEvidence(StagedEvidence):
         except PermissionError:
             return None
         request = request.model_copy(update={"method": "dense", "limit": 5, "seconds": 12})
-        response = await self.dense.retrieve(request, check, deadline, stop)
-        self.permit.outcome(response)
-        return response
+        return await self.dense.retrieve(request, check, deadline, stop)
 
     def close(self):
         self.dense.close()
@@ -171,7 +160,11 @@ def live_policy():
 
 
 def scoped_live_policy(settings):
-    interval_key = "minimum_interval_seconds" if "minimum_interval_seconds" in settings else "min_interval_seconds"
+    interval_key = (
+        "minimum_interval_seconds"
+        if "minimum_interval_seconds" in settings
+        else "min_interval_seconds"
+    )
     return {
         "inference_models": [settings["model"]],
         "tasks": settings["tasks"],
@@ -219,6 +212,7 @@ def configured_groq():
     from .workspace_index import policy as workspace_policy
 
     if os.getenv("EZCARE_PRODUCT_LIVE_AUTHORIZATION") == WORKSPACE_PIN:
+
         class WorkspaceGroq(ProductGroq):
             pin = WORKSPACE_PIN
             default_home = WORKSPACE_HOME / "groq"
@@ -226,6 +220,7 @@ def configured_groq():
 
         return WorkspaceGroq()
     if os.getenv("EZCARE_PRODUCT_LIVE_AUTHORIZATION") == INTEGRATED_PIN:
+
         class IntegratedGroq(ProductGroq):
             pin = INTEGRATED_PIN
             default_home = INTEGRATED_HOME / "groq"
@@ -237,20 +232,21 @@ def configured_groq():
 
 def configured():
     """Load approved immutable resources, leaving activation and ingestion to the CLI."""
+    runtime = None
+    try:
+        if os.getenv("EZCARE_HISTORICAL_PRODUCT_REPLAY") == "1":
+            runtime = configured_groq()
+        else:
+            runtime = ApplicationInference.from_env()
+    except (ConfigurationError, ProviderFailure, ValueError):
+        logger.warning("application_provider_unavailable")
     if not (HOME / "active.json").is_file():
-        return None, None
+        return None, runtime
     try:
         retriever = ProductEvidence()
     except (OSError, ValueError, KeyError):
         logger.warning("product_education_index_unavailable")
-        return None, None
-    runtime = None
-    if os.getenv("EZCARE_PRODUCT_LIVE_AUTHORIZATION"):
-        try:
-            runtime = configured_groq()
-        except (ProviderFailure, ValueError):
-            # Expired/unconfigured inference leaves exact local citations available.
-            pass
+        return None, runtime
 
     def factory(owner):
         agent = EducationalReference(

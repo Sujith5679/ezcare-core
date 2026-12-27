@@ -116,7 +116,7 @@ def clean(value, size=300):
     return " ".join(str(value).replace("\x00", "").split())[:size]
 
 
-def osm_records(raw, retrieved_at):
+def osm_records(raw, retrieved_at, *, limit=64):
     body = json.loads(raw)
     if (
         not isinstance(body, dict)
@@ -125,7 +125,7 @@ def osm_records(raw, retrieved_at):
     ):
         raise ValueError("Incomplete Overpass response")
     rows = []
-    for e in body["elements"][:64]:
+    for e in body["elements"][:limit]:
         if not isinstance(e, dict):
             continue
         t = e.get("tags", {})

@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import time
 from uuid import uuid4
 
 from ..api.errors import Failure, ServiceError
@@ -11,7 +12,7 @@ from ..knowledge.answers.grounding import TREATMENT
 from ..knowledge.documents import canonical, digest
 from ..local_environment import environment
 from .review_contracts import ANSWERS, CHAT, NOTES, QUESTIONS, ReviewSelection
-from .store import PostgresCaseNotes, PostgresReviewStore
+from .store import PostgresCaseMessageDelivery, PostgresCaseNotes, PostgresReviewStore
 
 
 def content_for(draft, selection):
@@ -43,6 +44,7 @@ class Review:
         self.care = care
         self.store = PostgresReviewStore()
         self.notes = PostgresCaseNotes() if environment().name == "test" else None
+        self.message_delivery = PostgresCaseMessageDelivery() if self.notes else None
         self.known = {}
         self.emergencies = set()
         self.emergency_cases = set()
@@ -127,6 +129,18 @@ class Review:
                 raise ServiceError(Failure.CONFLICT)
             content_for(original, revision["content"]["selection"])
         delivery = await self.care.delivery.read(identity, case, state)
+        if (
+            self.message_delivery
+            and not state["emergency"]
+            and case["id"] not in self.emergency_cases
+        ):
+            metadata = await self.message_delivery.dispatch(identity, "status", body)
+            state.update(metadata)
+            state["shareable_reports"] = [
+                {"index": index, "review_revision": report["review_revision"]}
+                for index, report in enumerate(draft.sources.reports)
+                if self.care.retained_sources and report.get("expires_at", 0) > time.time()
+            ]
         await self.recheck(caller, (identity, case))
         # Source/auth checks await other services; refuse a review snapshot changed meanwhile.
         latest = await self.store.dispatch(identity, "state", body)
@@ -176,8 +190,14 @@ class Review:
             data["safe_text"] = ANSWERS[body.answer]
         elif kind == "message" and body.note is not None:
             note = body.note.strip()
-            if (self.notes is None or body.text or body.code or not note or TREATMENT.search(note)
-                or re.search(r"https?://|www\.|\b\d{6,}\b|[@<>\x00-\x1f]", note, re.I)):
+            if (
+                self.notes is None
+                or body.text
+                or body.code
+                or not note
+                or TREATMENT.search(note)
+                or re.search(r"https?://|www\.|\b\d{6,}\b|[@<>\x00-\x1f]", note, re.I)
+            ):
                 raise ServiceError(Failure.INVALID)
             data["note"] = note
         elif kind == "message":
@@ -193,6 +213,41 @@ class Review:
         if fresh["sequence"] != result["sequence"]:
             raise ServiceError(Failure.CONFLICT)
         return fresh
+
+    async def consultation_activity(self, caller, case_id, action, body=None, *, message_id=None):
+        if self.message_delivery is None:
+            raise ServiceError(Failure.DENIED)
+        identity, case, draft = await self.guard(caller, case_id)
+        if case["id"] in self.emergency_cases or (
+            body and body.assignment_revision != case["revision"]
+        ):
+            raise ServiceError(Failure.CONFLICT)
+        data = {"case_id": case["id"], "assignment_revision": case["revision"]}
+        if body:
+            data.update(body.model_dump(mode="json"))
+        if action == "share":
+            if self.care.retained_sources is None or body.report_index >= len(
+                draft.sources.reports
+            ):
+                raise ServiceError(Failure.DENIED)
+            await self.care.retained_sources.shared_report(case, draft, body.report_index)
+            data["report_proof"] = draft.sources.reports[body.report_index]
+        if message_id is not None:
+            data["message_id"] = str(message_id)
+        result = await self.message_delivery.dispatch(identity, action, data)
+        if action == "report":
+            if self.care.retained_sources is None:
+                raise ServiceError(Failure.DENIED)
+            revision = result["review_revision"]
+            result = await self.care.retained_sources.shared_report(
+                case, draft, result["report_index"]
+            )
+            if result["review_revision"] != revision:
+                raise ServiceError(Failure.CONFLICT)
+        await self.recheck(caller, (identity, case))
+        if case["id"] in self.emergency_cases:
+            raise ServiceError(Failure.CONFLICT)
+        return result
 
     def interrupt(self, caller, case_id, text):
         if not screen(text):

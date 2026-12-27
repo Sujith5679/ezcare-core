@@ -104,3 +104,13 @@ class ConsultationMessage(Scope):
     text: str = Field(default="", max_length=1000)
     note: str | None = Field(default=None, max_length=500)
     synthetic: Literal[True]
+
+
+class ConversationReceipt(Input):
+    assignment_revision: int = Field(strict=True, ge=1)
+    sequence: int = Field(strict=True, ge=1, le=64)
+
+
+class ReportShare(Scope):
+    report_index: int = Field(strict=True, ge=0, le=1)
+    confirmed: Literal[True]

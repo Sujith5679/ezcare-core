@@ -319,7 +319,7 @@ function validReport(r: ReportResult): boolean {
     if (r.education && !validKnowledge(r.education) || r.medication && !validMedication(r.medication)) return false
     const pages = r.extraction?.pages
     if (pages && (!Array.isArray(pages) || pages.length > 3 || !pages.length || !pages.every(p => Array.isArray(p.lines) && p.lines.every(l => typeof l.text === 'string') &&
-      ['plain_text', 'embedded_pdf_text', 'windows_ocr', 'tesseract_ocr'].includes(p.method) && (p.confidence === null || typeof p.confidence === 'number' && p.confidence >= 0 && p.confidence <= 1)))) return false
+      ['plain_text', 'embedded_pdf_text', 'windows_ocr', 'tesseract_ocr', 'paddle_ocr'].includes(p.method) && (p.confidence === null || typeof p.confidence === 'number' && p.confidence >= 0 && p.confidence <= 1)))) return false
     const fields = [...r.headings, ...r.dates, ...r.qualifications]
     for (const f of r.findings) {
       if (!['within_report_range', 'below_report_range', 'above_report_range', 'outside_report_range', 'not_compared'].includes(f.comparison) || !Array.isArray(f.uncertainty) || !f.uncertainty.every(s => typeof s === 'string')) return false

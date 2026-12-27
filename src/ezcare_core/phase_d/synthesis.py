@@ -150,7 +150,7 @@ class Explainer:
         ordinary = getattr(self.runtime, "ordinary", False)
         local = ordinary and self.runtime.name == "ollama"
         catalog, contexts, seen = {}, [], set()
-        for statement in original.answer.statements[:2]:
+        for statement in original.answer.statements[: 1 if local else 2]:
             ref = refs[statement.citation_id]
             span = ref.citation.span
             archive = getattr(self.retriever, "local_generation_only", False)
@@ -190,7 +190,11 @@ class Explainer:
                 body = json.dumps(
                     dict(
                         quotes=source_quotes,
-                        qualifications=[c.text for c in statement.required_context],
+                        qualifications=[
+                            c.text
+                            for c in statement.required_context
+                            if not local or all(c.text != value["text"] for value in source_quotes)
+                        ],
                         document=span.document,
                         version=span.version,
                         attribution=ref.citation.attribution,

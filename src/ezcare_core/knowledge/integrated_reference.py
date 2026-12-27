@@ -9,7 +9,7 @@ from .answers.grounding import question_block
 from .answers.retrieval import E5Adapter
 from .documents import canonical, digest
 from .evaluation.contracts import Span
-from .integrated_index import active
+from .integrated_index import active, paragraphs
 from .integrated_policy import authorized_local, policy
 from .product_index import DATA, readonly
 from .realtime.contracts import Citation, Context, Evidence, Request, Response
@@ -55,17 +55,34 @@ def source_section(item):
     original = (DATA / item["path"]).resolve()
     if not original.is_relative_to(DATA.resolve()) or file_hash(original) != item["file_sha256"]:
         return None
+    record = json.loads(original.read_bytes())
+    if "locator" in item:
+        section, ordinal, layout = item["locator"]
+        if not (
+            type(section) is int
+            and 0 <= section < len(record["sections"])
+            and type(ordinal) is int
+            and 0 <= ordinal < 9999
+            and layout in {"paragraphs", "jats-abstract-lines"}
+        ):
+            return None
+        parts = paragraphs(record, section, layout)
+        if ordinal >= len(parts):
+            return None
+        projected = " ".join(parts[ordinal].split())
+        if projected == item["text"] and digest(projected.encode()) == item["span_sha256"]:
+            return (section + 1) * 10000 + ordinal + 1
+        return None
     heading, _, saved = item["section"].rpartition(" · passage ")
     if not saved.isdecimal() or not 1 <= int(saved) < 10000:
         return None
     ordinal = int(saved)
-    record = json.loads(original.read_bytes())
     for index, part in enumerate(record["sections"], start=1):
         if part["heading"] != heading:
             continue
-        paragraphs = re.split(r"\n\s*\n", part["text"])
-        if ordinal <= len(paragraphs):
-            projected = " ".join(paragraphs[ordinal - 1].split())
+        legacy_paragraphs = re.split(r"\n\s*\n", part["text"])
+        if ordinal <= len(legacy_paragraphs):
+            projected = " ".join(legacy_paragraphs[ordinal - 1].split())
             if projected == item["text"] and digest(projected.encode()) == item["span_sha256"]:
                 return index * 10000 + ordinal
     return None
@@ -73,13 +90,13 @@ def source_section(item):
 
 class ArchiveIndex:
     def __init__(self, root):
-        from .benchmark_dense import DenseEncoder
-
         self.path, self.info = active()
-        self.encoder = DenseEncoder(root, policy()["knowledge"]["model"], 4)
+        self.root = root
+        self.encoder = None
 
     def close(self):
-        self.encoder.release()
+        if self.encoder is not None:
+            self.encoder.release()
 
     def retrieve(self, request, deadline):
         if not authorized_local() or request.topic != "acquired-education":
@@ -95,6 +112,10 @@ class ArchiveIndex:
             item = json.loads(raw)
             lexical.append({"id": key, "body": item["text"], "score": score})
         if request.method == "corrective":
+            if self.encoder is None:
+                from .benchmark_dense import DenseEncoder
+
+                self.encoder = DenseEncoder(self.root, policy()["knowledge"]["model"], 4)
             query = self.encoder.encode([(request.query, "")], "query")[0]
             np = self.encoder.np
             matrix = np.frombuffer(b"".join(row[3] for row in matched), dtype="<f4").reshape(
@@ -191,17 +212,23 @@ class ArchiveEvidence:
         sources = tuple(dict.fromkeys(row[1] for row in matched))
         if not sources:
             return None
+        terms = words(question.text)
+        phrase = " ".join(terms)
+        title_match = any(
+            re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", json.loads(row[2])["title"], re.I)
+            for row in matched[:8]
+        )
         topic = Topic(
             id="acquired-education",
             name="Acquired educational references",
-            aliases=words(question.text),
+            aliases=terms,
             sources=sources,
         )
         return topic, Request(
             query=question.text,
             topic=topic.id,
             allowed_sources=sources,
-            method="corrective",
+            method="lexical" if title_match else "corrective",
             limit=settings.max_sources,
             context_characters=settings.context_characters,
             seconds=max(0.05, min(30, seconds)),
@@ -302,6 +329,7 @@ def expand_integrated(factory, runtime=None):
     from .product_reference import EducationAuthorization
 
     archive = ArchiveEvidence()
+    local_generation = getattr(runtime, "ordinary", False) and runtime.name == "ollama"
 
     def make(owner):
         agent = MedicalKnowledgeAgent(
@@ -317,14 +345,14 @@ def expand_integrated(factory, runtime=None):
                 allowed_models={"deterministic-source-selector-v1"},
                 max_input_tokens=12000,
                 max_sources=3,
-                seconds=45,
+                seconds=58 if local_generation else 45,
             ),
             mock_provider=LocalSelection(),
         )
         agent.answer_limitations = (
             "General education from acquired reference excerpts. Independent clinical review is pending.",
         )
-        if getattr(runtime, "ordinary", False) and runtime.name == "ollama":
+        if local_generation:
             agent.explainer = Explainer(runtime, archive)
         return IntegratedReference(factory(owner) if factory else None, agent)
 

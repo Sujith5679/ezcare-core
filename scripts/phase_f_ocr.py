@@ -48,8 +48,8 @@ def measurements(latencies):
     }
 
 
-def fixtures():
-    HOME.mkdir(parents=True, exist_ok=True)
+def fixtures(home=HOME, *, tamil=False):
+    home.mkdir(parents=True, exist_ok=True)
     font = ImageFont.truetype(r"C:\Windows\Fonts\arial.ttf", 28)
     expected = "SYNTHETIC LAB FIXTURE\nTest Result Unit Reference Range\nDemoAlpha 8.25 demoU 4.00 - 7.00\nDemoBeta 0.25 demoU 0.10 - 0.50"
     image = Image.new("RGB", (1500, 750), "white")
@@ -67,7 +67,7 @@ def fixtures():
     cases = []
 
     def add(name, source, truth=expected, language="eng", values=None):
-        path = HOME / (name + ".png")
+        path = home / (name + ".png")
         source.save(path)
         cases.append(
             (name, path, truth, language, values or {"DemoAlpha": "8.25", "DemoBeta": "0.25"})
@@ -93,6 +93,12 @@ def fixtures():
     for i, line in enumerate(truth.splitlines()):
         ImageDraw.Draw(hindi).text((45, 45 + i * 170), line, font=hindi_font, fill="black")
     add("hindi", hindi, truth, "eng+hin", {"not_a_lab_table": "not_expected"})
+    if tamil:
+        page = Image.new("RGB", (1800, 750), "white")
+        truth = "இது ஒரு மாதிரி அறிக்கை\nமூல ஆவணத்தைச் சரிபார்க்கவும்"
+        for i, line in enumerate(truth.splitlines()):
+            ImageDraw.Draw(page).text((45, 45 + i * 170), line, font=hindi_font, fill="black")
+        add("tamil", page, truth, "tam", {"not_a_lab_table": "not_expected"})
     return cases
 
 
@@ -101,8 +107,15 @@ def main():
     p.add_argument("--label", default="baseline")
     p.add_argument("--repeats", type=int, default=2, choices=(1, 2, 3))
     p.add_argument("--baseline-revision", action="store_true")
-    p.add_argument("--windows", action="store_true", help="Compare the existing Windows extraction adapter")
+    p.add_argument(
+        "--windows", action="store_true", help="Compare the existing Windows extraction adapter"
+    )
+    p.add_argument(
+        "--paddle", action="store_true", help="Evaluate the isolated CPU PaddleOCR adapter"
+    )
     args = p.parse_args()
+    if sum((args.windows, args.paddle, args.baseline_revision)) > 1:
+        p.error("Choose one OCR engine or baseline.")
     if not args.label.replace("-", "").isalnum():
         p.error("Simple report label required")
     if args.windows and (os.name != "nt" or args.baseline_revision):
@@ -129,8 +142,14 @@ def main():
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         engine = module.TesseractOCR
+    if args.paddle:
+        from ezcare_core.documents.paddle_ocr import PaddleOCR
+
+        engine = PaddleOCR
     rows = []
-    for name, path, truth, language, expected_values in fixtures():
+    for name, path, truth, language, expected_values in fixtures(
+        HOME / (args.label + "-fixtures"), tamil=args.paddle
+    ):
         for repeat in range(args.repeats):
             tick = time.perf_counter()
             try:
@@ -140,7 +159,12 @@ def main():
                     page = Page.model_validate(native(path, "image")[0])
                 else:
                     with Image.open(path) as image:
-                        page = Page.model_validate(engine(language).image(image, 1, temp_parent=HOME))
+                        engine_language = (
+                            "hin" if args.paddle and language == "eng+hin" else language
+                        )
+                        page = Page.model_validate(
+                            engine(engine_language).image(image, 1, temp_parent=HOME)
+                        )
                 text = normalized("\n".join(line.text for line in page.lines))
                 target = normalized(truth)
                 findings = fields(Extraction(sha256="synthetic:phase-f", pages=(page,)))[0]
@@ -150,7 +174,7 @@ def main():
                 )
                 numeric = (
                     None
-                    if name == "hindi"
+                    if name in {"hindi", "tamil"}
                     else sum(min(found[k], count) for k, count in expected.items())
                     / sum(expected.values())
                 )
@@ -193,16 +217,26 @@ def main():
     completed = [r for r in rows if r["status"] == "completed"]
     result = {
         "synthetic_original_fixtures": True,
-        "engine": "windows_ocr" if args.windows else "local_tesseract",
-        "conditions": "Windows CPU, one OCR thread, serial calls; two-column truth follows column order",
+        "engine": "windows_ocr"
+        if args.windows
+        else "paddle_ocr"
+        if args.paddle
+        else "local_tesseract",
+        "conditions": f"Windows CPU, {'two' if args.paddle else 'one'} OCR threads, serial calls; two-column truth follows column order",
         "latency": measurements([r["latency_ms"] for r in completed]),
         "failures": len(rows) - len(completed),
         "n_attempts": len(rows),
         "rows": rows,
         "confidence_calibrated": False,
         "clinical_validation": False,
-        "implementation": "windows_current" if args.windows else "phase_e_42f12a7" if args.baseline_revision else "phase_f_current",
-        "limits": "Small printed synthetic set; no representative handwritten prescription or independent clinical judgments. Paddle runtime is not installed.",
+        "implementation": "paddle_cpu"
+        if args.paddle
+        else "windows_current"
+        if args.windows
+        else "phase_e_42f12a7"
+        if args.baseline_revision
+        else "phase_f_current",
+        "limits": "Small printed synthetic set; no representative handwritten prescription or independent clinical judgments.",
     }
     (HOME / (args.label + ".json")).write_text(
         json.dumps(result, indent=2, ensure_ascii=True), encoding="utf-8"

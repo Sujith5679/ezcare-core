@@ -30,6 +30,9 @@ def main():
         action="store_true",
         help="Stage the separately approved additional reference cohort",
     )
+    generation.add_argument(
+        "--pretraining", action="store_true", help="Stage the approved paragraph repair cohort"
+    )
     args = parser.parse_args()
     sys.path.append(str(ROOT / "src"))
     site.addsitedir(str(ROOT / ".venv/Lib/site-packages"))
@@ -39,6 +42,13 @@ def main():
         os.environ["EZCARE_B1_DLL_DIRECTORY"] = str(native)
     sys.addaudithook(deny_network)
     try:
+        if args.pretraining:
+            if args.activate:
+                parser.error("The pre-training cohort is approved for staging only.")
+            from ezcare_core.knowledge.integrated_index import stage_pretraining
+
+            print(json.dumps(stage_pretraining(args.authorization)), flush=True)
+            return
         if args.completion:
             from ezcare_core.knowledge.integrated_index import prepare_completion as prepare
         elif args.integrated:

@@ -252,7 +252,9 @@ def fields(extraction):
             finding = finding.model_copy(
                 update={"confidence": min(scores) if scores and not uncertain_score else None}
             )
-            findings.append((finding, page.method in {"windows_ocr", "tesseract_ocr"}))
+            findings.append(
+                (finding, page.method in {"windows_ocr", "tesseract_ocr", "paddle_ocr"})
+            )
     result = []
     qualified = any(
         re.search(r"\b(?:female|male|children|pregnan\w*|age|fasting|nonfasting)\b", q.text, re.I)
@@ -270,7 +272,7 @@ def fields(extraction):
         uncertainty = (reason,) if reason else ()
         if ocr and finding.confidence is not None and finding.confidence < 0.8:
             uncertainty += (
-                "Low engine word score in a report field; explicit source review/correction is required.",
+                "Low OCR engine score in a report field; explicit source review/correction is required.",
             )
         flag = finding.report_flag.text.upper() if finding.report_flag else ""
         if comparison == "within_report_range" and flag in {"H", "L", "HIGH", "LOW"}:
@@ -298,7 +300,9 @@ async def understand(caller, entry, *, education=None, medication=None):
         )
     if MARKER.match(text):
         result = await medication.answer(caller, text) if medication and len(text) <= 1000 else None
-        ocr = any(p.method in {"windows_ocr", "tesseract_ocr"} for p in extraction.pages)
+        ocr = any(
+            p.method in {"windows_ocr", "tesseract_ocr", "paddle_ocr"} for p in extraction.pages
+        )
         if result and result.prescription and ocr:
             from ..medications.contracts import Resolution
 

@@ -5,6 +5,8 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from ezcare_core.knowledge.integrated_index import active
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -36,9 +38,15 @@ def main():
         """)
         )
     home = ROOT / "local-data"
-    baseline = home / "integrated-execution-001"
-    pointer = read(baseline / "reference-active.json")
-    indexed = read(baseline / pointer["generation"] / "result.json") if pointer else None
+    try:
+        _, indexed = active()
+    except FileNotFoundError:
+        indexed = None
+    staged = [
+        result
+        for path in (home / "pretraining-education-001").glob("*/result.json")
+        if (result := read(path)) is not None
+    ]
     wiki = read(home / "manual-acquisition/wikipedia/normalized/20261201/results.json")
     print(
         json.dumps(
@@ -51,6 +59,7 @@ def main():
                 }
                 if indexed
                 else None,
+                "pretraining_staging": staged,
                 "wikipedia_snapshot_counts": {
                     k: v for k, v in (wiki or {}).items() if type(v) is int
                 },

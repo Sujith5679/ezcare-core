@@ -1,5 +1,14 @@
 # Core development plan
 
+## Pre-training engineering, Core `66f3ea0`
+
+Activate the audited 2,033-vector tranche for local educational retrieval and
+hold the repaired cohort in its separate staging generation. Complete measured
+local Groq and MedGemma comparison, OCR checks and source-backed geographical
+coverage where upstream transfers permit. Keep manual doctor verification and
+separate eligibility, citation integrity, independent clinical review and training
+approval. [Runbook and results](docs/PRETRAINING_ENGINEERING.md)
+
 ## Final application completion and pre-training preparation
 
 Use the existing product entry points and role boundaries. Separate ordinary

@@ -67,11 +67,14 @@ class ApplicationInference:
         if context and input_limit + output > context:
             raise ConfigurationError()
         rate = bounded_env("EZCARE_CHAT_REQUESTS_PER_MINUTE", 6 if not context else 3, 1, 30)
+        timeout = bounded_env(
+            "EZCARE_CHAT_TIMEOUT_SECONDS", 40 if context else 18, 4, 45 if context else 27
+        )
         base = GatewaySettings(
             provider=mode,
             model_id=model,
             allowed_model_ids=allowed,
-            timeout_ms=1000 * bounded_env("EZCARE_CHAT_TIMEOUT_SECONDS", 18, 4, 27),
+            timeout_ms=1000 * timeout,
             max_input_tokens=input_limit,
             max_output_tokens=output,
             require_request_hook=True,

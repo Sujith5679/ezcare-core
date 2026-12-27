@@ -2,6 +2,9 @@
 
 The [final application handoff](docs/FINAL_APPLICATION.md) covers local startup,
 provider configuration, practice scheduling, data staging and verification.
+The [pre-training results](docs/PRETRAINING_ENGINEERING.md) record the active
+educational archive, India map directory, local MedGemma check, OCR comparison
+and training review material.
 
 The normal local site now offers guest tools, patient accounts and doctor
 accounts. See the [integrated application guide](docs/INTEGRATED_APPLICATION.md)

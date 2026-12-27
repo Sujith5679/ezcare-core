@@ -70,9 +70,9 @@ def checked_file(folder, item, limit):
     return data
 
 
-def book_records(book, source, catalogue, raw, acquired):
+def book_records(book, source, catalogue, raw, acquired, *, owner_export=False):
     base, publisher = PUBLISHERS[book]
-    xhtml = source == base + "open/download?type=xhtml"
+    xhtml = source == base + "open/download?type=xhtml" or (owner_export and source == base)
     if not xhtml and not re.fullmatch(re.escape(base) + r"chapter/[a-z0-9-]+/", source):
         raise ValueError("Use an exact publisher XHTML export or chapter page")
     parent = publisher_rights(catalogue)
@@ -112,7 +112,12 @@ def book_records(book, source, catalogue, raw, acquired):
         admitted.append(
             {
                 "document_id": f"{family}:{anchor}",
-                "source_url": source + "#" + anchor if xhtml else source,
+                "source_url": base if owner_export else source + "#" + anchor if xhtml else source,
+                **(
+                    {"export_anchor": anchor, "export_url_status": "unrecorded"}
+                    if owner_export
+                    else {}
+                ),
                 "title": usable[0].get("heading") or anchor,
                 "publisher": publisher,
                 "line": line,
@@ -162,7 +167,14 @@ def import_book(folder, *, home=None):
         raise ValueError("Acquisition date is in the future")
     catalogue = checked_file(folder, manifest["catalogue"], 2 * 1024**2)
     raw = checked_file(folder, manifest["export"], MAX_EXPORT)
-    admitted, held = book_records(book, export, catalogue, raw, acquired.isoformat())
+    owner_export = manifest["export"].get("format") == "owner_pressbooks_xhtml"
+    if owner_export and (export != publisher or book not in {"medterm", "healthalts"}):
+        raise ValueError(
+            "This owner export requires its supported edition catalogue as source URL."
+        )
+    admitted, held = book_records(
+        book, export, catalogue, raw, acquired.isoformat(), owner_export=owner_export
+    )
     generation = digest(canonical(manifest))
     root = Path(home or PROJECT_ROOT / "local-data/manual-staging") / generation
     root.mkdir(parents=True, exist_ok=True)

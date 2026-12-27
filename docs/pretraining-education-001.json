@@ -1,0 +1,24 @@
+{
+  "id": "pretraining-education-001",
+  "mode": "local staging only",
+  "cost_inr": 0,
+  "excluded_generation": "c8840c63e3aab9a4ac41f45cacd04b791c089272cbec459cb09bba2b2eec6d95",
+  "excluded_sha256": "6616385889f3124a6d55a9ccaab952c15d11fd655b643de4f2da116df1c0f5ae",
+  "knowledge": {
+    "registry": "data/registry/corpus.sqlite3",
+    "publication_types": ["guidelines", "review_articles", "systematic_reviews", "meta_analyses", "nursing_textbook"],
+    "licenses": ["cc_by_4_0", "cc0_1_0"],
+    "min_publication_date": "2019-01-01",
+    "max_records_inspected": 20000,
+    "max_documents": 2400,
+    "max_passages": 2400,
+    "max_output_bytes": 134217728,
+    "max_seconds": 2700,
+    "model": "bge_small",
+    "repair_jats_abstracts": true,
+    "activation": false,
+    "network": false,
+    "provider_sharing": false,
+    "training": false
+  }
+}

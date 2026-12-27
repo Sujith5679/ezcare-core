@@ -1,6 +1,13 @@
 # EzCare — Development Roadmap
 **Version:** 1.1 draft | **Updated:** 2026-12-22
 
+## Pre-training engineering follow-through
+
+The approved acquired index now serves 2,550 local educational vectors. A
+separate repair cohort and source-family instruction review splits prepare the
+next evidence assessment. Keep clinical validation, model replacement, source
+reuse and training execution as independent gates. [Pre-training results](PRETRAINING_ENGINEERING.md)
+
 ## Final application and pre-training preparation
 
 The integrated application adds real account scheduling infrastructure for

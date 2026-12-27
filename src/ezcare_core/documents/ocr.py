@@ -100,6 +100,60 @@ class TesseractOCR:
             raise ValueError("Bounded local OCR failed")
         return result.stdout.decode("utf-8")
 
+    def orientation(self, image, home):
+        width, height = image.size
+        rotation = 0
+        orientation_probe = False
+        raw = home / "source.png"
+        image.save(raw)
+        # Orientation is accepted only when the engine supplies a meaningful score.
+        try:
+            osd = self.run(raw, "--psm", "0", "-l", "osd")
+            angle = re.search(r"Rotate:\s*(\d+)", osd)
+            confidence = re.search(r"Orientation confidence:\s*([\d.]+)", osd)
+            if (
+                angle
+                and confidence
+                and float(confidence[1]) >= 5
+                and int(angle[1]) in (0, 90, 180, 270)
+            ):
+                rotation = int(angle[1])
+        except (ValueError, subprocess.TimeoutExpired):
+            pass
+        # Short portrait pages can have insufficient OSD text. Compare only
+        # genuine engine word scores across bounded quarter-turn probes;
+        # ambiguous/low-score results leave orientation unchanged.
+        if rotation == 0 and height > width * 1.2:
+            scores = []
+            for candidate in (0, 90, 270):
+                probe = home / ("probe-" + str(candidate) + ".png")
+                image.rotate(-candidate, expand=True).save(probe)
+                try:
+                    data = csv.DictReader(
+                        io.StringIO(
+                            self.run(probe, "-l", self.language, "--psm", "11", "tsv", timeout=2)
+                        ),
+                        delimiter="\t",
+                    )
+                    words = [
+                        r
+                        for r in data
+                        if r.get("level") == "5"
+                        and sum(c.isalpha() for c in r.get("text", "")) >= 2
+                        and 0 <= float(r["conf"]) <= 100
+                    ]
+                    score = (
+                        sum(float(w["conf"]) for w in words) / len(words) if len(words) >= 4 else 0
+                    )
+                    scores.append((score, candidate))
+                except (ValueError, subprocess.TimeoutExpired):
+                    scores.append((0, candidate))
+            best = sorted(scores, reverse=True)
+            if best[0][1] and best[0][0] >= 70 and best[0][0] - best[1][0] >= 10:
+                rotation = best[0][1]
+                orientation_probe = True
+        return rotation, orientation_probe
+
     def image(self, image, number, *, temp_parent=None):
         from PIL import Image, ImageFilter, ImageOps
 
@@ -111,63 +165,10 @@ class TesseractOCR:
         if not 0 < width <= 2600 or not 0 < height <= 2600 or width * height > 8_000_000:
             raise ValueError("Image dimension limit")
         original = (width, height)
-        rotation = 0
-        orientation_probe = False
         skew = 0.0
         with tempfile.TemporaryDirectory(prefix="ocr-", dir=temp_parent) as home:
             home = Path(home)
-            raw = home / "source.png"
-            image.save(raw)
-            # Orientation is accepted only when the engine supplies a meaningful score.
-            try:
-                osd = self.run(raw, "--psm", "0", "-l", "osd")
-                angle = re.search(r"Rotate:\s*(\d+)", osd)
-                confidence = re.search(r"Orientation confidence:\s*([\d.]+)", osd)
-                if (
-                    angle
-                    and confidence
-                    and float(confidence[1]) >= 5
-                    and int(angle[1]) in (0, 90, 180, 270)
-                ):
-                    rotation = int(angle[1])
-            except (ValueError, subprocess.TimeoutExpired):
-                pass
-            # Short portrait pages can have insufficient OSD text. Compare only
-            # genuine engine word scores across bounded quarter-turn probes;
-            # ambiguous/low-score results leave orientation unchanged.
-            if rotation == 0 and height > width * 1.2:
-                scores = []
-                for candidate in (0, 90, 270):
-                    probe = home / ("probe-" + str(candidate) + ".png")
-                    image.rotate(-candidate, expand=True).save(probe)
-                    try:
-                        data = csv.DictReader(
-                            io.StringIO(
-                                self.run(
-                                    probe, "-l", self.language, "--psm", "11", "tsv", timeout=2
-                                )
-                            ),
-                            delimiter="\t",
-                        )
-                        words = [
-                            r
-                            for r in data
-                            if r.get("level") == "5"
-                            and sum(c.isalpha() for c in r.get("text", "")) >= 2
-                            and 0 <= float(r["conf"]) <= 100
-                        ]
-                        score = (
-                            sum(float(w["conf"]) for w in words) / len(words)
-                            if len(words) >= 4
-                            else 0
-                        )
-                        scores.append((score, candidate))
-                    except (ValueError, subprocess.TimeoutExpired):
-                        scores.append((0, candidate))
-                best = sorted(scores, reverse=True)
-                if best[0][1] and best[0][0] >= 70 and best[0][0] - best[1][0] >= 10:
-                    rotation = best[0][1]
-                    orientation_probe = True
+            rotation, orientation_probe = self.orientation(image, home)
             timings["orientation"] = round((time.monotonic() - started) * 1000, 2)
             before_preprocess = time.monotonic()
             oriented = image.rotate(-rotation, expand=True)
@@ -189,7 +190,9 @@ class TesseractOCR:
                 # A native box reduction averages each row in one pass. Leave a
                 # margin so the synthetic white rotation corners do not drive skew.
                 margin = round(min(sample.size) * 0.06)
-                sample = sample.crop((margin, margin, sample.width - margin, sample.height - margin))
+                sample = sample.crop(
+                    (margin, margin, sample.width - margin, sample.height - margin)
+                )
                 rows = sample.resize((1, sample.height), Image.Resampling.BOX).tobytes()
                 return sum((b - a) ** 2 for a, b in zip(rows, rows[1:], strict=False))
 
@@ -310,10 +313,10 @@ class TesseractOCR:
             }
 
 
-def image_pages(path, kind):
+def image_pages(path, kind, adapter=None):
     from PIL import Image
 
-    adapter = TesseractOCR()
+    adapter = adapter or TesseractOCR()
     if kind == "image":
         with Image.open(path) as image:
             # Decode only after dimensions are checked; reject decompression bombs.

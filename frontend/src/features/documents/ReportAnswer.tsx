@@ -32,7 +32,7 @@ export function ReportAnswer({ value, turnId, session, end, onReviewed }: { valu
     {value.extraction?.pages.map(page => <details key={page.number}><summary>Original extracted text — page {page.number} ({page.method.replaceAll('_', ' ')})</summary>
       <p>Page confidence: {page.confidence === null ? 'Unavailable; not assumed correct' : page.confidence}. Language {page.language ?? 'unspecified'}; orientation correction {page.rotation ?? 0}°; deskew {page.deskew ?? 0}°. Source locations: page/line characters; coordinates {page.coordinate_space?.replaceAll('_', ' ') ?? 'unavailable'}.</p>
       <pre>{page.lines.map(line => line.text).join('\n')}</pre>
-      {['windows_ocr', 'tesseract_ocr'].includes(page.method) && <details><summary>OCR word locations and engine scores</summary><pre>{page.lines.flatMap(l => l.words).map(w => `${w.text}: ${w.bbox?.join(', ') ?? 'not available'}; engine score ${w.confidence == null ? 'unavailable' : w.confidence} (not clinical correctness)`).join('\n')}</pre></details>}
+      {['windows_ocr', 'tesseract_ocr', 'paddle_ocr'].includes(page.method) && <details><summary>OCR text locations and engine scores</summary><pre>{page.lines.flatMap(l => l.words).map(w => `${w.text}: ${w.bbox?.join(', ') ?? 'not available'}; engine score ${w.confidence == null ? 'unavailable' : w.confidence} (not clinical correctness)`).join('\n')}</pre></details>}
     </details>)}
     {value.extraction && !!value.findings.length && <ReportReviewControls value={value} session={session} end={end} onReviewed={onReviewed} />}
     {value.medication && <MedicationAnswer value={value.medication} turnId={turnId} choose={() => {}} disabled />}

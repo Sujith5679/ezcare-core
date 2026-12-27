@@ -30,6 +30,50 @@ LICENSES = {
     "cc0_1_0": "https://creativecommons.org/publicdomain/zero/1.0/",
 }
 RELEASE = "education-archive-v1"
+PRETRAINING = PROJECT_ROOT / "local-data/pretraining-education"
+ABSTRACT_METHODS = re.compile(
+    r"^(?:methods?|materials and methods|results?|conclusions?|findings)\b[.:]", re.I
+)
+
+
+def paragraphs(record, section, layout):
+    part = record["sections"][section]
+    if layout == "jats-abstract-lines":
+        if record["source_id"] != "pubmed_central" or part["heading"] != "Abstract":
+            return []
+        # The JATS normalizer emits one line per original abstract child.
+        # Do not apply this interpretation to body text, lists or tables.
+        return part["text"].split("\n")
+    return re.split(r"\n\s*\n", part["text"])
+
+
+def usable_paragraph(text):
+    return (
+        110 <= len(text) <= 1250
+        and " | " not in text
+        and not any(
+            pattern.search(text)
+            for pattern in (HOLD, TREATMENT, SOURCE_CONTROL, INDIVIDUAL_NARRATIVE)
+        )
+        and not _suspicious(text)
+    )
+
+
+def read_generation(home, pointer, authorization):
+    value = json.loads((home / pointer).read_bytes())
+    generation = value["generation"]
+    if value["authorization"] != authorization or not re.fullmatch(r"[a-f0-9]{64}", generation):
+        raise ValueError("Integrated reference pointer is invalid.")
+    folder = home / generation
+    result = json.loads((folder / "result.json").read_bytes())
+    path = folder / "education.sqlite3"
+    if (
+        result["generation"] != generation
+        or result["authorization"] != authorization
+        or file_hash(path) != result["sha256"]
+    ):
+        raise ValueError("Integrated evidence fingerprint changed.")
+    return path, result
 
 
 def eligible(record, scope):
@@ -103,18 +147,20 @@ def choose(scope, *, exclude=None, expiry=None):
         for section, part in enumerate(record["sections"]):
             if not SECTION.search(part["heading"] or ""):
                 continue
-            for ordinal, paragraph in enumerate(re.split(r"\n\s*\n", part["text"])):
-                text = " ".join(paragraph.split())
-                if (
-                    not 110 <= len(text) <= 1250
-                    or any(
-                        pattern.search(text)
-                        for pattern in (HOLD, TREATMENT, SOURCE_CONTROL, INDIVIDUAL_NARRATIVE)
-                    )
-                    or _suspicious(text)
+            layouts = ["paragraphs"]
+            if scope.get("repair_jats_abstracts"):
+                layouts.append("jats-abstract-lines")
+            for layout, ordinal, paragraph in (
+                (candidate_layout, offset, candidate)
+                for candidate_layout in layouts
+                for offset, candidate in enumerate(paragraphs(record, section, candidate_layout))
+            ):
+                body = " ".join(paragraph.split())
+                if not usable_paragraph(body) or (
+                    layout == "jats-abstract-lines" and ABSTRACT_METHODS.search(body)
                 ):
                     continue
-                body_hash = digest(text.encode())
+                body_hash = digest(body.encode())
                 if body_hash in seen:
                     continue
                 item = {
@@ -142,8 +188,10 @@ def choose(scope, *, exclude=None, expiry=None):
                     path=relative,
                     file_sha256=digest(raw),
                     span_sha256=body_hash,
-                    text=text,
+                    text=body,
                 )
+                if scope.get("repair_jats_abstracts"):
+                    item["locator"] = [section, ordinal, layout]
                 seen.add(body_hash)
                 documents.add(record["document_id"])
                 chosen.append(item)
@@ -187,6 +235,35 @@ def prepare_completion(authorization, *, activate):
         pin=pin,
         home=PROJECT_ROOT / "local-data/application-knowledge-002",
         scope=scope,
+        exclude=excluded,
+    )
+
+
+def stage_pretraining(authorization):
+    pin = "0d13442bebc68ed3303de9d015eea56b9850e826520d74bbccae770ea20b3863"
+    spec = json.loads((PROJECT_ROOT / "docs/pretraining-education-001.json").read_bytes())
+    if authorization != pin or digest(canonical(spec)) != pin:
+        raise PermissionError("The exact approved pre-training staging scope is required.")
+    path, existing = active()
+    if (existing["generation"], existing["sha256"]) != (
+        spec["excluded_generation"],
+        spec["excluded_sha256"],
+    ):
+        raise PermissionError("The active educational generation changed.")
+    with readonly(path) as db:
+        excluded = (
+            {row[0] for row in db.execute("SELECT DISTINCT document FROM passages")},
+            {
+                row[0]
+                for row in db.execute("SELECT json_extract(record, '$.span_sha256') FROM passages")
+            },
+        )
+    return _prepare(
+        authorization,
+        activate=False,
+        pin=pin,
+        home=PROJECT_ROOT / "local-data/pretraining-education-001",
+        scope=spec["knowledge"],
         exclude=excluded,
     )
 
@@ -363,17 +440,9 @@ def _prepare(authorization, *, activate, pin, home, scope, exclude=None):
 
 
 def active():
-    value = json.loads((HOME / "reference-active.json").read_bytes())
-    generation = value["generation"]
-    if value["authorization"] != PIN or not re.fullmatch(r"[a-f0-9]{64}", generation):
-        raise ValueError("Integrated reference pointer is invalid.")
-    folder = HOME / generation
-    result = json.loads((folder / "result.json").read_bytes())
-    path = folder / "education.sqlite3"
-    if (
-        result["generation"] != generation
-        or result["authorization"] != PIN
-        or file_hash(path) != result["sha256"]
-    ):
-        raise ValueError("Integrated evidence fingerprint changed.")
-    return path, result
+    pointer = "reference-active.json"
+    if (PRETRAINING / pointer).is_file():
+        from .pretraining_activation import activation_policy
+
+        return read_generation(PRETRAINING, pointer, activation_policy()[0])
+    return read_generation(HOME, pointer, PIN)

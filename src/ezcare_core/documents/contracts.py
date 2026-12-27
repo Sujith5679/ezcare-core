@@ -27,7 +27,7 @@ class Line(Contract):
 
 class Page(Contract):
     number: int = Field(ge=1, le=3)
-    method: Literal["embedded_pdf_text", "plain_text", "windows_ocr", "tesseract_ocr"]
+    method: Literal["embedded_pdf_text", "plain_text", "windows_ocr", "tesseract_ocr", "paddle_ocr"]
     confidence: float | None = Field(default=None, ge=0, le=1)
     width: int | None = None
     height: int | None = None
@@ -37,7 +37,9 @@ class Page(Contract):
     language: str | None = None
     preprocessing: tuple[str, ...] = ()
     timings_ms: dict[str, float] = {}
-    confidence_source: Literal["tesseract_word_score", "unavailable"] = "unavailable"
+    confidence_source: Literal[
+        "tesseract_word_score", "paddle_recognition_span_score", "unavailable"
+    ] = "unavailable"
     coordinate_space: (
         Literal["original_image_pixels", "exif_normalized_pixels", "rendered_page_pixels"] | None
     ) = None

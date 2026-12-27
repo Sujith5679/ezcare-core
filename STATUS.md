@@ -1,5 +1,20 @@
 # Core status
 
+## Pre-training engineering from `66f3ea0`
+
+Activated 2,033 audited vectors. The combined acquired archive serves 2,550
+vectors across 2,235 documents. Two guest chatbot answers contained five
+citations from the new tranche. The JATS paragraph repair staged 2,395 additional
+vectors across 685 documents. Three Open RN PDFs staged 191 pages with exact
+source references, and two publisher exports staged 107 chapters. The local
+India map directory contains 81,293 sourced healthcare features. MedGemma 2 ran
+on CPU and produced a verified guest answer through Gateway. Model split 2,224
+review-only candidates. Tesseract and experimental PaddleOCR recovered all 12
+numeric fields in the synthetic table set. Training clearance is zero, and doctor
+credential review remains manual.
+
+[Measured results, runtime checks and remaining gates](docs/PRETRAINING_ENGINEERING.md)
+
 ## Final application and pre-training preparation
 
 Started from `7a3286f`. The clean PostgreSQL workflow has operator-reviewed

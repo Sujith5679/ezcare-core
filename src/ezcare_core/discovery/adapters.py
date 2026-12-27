@@ -182,9 +182,10 @@ def osm_records(raw, retrieved_at, *, limit=64):
             )
             or None
         )
+        specialty_aliases = {"pediatrics": "paediatrics", "orthopedics": "orthopaedics"}
         special = tuple(
             dict.fromkeys(
-                s.strip().lower()
+                specialty_aliases.get(s.strip().lower(), s.strip().lower())
                 for s in str(t.get("healthcare:speciality", "")).split(";")
                 if s.strip()
             )

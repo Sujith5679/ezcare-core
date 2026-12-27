@@ -15,7 +15,12 @@ def native(path, kind):
     # dependency falls back to Windows; invalid/failed OCR remains an explicit error.
     from .ocr import executable, image_pages
 
-    if os.environ.get("EZCARE_OCR_ENGINE", "auto") != "windows" and executable() is not None:
+    engine = os.environ.get("EZCARE_OCR_ENGINE", "auto")
+    if engine == "paddle":
+        from .paddle_ocr import PaddleOCR
+
+        return image_pages(path, kind, PaddleOCR())
+    if engine != "windows" and executable() is not None:
         try:
             return image_pages(path, kind)
         except ImportError:

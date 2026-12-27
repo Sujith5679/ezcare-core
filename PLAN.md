@@ -1,5 +1,15 @@
 # Core development plan
 
+## Workspace follow-through
+
+- Use the existing password application and the isolated test profile for
+  clinical workflows. Preserve role boundaries, emergency handling and consent.
+- Keep the educational reference and Delhi hospital snapshot preparation
+  separate from application startup. Keep the broader corpus local.
+- Complete authenticated desktop and mobile acceptance when Docker and test
+  Auth are available. Track OCR handwriting and multilingual limits, broader
+  reviewed source coverage, geographic search and clinical validation.
+
 ## Unified local product integration
 
 Use the ordinary FastAPI and React launch for clean and isolated sample stores.

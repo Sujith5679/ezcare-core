@@ -217,6 +217,84 @@ def prepare_demo_profiles(patient, doctor, doctor_id):
     return entry
 
 
+def prepare_overview_records(patient):
+    """Keep the opt-in walkthrough readings separate from exact-version case sources."""
+    label = "SYNTHETIC Dashboard walkthrough"
+    memory = call(patient, "GET", "/chat/memory")
+    record_set = next((row for row in memory["profiles"] if row["label"] == label), None)
+    created = record_set is None
+    if created:
+        record_set = call(
+            patient,
+            "POST",
+            "/chat/memory/profiles",
+            {
+                "operation_id": str(uuid4()),
+                "label": label,
+                "synthetic": True,
+            },
+        )
+    profile = record_set.get("profile_id") or record_set["id"]
+    memory = call(patient, "POST", "/chat/memory/select", {"profile_id": profile})
+    active = memory["active"]
+    if created:
+        memory = call(
+            patient,
+            "POST",
+            "/chat/memory/consent",
+            {
+                "profile_id": profile,
+                "operation_id": str(uuid4()),
+                "expected_revision": active["revision"],
+                "action": "grant",
+                "notice_version": "synthetic-clinical-memory-v1",
+            },
+        )
+    if not memory["active"]["consent"]:
+        print(
+            "Dashboard record set has no active consent. Its consent and records were preserved.",
+            flush=True,
+        )
+        return
+    for category, key, value in (
+        ("observation", "blood_pressure", "118/77 mmHg (fictional)"),
+        ("observation", "heart_rate", "68 bpm (fictional)"),
+        ("observation", "weight", "70.4 kg (fictional)"),
+        ("observation", "blood_oxygen", "98% (fictional)"),
+        ("current_medications", "demo_pill", "Fictional medication placeholder"),
+        (
+            "document_reference",
+            "demo_report",
+            "Fictional report reference for the dashboard walkthrough",
+        ),
+    ):
+        reference = f"synthetic:workspace-overview-{key}"
+        if any(row["source_ref"] == reference or row["key"] == key for row in memory["records"]):
+            continue
+        # Re-running preserves existing and explicitly removed facts. The initial
+        # walkthrough can be populated only during creation of its own record set.
+        if not created:
+            break
+        call(
+            patient,
+            "POST",
+            "/chat/memory/facts",
+            {
+                "profile_id": profile,
+                "operation_id": str(uuid4()),
+                "expected_revision": memory["active"]["revision"],
+                "category": category,
+                "key": key,
+                "value": value,
+                "origin": "patient_reported",
+                "source": "Opt-in fictional dashboard walkthrough",
+                "source_ref": reference,
+            },
+        )
+        memory = call(patient, "GET", "/chat/memory")
+    print("Dashboard walkthrough record set is available in Medical Records.", flush=True)
+
+
 def create_case(patient, doctor, entry):
     # Reuse actual V0.3 intake, consented memory, retained handoff and exact-version assignment.
     family = call(patient, "GET", "/family/state")
@@ -393,6 +471,9 @@ def main():
         action="store_true",
         help="Display secrets only in your interactive terminal",
     )
+    parser.add_argument(
+        "--overview", action="store_true", help="Opt in to separate fictional dashboard readings"
+    )
     args = parser.parse_args()
     if args.show_private and not sys.stdout.isatty():
         parser.error(
@@ -407,6 +488,7 @@ def main():
     if (
         args.show_private
         and not args.case
+        and not args.overview
         and all(credentials[role].get("account") for role in EMAILS)
     ):
         show_credentials(credentials)
@@ -429,6 +511,8 @@ def main():
         )
         if args.case:
             create_case(patient, doctor, entry)
+        if args.overview:
+            prepare_overview_records(patient)
     if args.show_private:
         show_credentials(credentials)
 

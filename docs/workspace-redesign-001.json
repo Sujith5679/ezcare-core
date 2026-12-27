@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "workspace-redesign-001",
+  "cost_inr": 0,
+  "core_revision": "5ac9e8b232f62fe89c2ecc0512d9b13ae9b8e8e8",
+  "reference": {
+    "registry_sha256": "ed9cb41cfe377b7ccfd24d3e2046978d37000358d498e045780aa664b669ae69",
+    "historical_e31_manifest": "d20a45fb612d91dfe1e7726c419028322779109de1849daadb13fec707c3ea96",
+    "max_source_documents": 124,
+    "max_passage_embeddings": 396,
+    "max_seconds": 1800,
+    "max_disk_bytes": 134217728,
+    "batch_size": 8,
+    "cpu_threads": 4,
+    "max_local_searches": 80,
+    "max_query_embeddings": 40,
+    "activation": "authenticated local educational reference only; full source context and existing lifecycle gates apply",
+    "license": [
+      "CC BY 3.0",
+      "CC BY 4.0"
+    ],
+    "existing_pharmacology_activations_preserved": true,
+    "operations": "No publisher downloads, no changes to historical ledgers, no embedding of Wikipedia, community content or patient data",
+    "model": "pinned local BGE-small"
+  },
+  "discovery": {
+    "mode": "manual public facility fact extraction and local lookup",
+    "city": "Delhi / New Delhi",
+    "max_hospitals": 6,
+    "max_public_pages": 6,
+    "urls": [
+      "https://www.delhi.gov.in/page/hospitals-delhi",
+      "https://dmnewdelhi.delhi.gov.in/public-utility/ram-manohar-lohia-hospital/",
+      "https://rmlh.mohfw.gov.in/Index1.aspx?langid=1&lev=1&lid=236&lsid=1231",
+      "https://www.vmmc-sjh.mohfw.gov.in/contact-us",
+      "https://aiims.edu/index.php/en/citizen-charter?id=114",
+      "https://www.aangdaan.delhi.gov.in/site/hospitals/heart"
+    ],
+    "only": "Publish names, public addresses, contact and website facts verified against listed pages; no live geocoding, map rehosting, bookings or other actions"
+  },
+  "groq": {
+    "model": "openai/gpt-oss-20b",
+    "max_calls": 12,
+    "input_reservation_units": 98304,
+    "output_reservation_tokens": 12288,
+    "max_input_per_call": 16384,
+    "max_output_per_call": 1024,
+    "minimum_interval_seconds": 7,
+    "timeout_seconds": 10,
+    "duration_seconds": 1800,
+    "free_only": true,
+    "retries": 0,
+    "tasks": [
+      "grounded_explain",
+      "grounded_verify"
+    ],
+    "sharing": "Only original fictional prompts and attributed exact excerpts from the previously permitted BCcampus pharmacology edition. No broader corpus bodies or stored conversations, clinical records, reports or identifiers."
+  }
+}

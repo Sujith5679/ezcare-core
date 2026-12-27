@@ -186,15 +186,11 @@ class TesseractOCR:
 
             def projection(angle):
                 sample = thumb.rotate(angle, resample=Image.Resampling.BILINEAR, fillcolor=255)
-                # PIL reductions keep the pixel loop in native code, avoiding
-                # Python/GIL contention with readiness polling and other uploads.
-                from PIL import ImageStat
-
-                rows = [
-                    255 * sample.width
-                    - ImageStat.Stat(sample.crop((0, y, sample.width, y + 1))).sum[0]
-                    for y in range(sample.height)
-                ]
+                # A native box reduction averages each row in one pass. Leave a
+                # margin so the synthetic white rotation corners do not drive skew.
+                margin = round(min(sample.size) * 0.06)
+                sample = sample.crop((margin, margin, sample.width - margin, sample.height - margin))
+                rows = sample.resize((1, sample.height), Image.Resampling.BOX).tobytes()
                 return sum((b - a) ** 2 for a, b in zip(rows, rows[1:], strict=False))
 
             scored = [(projection(a), a) for a in (-4, -2, 0, 2, 4)]

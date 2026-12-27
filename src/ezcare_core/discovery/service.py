@@ -3,6 +3,7 @@
 import asyncio
 import re
 import time
+from urllib.parse import urlencode
 from uuid import uuid4
 
 import httpx2 as httpx
@@ -150,10 +151,11 @@ class DiscoveryAgent:
     enabled = True
     seconds = 27
 
-    def __init__(self, *, permit=None, transport=None, adapters=None, synthetic_allowed=True, snapshots=None):
+    def __init__(self, *, permit=None, transport=None, adapters=None, synthetic_allowed=True, snapshots=None, directory=None):
         self.transport = PublicTransport(permit, transport=transport)
         self.synthetic_allowed = synthetic_allowed
         self.snapshots = snapshots
+        self.directory = directory
         self.adapters = (
             adapters
             if adapters is not None
@@ -248,8 +250,12 @@ class DiscoveryAgent:
             )
         q = PublicQuery(*prefs.coordinates(), prefs.radius_km, tuple(sorted(set(prefs.kinds))))
         notices = []
-        saved = self.snapshots(q) if prefs.live and self.snapshots else []
-        if saved:
+        local = self.directory(prefs) if prefs.live and self.directory else None
+        saved = self.snapshots(q) if local is None and prefs.live and self.snapshots and not prefs.directory_query else []
+        if local is not None:
+            rows = local
+            notices.append("Official Delhi directory snapshot. Distance and current availability are unknown where the source supplies no coordinates or schedule.")
+        elif saved:
             rows = saved
             notices.append("Saved public map results. Check the source for current information.")
         elif prefs.live:
@@ -259,7 +265,7 @@ class DiscoveryAgent:
                 if hasattr(self.transport, "execution_permitted")
                 else permit is not None and permit.query == q and permit.expires_at > time.time()
             )
-            if not permitted:
+            if not permitted or prefs.directory_query:
                 return Result(
                     status="unavailable" if self.snapshots else "gated",
                     message="Provider listings are unavailable for this search. Use the official directories below."
@@ -311,6 +317,10 @@ class DiscoveryAgent:
                 "OFFLINE SYNTHETIC RESULTS — all displayed facilities, people and contacts are fictional fixtures."
             )
         cards, excluded = rank(rows, prefs)
+        if local is not None:
+            cards = tuple(card if card.directions_url else card.model_copy(update={
+                "directions_url": "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": f"{card.listing.name}, {card.listing.address}"}),
+            }) for card in cards)
         if prefs.live and getattr(self.transport, "diagnostics", None):
             notices.extend(
                 f"Source diagnostic: {event.get('status', 'unknown')}; HTTP {event.get('http_status', 'unknown')}; {event.get('bytes', 0)} bytes; {event.get('latency_ms', 'unknown')} ms. {event.get('url', '')}"

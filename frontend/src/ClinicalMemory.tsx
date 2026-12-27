@@ -3,16 +3,16 @@ import type { FormEvent } from 'react'
 import { createMemoryProfile, memoryCategories, memoryHistory, memoryRequest, sessionDenied } from './api/client'
 import type { ChatHistory, ClinicalRecord, MemoryCategory, MemoryView, Session, SessionDenied } from './api/client'
 
-type Props = { session: Session; end: SessionDenied; disabled: boolean; changed?: () => void; onView?: (view: MemoryView | null) => void; history?: ChatHistory }
+type Props = { session: Session; end: SessionDenied; disabled: boolean; changed?: () => void; onView?: (view: MemoryView | null) => void; history?: ChatHistory; initialCategory?: MemoryCategory }
 
-export function ClinicalMemory({ session, end, disabled, changed, onView, history }: Props) {
+export function ClinicalMemory({ session, end, disabled, changed, onView, history, initialCategory = 'medical_history' }: Props) {
   const [view, setView] = useState<MemoryView | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [label, setLabel] = useState('')
   const [consent, setConsent] = useState(false)
-  const [category, setCategory] = useState<MemoryCategory>('medical_history')
-  const [key, setKey] = useState('medical_history')
+  const [category, setCategory] = useState<MemoryCategory>(initialCategory)
+  const [key, setKey] = useState(initialCategory === 'observation' ? 'blood_pressure' : initialCategory)
   const [value, setValue] = useState('')
   const [source, setSource] = useState('Synthetic person report')
   const [reference, setReference] = useState('synthetic:manual-entry')

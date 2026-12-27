@@ -9,6 +9,15 @@ Broader authority coverage, provider permissions, clinical evaluation and
 deployment remain separate gates. Existing milestone numbering still applies.
 [Scope, results and remaining work](PRODUCT_INTEGRATION.md)
 
+## Workspace acceptance after local product integration
+
+The unified application now has separate patient and clinician dashboards with
+the existing role and consent gates. The limited educational index and sourced
+Delhi directory are available locally. Complete the authenticated desktop and
+mobile walkthrough against the isolated test database once Docker is available.
+Broader corpus review, verified regional discovery and independent clinical
+adjudication remain separate acceptance work. [Workspace handoff](WORKSPACE_REDESIGN.md)
+
 ## Pre-V0.7 data completion and product cleanup
 
 This work follows Phase F. The clean and separate test installations, genuine

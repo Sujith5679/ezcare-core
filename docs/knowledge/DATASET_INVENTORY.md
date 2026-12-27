@@ -1,5 +1,14 @@
 # EzCare dataset inventory
 
+## Workspace educational index update, 27 December 2026 IST
+
+The workspace build examined 396 evidence spans from an existing 124-document
+registry. It activated 189 educational passages from 85 documents covering 20
+topics, created 111 BGE-small vectors and reused 78 exact historical vectors.
+It held 135 treatment or unsafe-span candidates and another 72 without an
+eligible educational association. Research publication counts are unchanged.
+The existing 924 pharmacology vectors remain available. [Index provenance and permissions](../WORKSPACE_REDESIGN.md)
+
 ## Product integration follow-up, 26 December 2026 IST
 
 **28,088 unique research publications** now reconcile across the current

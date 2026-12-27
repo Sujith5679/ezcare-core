@@ -12,6 +12,9 @@ import { SourcePackets } from './features/care/SourcePackets'
 import { CredentialQueue, DoctorCredential } from './features/auth/DoctorCredentials'
 import { ClinicalMemory } from './ClinicalMemory'
 import { DocumentAttachment } from './DocumentAttachment'
+import { DoctorOverview, PatientOverview } from './features/workspace/Overview'
+import { DedicatedAppointments, DedicatedDiscovery } from './features/workspace/DedicatedDiscovery'
+import { workspaceTitle } from './features/workspace/navigation'
 
 const roleLabels: Record<Role, string> = { patient: 'Patient', doctor: 'Doctor', admin: 'Admin', caregiver: 'Caregiver' }
 
@@ -22,6 +25,9 @@ const patientSections = {
   '/assigned-doctor': ['Assigned doctor', 'Doctor assignment is unavailable.'],
   '/care-plans': ['Care plans and reminders', 'Care plans and reminders are unavailable.'],
   '/notifications': ['Notifications', 'There are no available care notifications.'],
+  '/medications': ['My medications', 'Medication records are unavailable.'],
+  '/consultations': ['Messages', 'Consultation messaging is unavailable.'],
+  '/discovery': ['Find doctors & hospitals', 'Search published healthcare listings.'],
 } as const
 const doctorSections = {
   '/assignments': ['Patient assignments', 'Patient assignment is unavailable.'],
@@ -31,16 +37,18 @@ const doctorSections = {
   '/appointments': ['Appointments', 'Appointment scheduling is unavailable.'],
   '/alerts': ['Alerts', 'Clinical monitoring and alerts are unavailable.'],
   '/professional-profile': ['Professional profile', 'View your professional credential review and due date.'],
+  '/prescriptions': ['Prescriptions', 'Prescription workflows are unavailable.'],
+  '/notifications': ['Notifications', 'Patient monitoring is unavailable.'],
 } as const
 
 export function productWorkspacePath(role: Role, path: string) {
-  const sections = role === 'patient' ? { ...patientSections, '/profile': true, '/consent': true, '/family': true } : role === 'doctor' ? doctorSections : {}
-  return path === '/chat' || Object.hasOwn(sections, path)
+  return path === '/chat' || Boolean(workspaceTitle(role, path)) && path !== '/security'
 }
 
 export function WorkspaceLayout({ role, path, go, profileReady, product, passwordAuth, children, sidebar }: {
   role: Role; path: string; go: Navigate; profileReady?: boolean; product?: boolean; passwordAuth?: boolean; children: ReactNode; sidebar?: ReactNode
 }) {
+  if (product) return <div className="portal-route">{sidebar && <details className="portal-history"><summary>Conversations</summary><div>{sidebar}</div></details>}{children}</div>
   const sections: Record<string, readonly [string, string]> = role === 'patient' ? patientSections : role === 'doctor' ? doctorSections : {}
   return <div className="workspace page-width">
     <aside className="workspace-side">
@@ -64,22 +72,23 @@ export function WorkspaceLayout({ role, path, go, profileReady, product, passwor
   </div>
 }
 
-export function PrivilegedWorkspace({ role, go, path, session, end }: { role: 'doctor' | 'admin'; go: Navigate; path: string; session: Session; end: SessionDenied }) {
+export function PrivilegedWorkspace({ role, go, path, session, end, start }: { role: 'doctor' | 'admin'; go: Navigate; path: string; session: Session; end: SessionDenied; start: (question: string) => void }) {
   const doctor = role === 'doctor'
   if (session.product_mode) {
+    if (doctor && path === '/workspace') return <DoctorOverview session={session} end={end} go={go} start={start} />
     const selected = doctorSections[path as keyof typeof doctorSections]
-    const cases = doctor && session.care_enabled && (!selected || ['/assignments', '/consultations', '/patient-records', '/review', '/professional-profile'].includes(path))
-    const monitoring = doctor && session.monitoring_enabled && (!selected || path === '/alerts')
+    const cases = doctor && session.care_enabled && ['/assignments', '/consultations', '/patient-records', '/review', '/professional-profile', '/prescriptions'].includes(path)
+    const monitoring = doctor && session.monitoring_enabled && ['/alerts', '/notifications'].includes(path)
     return <WorkspaceLayout role={role} path={path} go={go} product passwordAuth={session.password_auth}>
-      <section className="workspace-welcome">
-        <h1>{doctor && selected ? selected[0] : `${roleLabels[role]} dashboard`}</h1>
+      <section className="portal-page-heading">
+        <h1>{doctor && selected ? selected[0] : workspaceTitle(role, path) ?? `${roleLabels[role]} dashboard`}</h1>
         <p>{cases ? 'Review the cases shared with you and manage consultations.' : monitoring ? 'Review authorized follow-ups and progress alerts.' : doctor && selected ? selected[1] : 'Your approved role and authenticator are active for this session.'}</p>
       </section>
       {doctor && !selected && <section className="panel workspace-panel"><h2>Professional profile</h2><p>Check your application access and credential-verification status.</p><Link to="/professional-profile" go={go} className="button secondary">View status</Link></section>}
       {doctor && path === '/professional-profile' && !session.test_workflows && <DoctorCredential session={session} />}
       {cases && <>{session.retained_sources_enabled && <SourcePackets session={session} end={end} />}<CarePanel session={session} end={end} /></>}
       {monitoring && <MonitoringPanel session={session} end={end} />}
-      {!doctor && session.operational_admin_enabled && <>{session.test_workflows && session.care_enabled ? <CarePanel session={session} end={end} /> : <CredentialQueue session={session} />}<AdminOperations session={session} end={end} /></>}
+      {!doctor && session.operational_admin_enabled && <>{path !== '/operations' && (session.test_workflows && session.care_enabled ? <CarePanel session={session} end={end} /> : <CredentialQueue session={session} />)}{path !== '/credentials' && <AdminOperations session={session} end={end} />}</>}
     </WorkspaceLayout>
   }
   return <WorkspaceLayout role={role} path="/workspace" go={go} passwordAuth={session.password_auth}>
@@ -101,8 +110,8 @@ export function PrivilegedWorkspace({ role, go, path, session, end }: { role: 'd
   </WorkspaceLayout>
 }
 
-export function PatientWorkspace({ session, path, go, end, family }: {
-  session: Session; path: string; go: Navigate; end: SessionDenied; family?: ReactNode
+export function PatientWorkspace({ session, path, go, end, family, start }: {
+  session: Session; path: string; go: Navigate; end: SessionDenied; family?: ReactNode; start: (question: string) => void
 }) {
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined)
   const [error, setError] = useState('')
@@ -125,14 +134,17 @@ export function PatientWorkspace({ session, path, go, end, family }: {
 
   let view: ReactNode
   const selected = patientSections[path as keyof typeof patientSections]
-  if (session.product_mode && selected) {
-    const content = path === '/assigned-doctor' && session.care_enabled ? <CarePanel session={session} end={end} />
-      : path === '/appointments' && session.appointments_enabled ? <Appointments session={session} end={end} disabled={false} />
-      : ['/care-plans', '/notifications'].includes(path) && session.monitoring_enabled ? <MonitoringPanel session={session} end={end} />
-      : path === '/medical-history' && session.test_workflows ? <ClinicalMemory session={session} end={end} disabled={false} />
-      : path === '/reports' && session.test_workflows ? <><DocumentAttachment session={session} end={end} ready={() => {}} removed={() => {}} disabled={false} transcriptionOnly /><p>Open your assigned case to see any released simulated prescription.</p><Link to="/assigned-doctor" go={go} className="text-link">Open assigned case <Arrow /></Link></>
+  if (session.product_mode && path === '/workspace') {
+    return <PatientOverview session={session} end={end} profile={profile} profileError={error} go={go} start={start} />
+  } else if (session.product_mode && selected) {
+    const content = ['/assigned-doctor', '/consultations'].includes(path) && session.care_enabled ? <CarePanel session={session} end={end} />
+      : path === '/discovery' ? <><DedicatedDiscovery session={session} end={end} go={go} />{session.care_enabled && <div className="portal-route-actions"><Link to="/assigned-doctor" className="portal-action" go={go}>Manage my care team</Link></div>}</>
+      : path === '/appointments' && session.appointments_enabled ? <DedicatedAppointments session={session} end={end} go={go} />
+      : ['/care-plans', '/notifications'].includes(path) && session.monitoring_enabled ? <>{path === '/care-plans' && session.test_workflows && <details className="portal-card portal-collapsible"><summary>Record a health measurement</summary><ClinicalMemory session={session} end={end} disabled={false} initialCategory="observation" /></details>}<MonitoringPanel session={session} end={end} /></>
+      : ['/medical-history', '/medications'].includes(path) && session.test_workflows ? <ClinicalMemory session={session} end={end} disabled={false} initialCategory={path === '/medications' ? 'current_medications' : 'medical_history'} />
+      : path === '/reports' && session.test_workflows ? <><section className="portal-card portal-document"><DocumentAttachment session={session} end={end} ready={() => {}} removed={() => {}} disabled={false} transcriptionOnly /></section><p><Link to="/medical-history" go={go} className="portal-action">View saved history</Link> <Link to="/assigned-doctor" go={go} className="portal-action">View simulated releases</Link></p></>
       : <p>{selected[1]}</p>
-    view = <section className="panel workspace-panel"><h1>{selected[0]}</h1>{content}</section>
+    view = <><section className="portal-page-heading"><h1>{selected[0]}</h1></section>{content}</>
   } else if (session.product_mode && path === '/family') {
     view = session.test_workflows ? <><h1>Family profiles</h1>{family}</> : family
   } else if (session.product_mode && path === '/consent') {

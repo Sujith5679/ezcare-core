@@ -1,5 +1,10 @@
 # EzCare Core
 
+The patient and clinical workspaces use a shared responsive layout with separate
+pages for Chat, records, appointments, discovery and case workflows. Windows
+startup, the isolated walkthrough, knowledge and directory preparation, and
+verification are documented in the [workspace guide](docs/WORKSPACE_REDESIGN.md).
+
 ## Run EzCare locally
 
 Start Docker Desktop in Linux container mode. Run the additive database and

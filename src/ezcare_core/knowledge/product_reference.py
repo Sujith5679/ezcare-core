@@ -137,7 +137,11 @@ class EducationalReference(MedicalKnowledgeAgent):
 
 
 def live_policy():
-    settings = policy()["live"]
+    return scoped_live_policy(policy()["live"])
+
+
+def scoped_live_policy(settings):
+    interval_key = "minimum_interval_seconds" if "minimum_interval_seconds" in settings else "min_interval_seconds"
     return {
         "inference_models": [settings["model"]],
         "tasks": settings["tasks"],
@@ -146,7 +150,7 @@ def live_policy():
             "completions": settings["max_calls"],
             "input_reservation_tokens": settings["input_reservation_units"],
             "output_reservation_tokens": settings["output_reservation_tokens"],
-            "minimum_interval_seconds": settings["min_interval_seconds"],
+            "minimum_interval_seconds": settings[interval_key],
             "max_input_per_call": settings["max_input_per_call"],
             "max_output_per_call": settings["max_output_per_call"],
             "catalog_requests": 0,
@@ -179,6 +183,21 @@ class ProductGroq(LiveRuntime):
         return {"status": "not_authorized"}
 
 
+def configured_groq():
+    from .workspace_index import HOME as WORKSPACE_HOME
+    from .workspace_index import PIN as WORKSPACE_PIN
+    from .workspace_index import policy as workspace_policy
+
+    if os.getenv("EZCARE_PRODUCT_LIVE_AUTHORIZATION") == WORKSPACE_PIN:
+        class WorkspaceGroq(ProductGroq):
+            pin = WORKSPACE_PIN
+            default_home = WORKSPACE_HOME / "groq"
+            load_policy = staticmethod(lambda: scoped_live_policy(workspace_policy()["groq"]))
+
+        return WorkspaceGroq()
+    return ProductGroq()
+
+
 def configured():
     """Load approved immutable resources, leaving activation and ingestion to the CLI."""
     if not (HOME / "active.json").is_file():
@@ -191,7 +210,7 @@ def configured():
     runtime = None
     if os.getenv("EZCARE_PRODUCT_LIVE_AUTHORIZATION"):
         try:
-            runtime = ProductGroq()
+            runtime = configured_groq()
         except (ProviderFailure, ValueError):
             # Expired/unconfigured inference leaves exact local citations available.
             pass

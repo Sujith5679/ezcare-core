@@ -657,17 +657,26 @@ def application(runtime=None, *, intelligence=None):
         from .care.service import Care
         from .clinical_memory.service import ClinicalMemory
         from .config import Settings
+        from .discovery.local_directory import lookup as official_directory
         from .discovery.product import saved_listings
         from .discovery.service import DiscoveryAgent
         from .drafts.fixtures import demo_draft_agent
         from .family.service import Family
         from .knowledge.product_reference import configured
+        from .knowledge.registry import KnowledgeError
+        from .knowledge.workspace_reference import expand_factory
         from .main import create_app
         from .monitoring.service import Monitoring
         from .triage import TriageAgent
 
         fixtures = profile.name == "test"
         knowledge, configured_runtime = configured() if product or test_walkthrough else (None, None)
+        if product or test_walkthrough:
+            try:
+                knowledge = expand_factory(knowledge)
+            except (KnowledgeError, OSError, ValueError, KeyError):
+                # A changed reference snapshot must not disable core sign-in or the existing index.
+                pass
         app = create_app(
             Settings(cors_origins=DEFAULT_CORS_ORIGINS + (TEST_ORIGIN,) if fixtures else DEFAULT_CORS_ORIGINS),
             supabase_service=service,
@@ -681,7 +690,7 @@ def application(runtime=None, *, intelligence=None):
             intake_factory=overrides["intake_factory"] if test_walkthrough else None,
             triage_factory=(lambda _: TriageAgent()) if test_walkthrough else None,
             draft_factory=demo_draft_agent if test_walkthrough else None,
-            discovery_factory=lambda _: DiscoveryAgent(synthetic_allowed=fixtures, snapshots=saved_listings),
+            discovery_factory=lambda _: DiscoveryAgent(synthetic_allowed=fixtures, snapshots=saved_listings, directory=official_directory),
             memory_factory=(lambda service: ClinicalMemory(service, options["memory_store"]))
             if fixtures
             else None,

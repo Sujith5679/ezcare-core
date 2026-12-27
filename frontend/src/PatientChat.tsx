@@ -2,9 +2,9 @@ import { IntakeSummary } from './features/intake/IntakeSummary'
 import { ReportAnswer } from './features/documents/ReportAnswer'
 import { MedicationAnswer } from './features/medications/MedicationAnswer'
 import { MedicalAnswer } from './features/knowledge/MedicalAnswer'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, getChat, intakeFields, maxChatMessage, resetChat, screenEmergency, sendChat, sessionDenied } from './api/client'
+import { ApiError, getChat, intakeFields, maxChatMessage, memoryRequest, resetChat, screenEmergency, sendChat, sessionDenied } from './api/client'
 import type { ChatHistory, ChatMessage, MemoryView, ReportReference, Session, SessionDenied } from './api/client'
 import { ClinicalMemory } from './ClinicalMemory'
 import { DocumentAttachment } from './DocumentAttachment'
@@ -23,6 +23,7 @@ import { Appointments } from './Appointments'
 import { interruptAppointments } from './api/appointments'
 import { MonitoringPanel } from './Monitoring'
 import { monitoringRequest } from './api/client'
+import { WorkspaceIcon } from './features/workspace/WorkspaceIcon'
 import { ConversationHistory } from './features/chat/ConversationHistory'
 import { SourcePackets } from './features/care/SourcePackets'
 
@@ -34,7 +35,7 @@ const starters = [
 
 type Activity = 'loading' | 'sending' | 'resetting' | 'idle'
 
-export function PatientChat({ session, go, end }: { session: Session; go: Navigate; end: SessionDenied }) {
+export function PatientChat({ session, go, end, initialMessage, clearInitial }: { session: Session; go: Navigate; end: SessionDenied; initialMessage?: string; clearInitial?: () => void }) {
   const product = session.product_mode === true
   const accountHelp = product && !session.test_workflows || session.product_preview
   const staff = session.account.role === 'doctor' || session.account.role === 'admin'
@@ -47,6 +48,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
   const [includeReports, setIncludeReports] = useState(false)
   const [draftConsent, setDraftConsent] = useState(false)
   const [openDraft, setOpenDraft] = useState<DraftReference | null>(null)
+  const [attachmentOpen, setAttachmentOpen] = useState(false)
   const [history, setHistory] = useState<ChatHistory | null>(null)
   const clinicalStaff = (!product || session.test_workflows) && staff && history?.medical_tools_enabled !== false
   const education = history?.knowledge_origin === 'permitted_sources'
@@ -59,6 +61,15 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
   const active = useRef<AbortController | null>(null)
   const textbox = useRef<HTMLTextAreaElement>(null)
   const transcript = useRef<HTMLOListElement>(null)
+  const attachmentDialog = useRef<HTMLDialogElement>(null)
+  const canAttach = Boolean(clinicalStaff || history?.synthetic_documents_enabled && session.account.role === 'patient')
+  const memoryReady = Boolean(history?.memory_enabled && history.intake)
+  useEffect(() => {
+    if (!product || session.account.role !== 'patient' || !memoryReady || urgent) return
+    const controller = new AbortController()
+    void memoryRequest(session, '', undefined, controller.signal).then(value => { if (!controller.signal.aborted) setMemoryView(value) }, () => {})
+    return () => controller.abort()
+  }, [product, session, memoryReady, urgent])
   const memoryChanged = useCallback(() => {
     active.current?.abort(); active.current = null
     setMemoryView(null); setDocumentId(null); setPending(null); setDraft(''); setIntakeConsent(false)
@@ -166,6 +177,21 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
       ...(documentId ? { document_id: documentId } : intakeAnswer ? { intake_action: 'answer' as const } : {}) })
   }
 
+  const submitInitial = useEffectEvent((message: string) => {
+    if (!history || active.current || pending || urgent) return
+    clearInitial?.()
+    void send({ conversation_id: history.conversation_id, revision: history.revision, turn_id: crypto.randomUUID(), message })
+  })
+
+  useEffect(() => {
+    if (initialMessage && history && activity === 'idle') submitInitial(initialMessage)
+  }, [initialMessage, history, activity])
+
+  useEffect(() => {
+    if (attachmentOpen && canAttach && !urgent) attachmentDialog.current?.showModal()
+    else attachmentDialog.current?.close()
+  }, [attachmentOpen, canAttach, urgent])
+
   function intakeAction(action: 'start' | 'summary' | 'continue', useMemory = false) {
     if (!history || active.current || pending) return
     setDocumentId(null)
@@ -243,10 +269,10 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
         ? <p className="field-help">To save conversations, first permit storage in <Link go={go} to="/family">Family profiles</Link>.</p>
         : <ConversationHistory key={`${session.account.account_id}:${session.family_context}`} session={session} revision={history.revision} conversationId={history.conversation_id} end={end} />
     )}>
-    <section className="panel chat-panel" aria-labelledby="chat-title">
+    <section className={`panel chat-panel${product ? ' portal-chat' : ''}`} aria-labelledby="chat-title">
       {history?.inference_mode === 'live_groq' && !product && <p role="status">Live Groq inference is available. Individual answers may abstain or use a local fallback.</p>}
       <header className="chat-header">
-        <div><h1 id="chat-title">EzCare chat</h1><p>{education ? 'Explore cited medication science, find care resources or get account help.' : 'Ask about your workspace or find care resources.'}</p></div>
+        <div><h1 id="chat-title">EzCare chat</h1><p>{education ? 'Educational answers with source citations.' : 'Ask about your workspace.'}</p></div>
         <button type="button" className="button secondary" disabled={!history || ['loading', 'resetting'].includes(activity)} onClick={() => void startNew()}>
           {activity === 'resetting' ? 'Starting…' : 'New conversation'}
         </button>
@@ -273,7 +299,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             {(education ? ['What is drug metabolism?', 'What is drug absorption?', 'How do I manage consent?'] : accountHelp ? ['How do I manage consent?', 'How do I update my profile?'] : product ? starters : staff ? ['What is asthma?', 'Explain DEMO-Luma'] : starters).map(starter => <button key={starter} type="button" className="button secondary"
               disabled={activity !== 'idle'} onClick={() => { setDraft(starter); textbox.current?.focus() }}>{starter}</button>)}
           </div>
-          {!accountHelp && <div className="quick-action-grid" aria-label="Healthcare workflows">
+          {!product && !accountHelp && <div className="quick-action-grid" aria-label="Healthcare workflows">
             {[
               ['Discuss symptoms', 'Start an adaptive synthetic assessment', 'Discuss synthetic symptoms'],
               ['Understand a medication', 'Clarify names and terminology', 'Understand a medication'],
@@ -313,8 +339,8 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
           <button className="button secondary" onClick={() => void send(pending)}>Retry message</button>
         </div>}
 
-        {history.discovery_enabled && !urgent && <details className="workflow-details"><summary>Find a doctor or hospital</summary><DiscoveryControls key={history.discovery?.search_id ?? 'initial'} previous={history.discovery} sampleSearch={Boolean(!product || session.test_workflows)} preferPublic={product} disabled={activity !== 'idle' || pending !== null} send={discoveryAction} /></details>}
-        {(clinicalStaff || history.synthetic_intake_enabled && session.account.role === 'patient') && !urgent && <section className="intake-panel" aria-label="Synthetic symptom intake">
+        {!product && history.discovery_enabled && !urgent && <details className="workflow-details"><summary>Find a doctor or hospital</summary><DiscoveryControls key={history.discovery?.search_id ?? 'initial'} previous={history.discovery} disabled={activity !== 'idle' || pending !== null} send={discoveryAction} /></details>}
+        {(clinicalStaff || history.synthetic_intake_enabled && session.account.role === 'patient') && !urgent && <details className={product ? 'portal-chat-context' : 'workflow-details'} open={!product || intakeConsent || Boolean(history.intake?.status === 'collecting')}><summary>{history.intake ? 'Intake and shared context' : 'Discuss symptoms'}</summary><section className="intake-panel" aria-label="Synthetic symptom intake">
           <h2>Symptom intake</h2>
           {!history.intake ? <>
             <label><input type="checkbox" checked={intakeConsent} onChange={event => setIntakeConsent(event.target.checked)} /> I confirm this is a synthetic case and agree to temporary session-only intake processing.</label>
@@ -338,19 +364,20 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
               <p>Required fixture: reported “SYNTHETIC blue marker”, complete intake and a user-confirmed DemoMarkerA report. At most three generation attempts per conversation. Missing sources produce abstention.</p>
             </section>}
           </>}
-        </section>}
+        </section>{product && session.retained_sources_enabled && session.account.role === 'patient' && history.intake && <SourcePackets session={session} end={end} history={history} memory={memoryView} reports={reportRefs} disabled={activity !== 'idle' || pending !== null} />}</details>}
 
-        {(clinicalStaff || session.account.role === 'patient' && history.synthetic_intake_enabled) && !urgent && history.memory_enabled && history.turns.at(-1)?.reply.kind !== 'emergency' && <ClinicalMemory session={session} end={end} disabled={activity !== 'idle' || pending !== null} changed={memoryChanged} onView={setMemoryView} history={history} />}
+        {(!product || clinicalStaff) && (clinicalStaff || session.account.role === 'patient' && history.synthetic_intake_enabled) && !urgent && history.memory_enabled && history.turns.at(-1)?.reply.kind !== 'emergency' && (product ? <details className="portal-chat-context"><summary>Authorized case record</summary><ClinicalMemory session={session} end={end} disabled={activity !== 'idle' || pending !== null} changed={memoryChanged} onView={setMemoryView} history={history} /></details> : <ClinicalMemory session={session} end={end} disabled={activity !== 'idle' || pending !== null} changed={memoryChanged} onView={setMemoryView} history={history} />)}
 
-        {(clinicalStaff || history.synthetic_documents_enabled && session.account.role === 'patient') && <DocumentAttachment key={history.conversation_id} session={session} end={end} ready={clinicalStaff ? setDocumentId : () => {}} transcriptionOnly={!clinicalStaff} onReviewed={reportReviewed} removed={() => {
+        {!product && canAttach && <DocumentAttachment key={history.conversation_id} session={session} end={end} ready={clinicalStaff ? setDocumentId : () => {}} transcriptionOnly={!clinicalStaff} onReviewed={reportReviewed} removed={() => {
           active.current?.abort(); active.current = null
           setDocumentId(null); setPending(null); setReportRefs([]); reload()
         }} disabled={activity !== 'idle' || pending !== null} />}
         {session.account.role === 'doctor' && !urgent && openDraft && <ClinicalDraftView reference={openDraft} session={session} end={end} close={() => setOpenDraft(null)} careEnabled={history.care_enabled} />}
-        {session.retained_sources_enabled && session.account.role === 'patient' && !urgent && <WorkflowSection title="Share intake with a doctor" description="Explicitly retain a source-bound synthetic case packet"><SourcePackets session={session} end={end} history={history} memory={memoryView} reports={reportRefs} disabled={activity !== 'idle' || pending !== null} /></WorkflowSection>}
-        {session.account.role === 'patient' && history.care_enabled && !urgent && <WorkflowSection title="My care team" description="Select a fictional doctor or open your case workspace"><CarePanel session={session} end={end} /></WorkflowSection>}
-        {session.account.role === 'patient' && history.appointments_enabled && !urgent && <WorkflowSection title="My appointments" description="Confirm, reschedule or cancel a simulated booking"><Appointments session={session} selection={history.discovery} end={end} disabled={activity !== 'idle' || pending !== null} /></WorkflowSection>}
-        {session.account.role !== 'admin' && history.monitoring_enabled && !urgent && <WorkflowSection title="Recovery & follow-ups" description="Reminders and authorized progress check-ins"><MonitoringPanel session={session} end={end} /></WorkflowSection>}
+        {!product && session.retained_sources_enabled && session.account.role === 'patient' && !urgent && <WorkflowSection title="Share intake with a doctor" description="Explicitly retain a source-bound synthetic case packet"><SourcePackets session={session} end={end} history={history} memory={memoryView} reports={reportRefs} disabled={activity !== 'idle' || pending !== null} /></WorkflowSection>}
+        {!product && session.account.role === 'patient' && history.care_enabled && !urgent && <WorkflowSection title="My care team" description="Select a fictional doctor or open your case workspace"><CarePanel session={session} end={end} /></WorkflowSection>}
+        {!product && session.account.role === 'patient' && history.appointments_enabled && !urgent && <WorkflowSection title="My appointments" description="Confirm, reschedule or cancel a simulated booking"><Appointments session={session} selection={history.discovery} end={end} disabled={activity !== 'idle' || pending !== null} /></WorkflowSection>}
+        {!product && session.account.role !== 'admin' && history.monitoring_enabled && !urgent && <WorkflowSection title="Recovery & follow-ups" description="Reminders and authorized progress check-ins"><MonitoringPanel session={session} end={end} /></WorkflowSection>}
+        {product && canAttach && <dialog ref={attachmentDialog} className="portal-attachment-dialog" aria-label="Attach a report" onClose={() => setAttachmentOpen(false)}><button type="button" className="portal-action" onClick={() => setAttachmentOpen(false)}>Close attachment</button><DocumentAttachment key={history.conversation_id} session={session} end={end} ready={clinicalStaff ? setDocumentId : () => {}} transcriptionOnly={!clinicalStaff} onReviewed={reportReviewed} removed={() => { setDocumentId(null); setReportRefs([]) }} disabled={activity !== 'idle' || pending !== null || Boolean(urgent)} /></dialog>}
         <form className="chat-form" onSubmit={submit}>
           <label htmlFor="chat-message">Your message</label>
           <textarea id="chat-message" ref={textbox} maxLength={maxChatMessage} rows={2} value={draft}
@@ -358,6 +385,7 @@ export function PatientChat({ session, go, end }: { session: Session; go: Naviga
             aria-describedby="chat-hint" />
           <div className="chat-form-bottom">
             <p id="chat-hint">{clinicalStaff ? 'Knowledge questions: 400 characters. Medication/synthetic prescription text: 1,000 characters. ' : 'Up to 1,000 characters. '}Saved conversations require consent.</p>
+            {product && canAttach && <button type="button" className="button secondary" onClick={() => setAttachmentOpen(true)} disabled={!!urgent || activity !== 'idle' || pending !== null}><WorkspaceIcon name="attach" />Attach report</button>}
             <button className="button primary" disabled={!!urgent || !draft.trim() || activity !== 'idle' || pending !== null}>Send message <Arrow /></button>
           </div>
         </form>

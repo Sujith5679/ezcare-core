@@ -1,5 +1,20 @@
 # Core status
 
+## Workspace redesign, 2026-12-27
+
+Added shared desktop and mobile patient and doctor layouts, compact associated
+workflow routes, a dedicated chat composer, and official Delhi hospital search.
+Activated 189 educational passages across 20 topics from 85 existing documents
+with 111 newly encoded and 78 reused vectors. A genuine Groq response failed
+the source-word guard and the chatbot returned a cited extract. Four sourced
+Delhi listings and focused offline evidence checks passed. Existing datasets,
+clinical restrictions and authorization boundaries remain in force.
+
+Uvicorn and Vite started independently and public Edge screenshots were saved.
+Docker Desktop's Linux engine failed to restart. Supabase sign-in, populated
+dashboard screenshots and end-to-end care workflows remain pending for this
+revision. [Launch and verification evidence](docs/WORKSPACE_REDESIGN.md)
+
 ## Unified local product integration, 2026-12-26
 
 The normal Uvicorn factory and React navigation now serve both clean accounts

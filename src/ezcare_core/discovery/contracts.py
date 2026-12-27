@@ -73,6 +73,7 @@ class Preferences(Contract):
     budget_inr: int | None = Field(default=None, strict=True, ge=0, le=100000)
     wheelchair: bool | None = Field(default=None, strict=True)
     preferred_id: str | None = Field(default=None, max_length=100, pattern=r"^[a-zA-Z0-9:_-]+$")
+    directory_query: str | None = Field(default=None, max_length=80, pattern=r"^[A-Za-z0-9 .,&-]+$")
     live: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")

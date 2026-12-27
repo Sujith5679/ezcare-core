@@ -12,6 +12,7 @@ import { EmergencyHelp } from './features/safety/EmergencyHelp'
 import { FamilyProfiles } from './features/family/FamilyProfiles'
 import { PasswordSettings } from './features/auth/PasswordSettings'
 import { WorkspaceLayout } from './Workspace'
+import { ApplicationShell } from './features/workspace/ApplicationShell'
 
 const backendStates = {
   checking: { label: 'Checking connection…', color: 'bg-slate-500' },
@@ -31,7 +32,7 @@ function HealthStatus({ onMode }: { onMode: (mode: 'local_supabase' | undefined)
         if (!controller.signal.aborted) { setStatus('connected'); onMode(mode) }
       },
       () => {
-        if (!controller.signal.aborted) setStatus('unavailable')
+        if (!controller.signal.aborted) { setStatus('unavailable'); onMode(undefined) }
       },
     )
 
@@ -53,7 +54,8 @@ function HealthStatus({ onMode }: { onMode: (mode: 'local_supabase' | undefined)
 }
 
 export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === '1' }: { development?: boolean } = {}) {
-  const [path, setPath] = useState(() => window.location.pathname)
+  const [route, setRoute] = useState(() => window.location.pathname + window.location.search)
+  const path = route.split('?')[0] ?? '/'
   const [rawSession, setSession] = useState<Session | null>(null)
   const session = useMemo(() => {
     if (!rawSession || development || rawSession.product_mode || rawSession.test_workflows) return rawSession
@@ -63,8 +65,13 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
   const [notice, setNotice] = useState('')
   const [localAuth, setLocalAuth] = useState(false)
   const [otpAuth, setOtpAuth] = useState(false)
+  const [sessionChecked, setSessionChecked] = useState(false)
+  const [initialMessage, setInitialMessage] = useState<{ question: string; scope: string } | null>(null)
   const restoreAttempted = useRef(false)
-  const authMode = useCallback((mode: 'local_supabase' | undefined) => { if (mode === 'local_supabase') setLocalAuth(true) }, [])
+  const authMode = useCallback((mode: 'local_supabase' | undefined) => {
+    if (mode === 'local_supabase') setLocalAuth(true)
+    else setSessionChecked(true)
+  }, [setLocalAuth, setSessionChecked])
   const generation = useRef(0)
   const main = useRef<HTMLElement>(null)
   const view = path === '/privacy' ? path : session
@@ -79,7 +86,7 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
     const started = generation.current
     void request<Session>('/auth/local/session', { signal: c.signal }).then(restored => {
       if (!c.signal.aborted && started === generation.current) setSession(restored)
-    }).catch(() => { /* Sign in again after expiry or server restart. */ })
+    }).catch(() => { /* Sign in again after expiry or server restart. */ }).finally(() => { if (!c.signal.aborted) setSessionChecked(true) })
     void request<{ method: string }>('/auth/local/options', { signal: c.signal }).then(options => {
       if (!c.signal.aborted) setOtpAuth(options.method === 'otp')
     }).catch(() => {})
@@ -87,34 +94,39 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
   }, [localAuth])
 
   const navigate = useCallback((target: string, replace = false) => {
-    if (window.location.pathname !== target || window.location.hash || window.location.search) {
-      if (replace) window.history.replaceState(null, '', target)
-      else window.history.pushState(null, '', target)
+    const address = new URL(target, window.location.origin)
+    if (address.origin !== window.location.origin) return
+    const destination = address.pathname + address.search
+    if (window.location.pathname + window.location.search !== destination || window.location.hash) {
+      if (replace) window.history.replaceState(null, '', destination)
+      else window.history.pushState(null, '', destination)
       document.documentElement.scrollTop = 0
     }
-    setPath(target)
+    setRoute(destination)
   }, [])
 
   useEffect(() => {
-    const readPath = () => setPath(window.location.pathname)
+    const readPath = () => setRoute(window.location.pathname + window.location.search)
     window.addEventListener('popstate', readPath)
     return () => window.removeEventListener('popstate', readPath)
   }, [])
 
   useEffect(() => {
+    if (!development && !session && !sessionChecked && path !== view) return
     if (window.location.pathname !== view) window.history.replaceState(null, '', view)
     if (oldView.current !== view) main.current?.focus({ preventScroll: true })
     oldView.current = view
-  }, [path, view])
+  }, [path, view, session, sessionChecked, development])
 
   const end = useCallback((message: string) => {
     const next = ++generation.current
     setSession(null)
+    setInitialMessage(null)
     setChallengeEmail('')
     setNotice(message)
     navigate('/sign-in', true)
     return next
-  }, [navigate])
+  }, [navigate, setSession, setInitialMessage, setChallengeEmail, setNotice])
 
   useEffect(() => {
     if (!session) return
@@ -149,6 +161,9 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
     navigate('/workspace', true)
   }
 
+  const scope = session ? `${session.account.account_id}:${session.family_context}:${session.family_revision}` : ''
+  function startChat(question: string) { setInitialMessage({ question, scope }); navigate('/chat') }
+
   async function logout() {
     if (!session) return
     const ended = end('Signed out on this page. Confirming session removal…')
@@ -164,12 +179,19 @@ export function App({ development = import.meta.env.VITE_EZCARE_DEVELOPMENT === 
   const workspace = session && (view === '/security'
     ? <WorkspaceLayout role={session.account.role} product={session.product_mode} passwordAuth path={view} go={navigate}><PasswordSettings end={end} /></WorkspaceLayout>
     : view === '/chat'
-    ? <PatientChat key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} go={navigate} end={end} />
+    ? <PatientChat key={scope} session={session} go={navigate} end={end} initialMessage={initialMessage?.scope === scope ? initialMessage.question : ''} clearInitial={() => setInitialMessage(null)} />
     : session.account.role === 'patient'
-      ? <PatientWorkspace key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} family={session.test_workflows ? <Family session={session} changed={setSession}><></></Family> : <FamilyProfiles session={session} changed={setSession} end={end} />} />
+      ? <PatientWorkspace key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} start={startChat} family={session.test_workflows ? <Family session={session} changed={setSession}><></></Family> : <FamilyProfiles session={session} changed={setSession} end={end} />} />
       : session.account.role === 'caregiver'
         ? <div className="page-width"><h2>Application tools</h2><p>Only explicitly granted patient-safe information is shown above.</p><Link to="/chat" go={navigate} className="button secondary">Open application chat</Link></div>
-        : <PrivilegedWorkspace role={session.account.role} path={view} go={navigate} session={session} end={end} />)
+        : <PrivilegedWorkspace role={session.account.role} path={view} go={navigate} session={session} end={end} start={startChat} />)
+
+  if (session?.product_mode && view !== '/privacy') {
+    return <ApplicationShell key={`${session.account.account_id}:${session.family_context}:${session.family_revision}`} session={session} path={view} go={navigate} end={end} logout={() => void logout()}>
+      {session.family_enabled && (session.account.role === 'caregiver' || session.test_workflows && session.account.role === 'patient' && view === '/chat')
+        ? <Family session={session} changed={setSession} visible={session.account.role === 'caregiver'}>{workspace}</Family> : workspace}
+    </ApplicationShell>
+  }
 
   return <>
     <a href="#main" className="skip-link">Skip to main content</a>

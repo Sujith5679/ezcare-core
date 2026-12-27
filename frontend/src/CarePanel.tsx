@@ -6,6 +6,7 @@ import { CaseReviewView } from './CaseReviewView'
 import { DoctorMonitoring } from './Monitoring'
 
 export function CarePanel({ session, end }: { session: Session; end: SessionDenied }) {
+  const requested = useRef(new URLSearchParams(window.location.search).get('case'))
   const [data, setData] = useState<CareState | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState(''), [open, setOpen] = useState<CareCase | null>(null)
   const [adminReason, setAdminReason] = useState('SYNTHETIC credential review only; no registry lookup')
@@ -29,13 +30,18 @@ export function CarePanel({ session, end }: { session: Session; end: SessionDeni
       try {
         const value = await getCareState(session, controller.signal)
         if (controller.signal.aborted) return
+        const linked = requested.current
+        requested.current = null
+        if (linked && session.account.role === 'patient' && value.cases.some(item => item.id === linked && item.patient_id === value.actor_id)) setSelected(linked)
         setOpen(current => {
-          if (!current) return null
-          const c = value.cases.find(c => c.id === current.id), d = value.doctors.find(d => d.id === c?.doctor_id)
-          return c?.state === 'assigned' && c.revision === current.revision && c.consent && c.doctor_id === value.actor_id && d?.status === 'simulated_verified' && d.revision === c.doctor_revision && d.verification_revision === c.verification_revision ? c : null
+          const id = current?.id ?? linked
+          if (!id) return null
+          const c = value.cases.find(item => item.id === id), d = value.doctors.find(d => d.id === c?.doctor_id)
+          return c?.state === 'assigned' && (!current || c.revision === current.revision) && c.consent && c.doctor_id === value.actor_id && d?.status === 'simulated_verified' && d.revision === c.doctor_revision && d.verification_revision === c.verification_revision ? c : null
         })
         setData(value)
-      } catch (failure) { if (!controller.signal.aborted && !sessionDenied(failure, end)) { setOpen(null); setError('Synthetic case state could not be checked. Refresh before continuing.') } }
+        setError('')
+      } catch (failure) { if (!controller.signal.aborted && !sessionDenied(failure, end)) { setOpen(null); setData(null); setError('Case access could not be checked. Refresh before continuing.') } }
     }
     void refresh(); const timer = setInterval(() => void refresh(), 10_000)
     window.addEventListener('focus', refresh)
